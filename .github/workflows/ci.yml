@@ -1,0 +1,81 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+
+jobs:
+  ts:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: forefi, POSTGRES_PASSWORD: forefi, POSTGRES_DB: forefi }
+        ports: ["5442:5432"]
+        options: >-
+          --health-cmd "pg_isready -U forefi" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6389:6379"]
+    env:
+      DATABASE_URL: postgresql://forefi:forefi@localhost:5442/forefi
+      REDIS_URL: redis://localhost:6389
+      INTERNAL_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: psql "$DATABASE_URL" -f infra/supabase/migrations/0001_init.sql
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: forefi, POSTGRES_PASSWORD: forefi, POSTGRES_DB: forefi }
+        ports: ["5442:5432"]
+        options: >-
+          --health-cmd "pg_isready -U forefi" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6389:6379"]
+    env:
+      DATABASE_URL: postgresql://forefi:forefi@localhost:5442/forefi
+      REDIS_URL: redis://localhost:6389
+      FOREFI_DEV_AUTH: "1"
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run mypy .
+      - run: uv run pytest -q
+
+  router:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/router } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "clippy, rustfmt" }
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  # Contract tests against the real venue APIs (CLAUDE.md: run daily).
+  live:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:live

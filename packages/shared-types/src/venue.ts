@@ -193,3 +193,23 @@ export interface VenueAdapter {
   listPublicTrades?(opts: { wallet?: string; since?: number; limit?: number }): Promise<PublicTrade[]>;
   regionPolicy(): RegionRule[];
 }
+
+/**
+ * pm-AMM only: crew-market lifecycle beyond plain trading. Exposed by the
+ * pm_amm adapter as `adapter.crew` and used by the executor + keepers.
+ */
+export interface PmAmmCrew {
+  /** Creates the market and seeds it in one go. `name` ≤ 64 bytes on chain. */
+  buildCreateMarket(p: { creator: string; name: string; endTs: number; initialPriceBps: number; seed: Micros }): Promise<BuildResult & { marketAddress: string }>;
+  /** Multiple choice: a group of 2..32 binary legs. */
+  buildCreateGroup(p: { creator: string; name: string; answers: string[]; endTs: number; seed: Micros }): Promise<BuildResult & { groupAddress: string; marketAddresses: string[] }>;
+  /** Only `market.authority` (the creator) can sign this, and only after end_ts. */
+  buildResolve(market: MarketRef, outcome: Outcome, authority: string): Promise<BuildResult>;
+  quoteLiquidity(market: MarketRef, usd: Micros): Promise<{ pool: Micros; poolAfter: Micros; shareBps: number }>;
+  buildAddLiquidity(market: MarketRef, usd: Micros, wallet: string): Promise<BuildResult>;
+  /** Permissionless crank that pays LPs their released liquidity. null = nothing to do. */
+  buildAccrue(market: MarketRef, payer: string): Promise<BuildResult | null>;
+  /** Devnet only: mint test USDC to a wallet through the public faucet. */
+  faucet?(wallet: string): Promise<{ ok: boolean; detail?: string }>;
+}
+export type PmAmmAdapter = VenueAdapter & { crew: PmAmmCrew; cluster: "devnet" | "mainnet" };

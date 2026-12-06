@@ -1,0 +1,387 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { QuoteRequest } from "@forefi/shared-types";
+import { VenueError } from "../errors.js";
+import { VenueHttpError } from "../http.js";
+import {
+  assertMinOrder,
+  bookLevels,
+  forecastToPoints,
+  indicativeQuote,
+  mapCategory,
+  mapFill,
+  mapJupiterError,
+  normalizeEvent,
+  positionToVenue,
+  quoteFromBuyBuild,
+  quoteFromSellBuild,
+  tradeFromFeed,
+  tradeFromHistory,
+} from "./normalize.js";
+import { inspectTransaction } from "./tx.js";
+import { JUPITER_PROGRAM_IDS, JUPUSD_MINT, type JupEvent, type JupHistoryEvent, type JupOrderBuild, type JupOrderStatus } from "./types.js";
+import { decimalToMicros, intField, numberToMicros, unixToIso } from "./units.js";
+
+export const fixture = <T>(name: string): T =>
+  JSON.parse(readFileSync(new URL(`../../fixtures/jupiter/${name}.json`, import.meta.url), "utf8")) as T;
+
+const REF = { venueMarketId: "POLY-1339768", venueEventId: "POLY-89502", meta: { provider: "polymarket" } };
+const buyReq = (usd: bigint, slippageBps = 100): QuoteRequest => ({ market: REF, outcome: "yes", side: "buy", usd, slippageBps });
+
+describe("units", () => {
+  it("parses decimal strings without floats", () => {
+    expect(decimalToMicros("0.5160")).toBe(516_000n);
+    expect(decimalToMicros("12")).toBe(12_000_000n);
+    expect(decimalToMicros(".5")).toBe(500_000n);
+    expect(decimalToMicros("-1.25")).toBe(-1_250_000n);
+    expect(decimalToMicros("0.51000002")).toBe(510_000n);
+    expect(decimalToMicros("0.0000005")).toBe(1n);
+    expect(decimalToMicros("0.0000015", 6, "floor")).toBe(1n);
+    expect(decimalToMicros("0.0000011", 6, "ceil")).toBe(2n);
+    expect(decimalToMicros("52.70", 4)).toBe(527_000n);
+  });
+  it("rejects anything that is not a plain decimal", () => {
+    for (const bad of ["", ".", "1e6", "abc", "1,000", "NaN", "0x10"]) expect(() => decimalToMicros(bad)).toThrow();
+    expect(() => numberToMicros(Number.NaN)).toThrow();
+    expect(() => intField("1.5")).toThrow();
+    expect(() => intField(1.5)).toThrow();
+  });
+  it("converts JSON numbers through toFixed", () => {
+    expect(numberToMicros(197.27)).toBe(197_270_000n);
+    expect(numberToMicros(0.1 + 0.2)).toBe(300_000n);
+    expect(numberToMicros(52.7, 4)).toBe(527_000n);
+    expect(intField("112937583000000")).toBe(112_937_583_000_000n);
+    expect(intField(null)).toBeUndefined();
+    expect(unixToIso("1764011593.705")).toBe("2025-11-24T19:13:13.000Z");
+  });
+});
+
+describe("event normalisation", () => {
+  it("normalises the trending list", () => {
+    const page = fixture<{ data: JupEvent[] }>("events_list_trending");
+    const events = page.data.map(normalizeEvent);
+    expect(events).toHaveLength(3);
+    for (const e of events) {
+      expect(e).not.toBeNull();
+      expect(e!.venue).toBe("jupiter");
+      expect(e!.category).toBe("crypto");
+      expect(e!.status).toBe("open");
+      expect(e!.markets.length).toBeGreaterThan(0);
+      expect(e!.meta.payoutMint).toBe(JUPUSD_MINT);
+      // meta must survive JSON (it is stored in Postgres): no bigint inside.
+      expect(() => JSON.stringify(e!.meta)).not.toThrow();
+      for (const m of e!.markets) expect(() => JSON.stringify(m.meta)).not.toThrow();
+    }
+    const first = events[0]!;
+    expect(first.venueEventId).toBe("POLY-89502");
+    expect(first.title).toBe("What price will Bitcoin hit in 2026?");
+    expect(first.volume).toBe(112_937_583_000_000n);
+    expect(first.volume24h).toBe(5_224_888_000_000n);
+    expect(first.closeTime).toBe("2027-01-01T05:00:00Z");
+    expect(first.imageUrl).toContain("BTC");
+  });
+
+  it("normalises a multi-outcome event into one market per answer", () => {
+    const ev = normalizeEvent(fixture<JupEvent>("event_multi_market"))!;
+    expect(ev.isMulti).toBe(true);
+    expect(ev.markets).toHaveLength(6);
+    expect(ev.markets.map((m) => m.title)).toEqual(["↓ 40,000", "↓ 35,000", "↓ 30,000", "↓ 25,000", "↓ 20,000", "↓ 15,000"]);
+    const m = ev.markets[0]!;
+    expect(m.venueMarketId).toBe("POLY-1339768");
+    expect(m.status).toBe("open");
+    expect(m.yesPrice).toBe(519_000n);
+    expect(m.yesBid).toBe(515_000n);
+    expect(m.noPrice).toBe(485_000n);
+    expect(m.noBid).toBe(481_000n);
+    expect(m.closeTime).toBe("2027-01-01T05:00:00.000Z");
+    expect(m.resolutionRules).toContain("Binance");
+    expect(m.volume).toBeUndefined(); // unit of pricing.volume is unverified
+    expect(m.meta).toMatchObject({ provider: "polymarket", eventId: "POLY-89502", payoutMint: JUPUSD_MINT, minOrderMicros: "5000000" });
+    expect(Array.isArray(m.meta.clobTokenIds)).toBe(true);
+  });
+
+  it("uses the event title for a single Yes/No market and the option label for team markets", () => {
+    const base = fixture<JupEvent>("event_multi_market");
+    const single = normalizeEvent({ ...base, markets: [{ ...base.markets![0]!, title: "Yes" }] })!;
+    expect(single.isMulti).toBe(false);
+    expect(single.markets[0]!.title).toBe("What price will Bitcoin hit in 2026?");
+    expect(single.rules).toContain("Binance");
+
+    const team = normalizeEvent({
+      ...base,
+      category: "sports",
+      markets: [
+        { marketId: "POLY-7543613-0", provider: "polymarket", title: "Over", status: "open", isTeamMarket: true, marketOptions: [{ label: "O 0.5", buyYes: true }] },
+        { marketId: "POLY-7543613-1", provider: "polymarket", title: "Under", status: "closed", result: "no", isTeamMarket: true, marketOptions: [{ label: "U 0.5", buyYes: true }], pricing: { buyYesPriceUsd: 0, sellYesPriceUsd: 0 } },
+      ],
+    })!;
+    expect(team.category).toBe("sports");
+    expect(team.markets.map((m) => m.title)).toEqual(["O 0.5", "U 0.5"]);
+    expect(team.markets[1]!.status).toBe("resolved");
+    expect(team.markets[1]!.result).toBe("no");
+    expect(team.markets[1]!.yesPrice).toBeUndefined(); // 0 = no price
+  });
+
+  it("skips Kalshi events entirely (buys are disabled)", () => {
+    const page = fixture<{ data: JupEvent[] }>("events_kalshi_legacy");
+    expect(page.data[0]!.markets!.every((m) => m.provider === "kalshi")).toBe(true);
+    expect(normalizeEvent(page.data[0]!)).toBeNull();
+  });
+
+  it("drops only the Kalshi markets of a mixed event", () => {
+    const poly = fixture<JupEvent>("event_multi_market");
+    const kalshi = fixture<{ data: JupEvent[] }>("events_kalshi_legacy").data[0]!;
+    const ev = normalizeEvent({ ...poly, markets: [...poly.markets!, ...kalshi.markets!] })!;
+    expect(ev.markets).toHaveLength(6);
+    expect(ev.meta.skippedMarkets).toBe(2);
+  });
+
+  it("maps Jupiter categories onto ours", () => {
+    expect(mapCategory("crypto")).toBe("crypto");
+    expect(mapCategory("esports")).toBe("sports");
+    expect(mapCategory("economics")).toBe("economy");
+    expect(mapCategory("finance")).toBe("economy");
+    expect(mapCategory("mentions")).toBe("culture");
+    expect(mapCategory("Climate & Science")).toBe("weather");
+    expect(mapCategory("tech")).toBe("other");
+    expect(mapCategory(null)).toBe("other");
+  });
+});
+
+describe("orderbook and history", () => {
+  const book = fixture<Record<string, never>>("orderbook");
+
+  it("turns the bid-only book into executable levels", () => {
+    const buyYes = bookLevels(book, "yes", "buy");
+    const sellYes = bookLevels(book, "yes", "sell");
+    // Best YES ask = 1 − best NO bid (0.483) = 0.517 = buyYesPriceUsd in market.json.
+    expect(buyYes[0]).toEqual({ price: 517_000n, shares: 675_860_000n });
+    expect(buyYes[1]).toEqual({ price: 518_000n, shares: 110_030_000n });
+    // Best YES bid 0.516 = sellYesPriceUsd.
+    expect(sellYes[0]).toEqual({ price: 516_000n, shares: 100_000_000n });
+    expect(sellYes[1]).toEqual({ price: 515_000n, shares: 139_540_000n });
+    for (let i = 1; i < buyYes.length; i++) expect(buyYes[i]!.price >= buyYes[i - 1]!.price).toBe(true);
+    for (let i = 1; i < sellYes.length; i++) expect(sellYes[i]!.price <= sellYes[i - 1]!.price).toBe(true);
+    expect(bookLevels(book, "no", "sell")[0]!.price).toBe(483_000n);
+    expect(bookLevels(book, "no", "buy")[0]!.price).toBe(484_000n);
+  });
+
+  it("builds an indicative quote from depth, flagged as such", () => {
+    const q = indicativeQuote(buyReq(5_000_000n), bookLevels(book, "yes", "buy"), 1_000, 30_000);
+    expect(q.shares).toBe(9_670_000n); // floor(5 / 0.517) to 0.01 share
+    expect(q.usd).toBe(5_000_000n);
+    expect(q.fee).toBe(0n);
+    expect(q.limit).toBe(9_573_300n);
+    expect(q.expiresAt).toBe(31_000);
+    expect(q.payload).toMatchObject({ indicative: true, feeIncluded: false });
+
+    const sell = indicativeQuote({ market: REF, outcome: "yes", side: "sell", shares: 150_000_000n, slippageBps: 0 }, bookLevels(book, "yes", "sell"), 0, 1);
+    expect(sell.usd).toBe(77_350_000n); // 100 × 0.516 + 50 × 0.515
+    expect(sell.avgPrice).toBe(515_666n);
+    expect(sell.limit).toBe(77_350_000n);
+  });
+
+  it("walks several levels and reports missing depth", () => {
+    const levels = [
+      { price: 500_000n, shares: 10_000_000n },
+      { price: 600_000n, shares: 10_000_000n },
+    ];
+    const q = indicativeQuote(buyReq(8_000_000n), levels, 0, 1);
+    expect(q.shares).toBe(15_000_000n); // 10 @ 0.50 + 5 @ 0.60
+    expect(() => indicativeQuote(buyReq(12_000_000n), levels, 0, 1)).toThrowError(/depth/);
+    expect(() => indicativeQuote(buyReq(5_000_000n), [], 0, 1)).toThrowError(VenueError);
+  });
+
+  it("converts forecast points and cuts the range client-side", () => {
+    const pts = fixture<{ forecast_history: { numerical_forecast: number; end_period_ts: number }[] }>("price_history_forecast").forecast_history;
+    const lastTs = pts[pts.length - 1]!.end_period_ts * 1000;
+    const all = forecastToPoints(pts, "ALL", lastTs);
+    expect(all).toHaveLength(60);
+    expect(all[0]).toEqual({ ts: 1796564415000, yesPrice: 524_000n });
+    expect(all[1]!.yesPrice).toBe(537_500n);
+    expect(all[all.length - 1]).toEqual({ ts: lastTs, yesPrice: 527_000n });
+    const hour = forecastToPoints(pts, "1H", lastTs);
+    expect(hour.length).toBeGreaterThan(0);
+    expect(hour.length).toBeLessThan(60);
+    expect(hour.every((p) => p.ts >= lastTs - 3_600_000)).toBe(true);
+  });
+});
+
+describe("quote math from an order build", () => {
+  const build = fixture<JupOrderBuild>("order_build_buy_usdc");
+
+  it("reads shares and fee from the API's own estimate", () => {
+    const q = quoteFromBuyBuild(buyReq(5_000_000n), build, 1_000, 30_000);
+    expect(q.usd).toBe(5_000_000n);
+    expect(q.shares).toBe(9_410_000n);
+    expect(q.fee).toBe(120_799n);
+    expect(q.avgPrice).toBe(531_350n); // all-in: ceil(5 / 9.41)
+    expect(q.limit).toBe(9_315_900n); // 1% slippage on shares
+    expect(q.expiresAt).toBe(31_000);
+    expect(q.payload).toMatchObject({
+      kind: "buy",
+      indicative: false,
+      marketId: "POLY-1339768",
+      isYes: true,
+      depositAmount: "5000000",
+      contractsMicro: "9410000",
+      maxBuyPriceUsd: "517000",
+      estimatedTotalFeeUsd: "120799",
+      payoutMint: JUPUSD_MINT,
+    });
+    expect(() => JSON.stringify(q.payload)).not.toThrow();
+  });
+
+  it("rejects buys under $5 with a typed error", () => {
+    expect(() => assertMinOrder(4_999_999n)).toThrowError(VenueError);
+    try {
+      quoteFromBuyBuild(buyReq(1_000_000n), build, 0, 1);
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(VenueError);
+      expect((e as VenueError).code).toBe("min_size");
+    }
+    expect(() => assertMinOrder(5_000_000n)).not.toThrow();
+  });
+
+  it("derives sell proceeds from the position's sell price minus the estimated fee", () => {
+    const sellBuild: JupOrderBuild = {
+      transaction: "",
+      order: { orderPubkey: "o", positionPubkey: "p", isBuy: false, isYes: true, contractsMicro: "50010000", minSellPriceUsd: "750000", estimatedTotalFeeUsd: "1014940" },
+    };
+    const q = quoteFromSellBuild(
+      { market: REF, outcome: "yes", side: "sell", shares: 50_010_000n, slippageBps: 200 },
+      sellBuild,
+      { positionPubkey: "p", sellPriceUsd: 990_000n, mode: "close" },
+      0,
+      1,
+    );
+    // Same numbers as the real sell fill in history.json: gross 49.5099, fee 1.01494, net 48.49496.
+    expect(q.usd).toBe(48_494_960n);
+    expect(q.fee).toBe(1_014_940n);
+    expect(q.shares).toBe(50_010_000n);
+    expect(q.limit).toBe(47_525_060n);
+    expect(q.payload).toMatchObject({ mode: "close", positionPubkey: "p", onChainMinUsd: "36492560" });
+  });
+
+  it("reads the top-level programs and signers from the built transaction", () => {
+    const tx = inspectTransaction(build.transaction)!;
+    expect(tx.version).toBe(0);
+    expect(tx.numRequiredSignatures).toBe(2);
+    expect(tx.signers[0]).toBe("CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d"); // user = fee payer
+    expect(tx.signers[1]).toBe("AJooF3xRkSx1PUC5Y9dNZHy9LMHcx5xKhPxj4iW4jepf"); // Jupiter co-signer
+    expect(tx.signed).toEqual([false, true]); // co-signature already present, user slot empty
+    expect(tx.recentBlockhash).toBe(build.txMeta!.blockhash);
+    expect([...tx.programs].sort()).toEqual([...JUPITER_PROGRAM_IDS].sort());
+    expect(inspectTransaction("AA==")).toBeUndefined();
+    expect(inspectTransaction("not base64 at all")).toBeUndefined();
+  });
+});
+
+describe("fill status mapping", () => {
+  const history = fixture<{ data: JupHistoryEvent[] }>("history").data;
+  const BUY = "4exvQEVwMUyX7sPCaeMcAPFhjqdU5cArJkRnkgdNNbEZ";
+  const SELL = "GeX7KavHtEMkDiKd875Qtfxh4oVihUQLPcsUVe6eDUwe";
+  const st = (orderPubkey: string, status: string, latestEventType = "order_closed"): JupOrderStatus => ({ orderPubkey, status, latestEventType, latestSignature: "sig" });
+
+  it("maps a failed order (real status fixture)", () => {
+    const status = fixture<JupOrderStatus>("order_status_failed");
+    const f = mapFill(status, history, status.orderPubkey);
+    expect(f).toMatchObject({ state: "failed", sharesFilled: 0n, usdFilled: 0n, error: "order_failed" });
+    expect(f.signature).toBe(status.latestSignature);
+  });
+
+  it("maps a filled buy: cost + fee leave the balance", () => {
+    const f = mapFill(st(BUY, "filled"), history, BUY);
+    expect(f.state).toBe("filled");
+    expect(f.sharesFilled).toBe(44_500_000n); // 44.52 requested, 44.5 filled
+    expect(f.usdFilled).toBe(19_580_000n + 939_840n);
+    expect(f.signature).toMatch(/^uaBmdX9s/);
+  });
+
+  it("maps a filled sell: net proceeds arrive", () => {
+    const f = mapFill(st(SELL, "filled"), history, SELL);
+    expect(f).toMatchObject({ state: "filled", sharesFilled: 50_010_000n, usdFilled: 48_494_960n });
+  });
+
+  it("stays pending while unknown, created, or while history lags", () => {
+    expect(mapFill(null, [], BUY).state).toBe("pending");
+    expect(mapFill(st(BUY, "created", "order_created"), history, BUY).state).toBe("pending");
+    expect(mapFill(st(BUY, "filled"), [], BUY).state).toBe("pending");
+    expect(mapFill(st(BUY, "somethingnew", "x"), history, BUY).state).toBe("pending");
+  });
+
+  it("reports partial fills", () => {
+    expect(mapFill(st(BUY, "partiallyfilled", "order_filled"), history, BUY)).toMatchObject({ state: "pending", sharesFilled: 44_500_000n });
+    expect(mapFill(st(BUY, "partiallyfilled", "order_closed"), history, BUY).state).toBe("partial");
+    expect(mapFill(st(BUY, "failed"), history, BUY)).toMatchObject({ state: "partial", sharesFilled: 44_500_000n });
+  });
+});
+
+describe("positions and public trades", () => {
+  it("maps positions", () => {
+    const rows = fixture<{ data: Parameters<typeof positionToVenue>[0][] }>("positions").data;
+    const p = positionToVenue(rows[0]!)!;
+    expect(p).toMatchObject({ venueMarketId: "POLY-7543613-0", outcome: "yes", shares: 44_500_000n, avgPrice: 440_000n });
+    expect(p.claimable).toBeUndefined();
+    expect(p.meta).toMatchObject({ positionPubkey: "AH8s3EwAhyBgDFRcH4yM5NH6a59qUwvcZ17KQ95VrWLH", sellPriceUsd: "330000" });
+    expect(positionToVenue({ ...rows[0]!, claimable: true, claimed: false })!.claimable).toBe(44_500_000n);
+    expect(positionToVenue({ ...rows[0]!, contractsMicro: "0" })).toBeNull();
+  });
+
+  it("maps the global feed", () => {
+    const rows = fixture<{ data: Parameters<typeof tradeFromFeed>[0][] }>("trades").data;
+    const trades = rows.map(tradeFromFeed);
+    expect(trades).toHaveLength(6);
+    expect(trades[0]).toEqual({
+      venue: "jupiter",
+      venueMarketId: "POLY-7577474-0",
+      wallet: "3jX7eBuPzuMrmd7BKCWgXuf2cmkY3myzbX5H6xSDovYW",
+      outcome: "yes",
+      side: "sell",
+      usd: 31_802_020n,
+      price: 629_891n,
+      ts: 1796583920000,
+      ref: "order-5273399",
+    });
+  });
+
+  it("maps wallet history: fills only, same ref as the feed", () => {
+    const rows = fixture<{ data: JupHistoryEvent[] }>("history").data;
+    const trades = rows.map(tradeFromHistory).filter((t) => t !== null);
+    expect(trades).toHaveLength(2);
+    expect(trades[0]).toMatchObject({ side: "buy", outcome: "yes", usd: 19_580_000n, price: 440_000n, ref: "order-5273382" });
+    expect(trades[1]).toMatchObject({ side: "sell", usd: 49_509_900n, price: 990_000n });
+  });
+});
+
+describe("error mapping", () => {
+  const errors = fixture<Record<string, { http: number; body: unknown }>>("errors");
+  const mapped = (key: string): VenueError => {
+    const f = errors[key]!;
+    const e = mapJupiterError(new VenueHttpError("POST", "https://api.jup.ag/x", f.http, f.body));
+    expect(e).toBeInstanceOf(VenueError);
+    return e as VenueError;
+  };
+
+  it("maps real error responses to typed codes", () => {
+    expect(mapped("order_small").code).toBe("min_size");
+    expect(mapped("order_kalshi")).toMatchObject({ code: "unavailable", details: { reason: "kalshi_buys_disabled" } });
+    expect(mapped("order_build_jupusd")).toMatchObject({ code: "invalid", details: { reason: "insufficient_funds" } });
+    expect(mapped("badmarket")).toMatchObject({ code: "invalid", details: { httpStatus: 404, venueCode: "market_not_found" } });
+    expect(mapped("execute_bogus").code).toBe("invalid");
+    expect(mapped("events_big").code).toBe("invalid");
+  });
+
+  it("maps region, settlement and transport failures", () => {
+    const http = (status: number, body: unknown) => mapJupiterError(new VenueHttpError("POST", "u", status, body)) as VenueError;
+    expect(http(403, { code: "unsupported_region", message: "Trading is not available in your region" }).code).toBe("region_blocked");
+    expect(http(400, { message: "Market not settled yet" }).code).toBe("market_closed");
+    expect(http(429, { message: "Too many requests" })).toMatchObject({ code: "unavailable", details: { reason: "rate_limited" } });
+    expect(http(502, "Bad gateway").code).toBe("unavailable");
+    expect(http(0, null).code).toBe("unavailable");
+    expect(http(404, "404 Not Found")).toMatchObject({ code: "invalid", details: { httpStatus: 404 } });
+    const other = new Error("x");
+    expect(mapJupiterError(other)).toBe(other);
+  });
+});

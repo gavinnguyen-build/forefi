@@ -1,0 +1,240 @@
+"""Balance, positions, settlements, activity."""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime
+from typing import Any
+
+from .. import mapping
+from .. import schemas as s
+from ..context import Ctx
+from ..db import Pool
+from ..errors import ApiError, not_found
+from . import markets, orders
+
+log = logging.getLogger("forefi.portfolio")
+
+POSITION_SQL = """
+select p.user_id, p.market_id, p.outcome, p.shares, p.cost_micros, p.realized_pnl_micros,
+       m.title as market_title, m.event_id, m.status as market_status,
+       m.yes_price_micros, m.no_price_micros, m.yes_bid_micros, m.no_bid_micros,
+       e.title as event_title, e.is_multi, e.image_url, e.category
+from positions p
+join markets m on m.id = p.market_id
+join events e on e.id = m.event_id
+where p.user_id = $1::uuid and p.shares > 0 and m.status in ('open', 'closed')
+"""
+
+SETTLED_SQL = """
+select st.id, st.user_id, st.market_id, st.outcome, st.shares, st.cost_micros, st.payout_micros, st.won,
+       st.seen_at, st.created_at, m.title as market_title, m.event_id, m.result,
+       e.title as event_title, e.image_url, e.category, e.is_multi
+from settlements st
+join markets m on m.id = st.market_id
+join events e on e.id = m.event_id
+"""
+
+
+async def open_positions(db: Pool, user_id: str, *, event_id: str | None = None) -> list[s.PositionRow]:
+    if event_id is not None:
+        rows = await db.fetch(POSITION_SQL + " and m.event_id = $2::uuid order by p.updated_at desc",
+                              user_id, event_id)
+    else:
+        rows = await db.fetch(POSITION_SQL + " order by p.updated_at desc", user_id)
+    return [mapping.position_row(r) for r in rows]
+
+
+async def available(ctx: Ctx, user_id: str) -> int:
+    """Spendable now — the executor is the source of truth; last known value if it is down."""
+    has_wallet = await ctx.db.fetchval("select 1 from wallets where user_id = $1::uuid", user_id)
+    if not has_wallet:
+        return 0
+    key = f"forefi:api:balance:{user_id}"
+    try:
+        value = await ctx.executor.balance(user_id)
+    except ApiError:
+        if ctx.redis is not None:
+            try:
+                cached = await ctx.redis.get(key)
+                if cached is not None:
+                    return int(cached)
+            except Exception:
+                log.debug("balance cache read failed", exc_info=True)
+        return 0
+    if ctx.redis is not None:
+        try:
+            await ctx.redis.set(key, str(value), ex=86_400)
+        except Exception:
+            log.debug("balance cache write failed", exc_info=True)
+    return value
+
+
+async def balance(ctx: Ctx, user_id: str, *, available_micros: int | None = None) -> s.Balance:
+    avail = available_micros if available_micros is not None else await available(ctx, user_id)
+    positions = await open_positions(ctx.db, user_id)
+    running = await ctx.db.fetchrow(
+        """select count(*) as n,
+                  coalesce(sum(usd_micros) filter (where side = 'buy'), 0)::bigint as amount,
+                  (array_agg(id order by created_at desc))[1] as newest
+           from orders where user_id = $1::uuid and state = any($2::text[])""",
+        user_id, list(mapping.PENDING_STATES),
+    )
+    return s.Balance(
+        available=avail,
+        in_bets=sum(p.value for p in positions),
+        in_progress=s.InProgress(
+            count=int(running["n"]), amount=int(running["amount"]),
+            order_id=str(running["newest"]) if running["newest"] else None),
+    )
+
+
+async def settled(db: Pool, user_id: str, limit: int = 50) -> list[s.SettledRow]:
+    rows = await db.fetch(SETTLED_SQL + " where st.user_id = $1::uuid order by st.created_at desc limit $2",
+                          user_id, limit)
+    return [mapping.settled_row(r) for r in rows]
+
+
+async def settlement(db: Pool, settlement_id: str, user_id: str) -> s.SettledRow:
+    row = await db.fetchrow(SETTLED_SQL + " where st.id = $1::uuid and st.user_id = $2::uuid", settlement_id, user_id)
+    if row is None:
+        raise not_found("That result")
+    return mapping.settled_row(row)
+
+
+async def portfolio(ctx: Ctx, user_id: str) -> s.Portfolio:
+    db = ctx.db
+    positions = await open_positions(db, user_id)
+    banner = await db.fetchrow(
+        SETTLED_SQL + " where st.user_id = $1::uuid and st.won and st.seen_at is null "
+        "order by st.created_at desc limit 1", user_id)
+    return s.Portfolio(
+        value=sum(p.value for p in positions),
+        pnl=sum(p.value - p.cost for p in positions),
+        win_banner=mapping.settled_row(banner) if banner else None,
+        open=positions,
+        pending=await orders.pending(db, user_id),
+        settled=await settled(db, user_id),
+        made=await markets.made_rows(db, user_id, user_id),
+    )
+
+
+def day_label(at: datetime, now: datetime | None = None) -> str:
+    """"Today" / "Yesterday" / "Dec 3" (UTC days)."""
+    now = now or datetime.now(UTC)
+    days = (now.date() - at.astimezone(UTC).date()).days
+    if days <= 0:
+        return "Today"
+    if days == 1:
+        return "Yesterday"
+    label = f"{at.strftime('%b')} {at.day}"
+    return label if at.year == now.year else f"{label}, {at.year}"
+
+
+def _sub(at: datetime, *parts: str | None) -> str:
+    return " · ".join([day_label(at), *[p for p in parts if p]])
+
+
+def _shares(n_micros: int) -> str:
+    n = mapping.fmt_shares(n_micros)
+    return f"{n} {'share' if n == '1' else 'shares'}"
+
+
+async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened: bool,
+                   limit: int = 100) -> list[s.ActivityRow]:
+    """Newest first. `trades` = bought/sold/won/lost, `money` = added/withdrew/fees, `opened` = markets made.
+
+    `title` is the market name (or the money source) only — the app adds "Won · " / "Bought YES · " itself.
+    """
+    out: list[s.ActivityRow] = []
+    if trades:
+        for r in await db.fetch(
+            """select o.id, o.side, o.outcome, o.usd_micros, o.usd_filled_micros, o.shares_filled, o.created_at,
+                      m.event_id, m.title as market_title, e.title as event_title, e.is_multi, e.category,
+                      e.image_url, cu.handle as copied_handle
+               from orders o join markets m on m.id = o.market_id join events e on e.id = m.event_id
+               left join users cu on cu.id = o.copied_from_user_id
+               where o.user_id = $1::uuid and o.state = any($2::text[]) and o.shares_filled > 0
+               order by o.created_at desc limit $3""",
+            user_id, list(mapping.DONE_STATES), limit,
+        ):
+            usd = int(r["usd_filled_micros"]) or int(r["usd_micros"])
+            buy = r["side"] == "buy"
+            out.append(s.ActivityRow(
+                id=f"order:{r['id']}", kind="bought" if buy else "sold", title=r["event_title"],
+                category=mapping.category(r["category"]), image_url=r["image_url"],
+                sub=_sub(r["created_at"], r["market_title"] if r["is_multi"] else None,
+                         _shares(int(r["shares_filled"])),
+                         f"copied {r['copied_handle']}" if r["copied_handle"] else None),
+                amount=-usd if buy else usd, outcome=r["outcome"], event_id=str(r["event_id"]), at=r["created_at"]))
+        for r in await db.fetch(
+            SETTLED_SQL + " where st.user_id = $1::uuid order by st.created_at desc limit $2", user_id, limit
+        ):
+            out.append(s.ActivityRow(
+                id=f"settled:{r['id']}", kind="won" if r["won"] else "lost", title=r["event_title"],
+                category=mapping.category(r["category"]), image_url=r["image_url"],
+                sub=_sub(r["created_at"], r["market_title"] if r["is_multi"] else None, _shares(int(r["shares"]))),
+                amount=int(r["payout_micros"]) if r["won"] else -int(r["cost_micros"]),
+                outcome=r["outcome"] if r["outcome"] in ("yes", "no") else None,
+                event_id=str(r["event_id"]), at=r["created_at"]))
+    if money:
+        labels = {"apple_pay": "Apple Pay", "card": "Card", "crypto": "Crypto"}
+        for r in await db.fetch(
+            "select id, method, amount_micros, updated_at from deposits "
+            "where user_id = $1::uuid and status = 'done' order by updated_at desc limit $2", user_id, limit,
+        ):
+            out.append(s.ActivityRow(id=f"deposit:{r['id']}", kind="added", title=labels.get(r["method"], "Deposit"),
+                                     sub=_sub(r["updated_at"]), amount=int(r["amount_micros"]), at=r["updated_at"]))
+        for r in await db.fetch(
+            "select id, amount_micros, status, created_at from withdrawals "
+            "where user_id = $1::uuid and status in ('sent', 'done') order by created_at desc limit $2",
+            user_id, limit,
+        ):
+            out.append(s.ActivityRow(id=f"withdrawal:{r['id']}", kind="withdrew", title="Your wallet",
+                                     sub=_sub(r["created_at"], "Done" if r["status"] == "done" else "On its way"),
+                                     amount=-int(r["amount_micros"]), at=r["created_at"]))
+    if money or opened:
+        seen_events: set[str] = set()
+        for r in await db.fetch(
+            """select pm.market_id, pm.creator_fees_micros, pm.created_at, pm.last_accrue_at,
+                      m.event_id, e.title as event_title, e.category, e.image_url
+               from pm_amm_markets pm join markets m on m.id = pm.market_id join events e on e.id = m.event_id
+               where pm.creator_id = $1::uuid order by pm.created_at desc limit $2""",
+            user_id, limit,
+        ):
+            event_id = str(r["event_id"])
+            cat, img = mapping.category(r["category"]), r["image_url"]
+            if money and int(r["creator_fees_micros"]) > 0:
+                at = r["last_accrue_at"] or r["created_at"]
+                out.append(s.ActivityRow(
+                    id=f"fees:{r['market_id']}", kind="fees", title=r["event_title"], category=cat, image_url=img,
+                    sub=_sub(at, "Creator fees"), amount=int(r["creator_fees_micros"]), event_id=event_id, at=at))
+            if opened and event_id not in seen_events:
+                seen_events.add(event_id)
+                out.append(s.ActivityRow(id=f"opened:{event_id}", kind="opened", title=r["event_title"],
+                                         category=cat, image_url=img, sub=_sub(r["created_at"]), amount=None,
+                                         event_id=event_id, at=r["created_at"]))
+    out.sort(key=lambda a: a.at, reverse=True)
+    return out[:limit]
+
+
+async def advanced(db: Pool, user_id: str) -> s.AdvancedInfo:
+    """Settings → Advanced only: the one place technical details may appear."""
+    address = await db.fetchval("select address from wallets where user_id = $1::uuid", user_id)
+    signer = await db.fetchval(
+        """select signer_id from session_grants
+           where user_id = $1::uuid and revoked_at is null and expires_at > now()
+           order by created_at desc limit 1""", user_id)
+    rows = await db.fetch(
+        "select id, venue_id, legs from orders where user_id = $1::uuid order by created_at desc limit 20", user_id)
+    result: list[s.AdvancedOrder] = []
+    for r in rows:
+        legs: list[s.AdvancedLeg] = []
+        raw: Any = r["legs"]
+        for leg in raw if isinstance(raw, list) else []:
+            if isinstance(leg, dict):
+                sig = leg.get("signature")
+                legs.append(s.AdvancedLeg(step=str(leg.get("step") or "step"),
+                                          signature=str(sig) if sig else None))
+        result.append(s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs))
+    return s.AdvancedInfo(address=address or "", one_tap_signer_id=signer, orders=result)

@@ -1,0 +1,871 @@
+"""HTTP tests through ASGITransport against the throwaway database + fake executor."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+
+from forefi_api.context import Ctx
+from forefi_api.main import create_app
+from forefi_api.services import orders as orders_service
+
+from .conftest import FakeExecutor, PushSink, assert_no_floats, auth, login, seed_event, seed_position
+
+
+# ───────────── auth / me ─────────────
+async def test_health_and_auth_required(client: httpx.AsyncClient) -> None:
+    res = await client.get("/health")
+    assert res.status_code == 200 and res.json()["db"] is True
+    res = await client.get("/v1/me")
+    assert res.status_code == 401 and res.json()["code"] == "unauthorized"
+    res = await client.get("/v1/me", headers={"authorization": "Bearer not-a-jwt"})
+    assert res.status_code == 401
+
+
+async def test_dev_auth_session_upsert(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    res = await client.post("/v1/auth/session", headers=auth("sam"))
+    assert res.status_code == 200, res.text
+    me = res.json()
+    assert me["handle"] == "sam" and me["onboarded"] is False and me["tracked"] is False
+    assert me["avatarColor"] in ("#5CE1FF", "#FF8CB8", "#14F195", "#B98AFF", "#9FE7FF")
+    assert me["oneTap"] == {"enabled": False, "perTrade": "250000000", "perDay": "1000000000"}
+    assert me["slippageBps"] == 200 and me["notifications"] == "all"
+    again = (await client.post("/v1/auth/session", headers=auth("sam"))).json()
+    assert again["id"] == me["id"]
+    await login(client, "maya")
+    assert await ctx.db.fetchval("select count(*) from users") == 2
+    # Only the first dev user gets the developer wallet.
+    wallets = await ctx.db.fetch("select user_id from wallets")
+    assert [str(w["user_id"]) for w in wallets] == [me["id"]]
+
+
+async def test_dev_auth_refused_in_production(ctx: Ctx) -> None:
+    prod = ctx.settings.model_copy(update={"env": "production"})
+    assert prod.dev_auth_enabled is False
+    from forefi_api.auth import Authenticator
+
+    app = create_app(ctx=Ctx(**{**ctx.__dict__, "settings": prod, "auth": Authenticator(prod, ctx.privy)}))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as c:
+        res = await c.post("/v1/auth/session", headers=auth("sam"))
+    assert res.status_code == 401
+
+
+async def test_me_patch_one_tap_onboarded(client: httpx.AsyncClient) -> None:
+    await login(client, "sam")
+    await login(client, "maya")
+    res = await client.patch("/v1/me", headers=auth("sam"), json={
+        "handle": "Sammy", "slippageBps": 150, "positionsPublic": False, "notifications": "important",
+        "region": "vn", "topics": ["crypto", "sports"]})
+    assert res.status_code == 200, res.text
+    me = res.json()
+    assert (me["handle"], me["slippageBps"], me["positionsPublic"], me["notifications"], me["region"]) == (
+        "sammy", 150, False, "important", "VN")
+    taken = await client.patch("/v1/me", headers=auth("sam"), json={"handle": "maya"})
+    assert taken.status_code == 422 and taken.json()["code"] == "invalid"
+
+    res = await client.post("/v1/me/one-tap", headers=auth("sam"),
+                            json={"signerId": "quorum-1", "perTrade": "50000000", "perDay": "200000000"})
+    tap = res.json()["oneTap"]
+    assert tap["enabled"] is True and tap["perTrade"] == "50000000" and tap["perDay"] == "200000000"
+    days = (datetime.fromisoformat(tap["expiresAt"].replace("Z", "+00:00")) - datetime.now(UTC)).days
+    assert days in (29, 30)
+    adv = (await client.get("/v1/me/advanced", headers=auth("sam"))).json()
+    assert adv["oneTapSignerId"] == "quorum-1" and adv["address"].startswith("DevWa11et")
+    assert (await client.delete("/v1/me/one-tap", headers=auth("sam"))).json()["oneTap"]["enabled"] is False
+    assert (await client.post("/v1/me/onboarded", headers=auth("sam"))).json()["onboarded"] is True
+
+
+# ───────────── markets ─────────────
+async def test_events_list_filters_and_pagination(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    await seed_event(ctx.db, "BTC above $120k", volume=9_000_000)
+    await seed_event(ctx.db, "Lakers win tonight", category="sports", volume=5_000_000,
+                     close_in=timedelta(hours=3))
+    await seed_event(ctx.db, "Rain in Hanoi tomorrow", venue="pm_amm", category="weather", volume=1_000_000)
+    res = await client.get("/v1/events", params={"category": "trending", "limit": 2})
+    assert res.status_code == 200, res.text
+    page = res.json()
+    assert page["total"] == 3 and [e["title"] for e in page["items"]] == ["BTC above $120k", "Lakers win tonight"]
+    card = page["items"][0]
+    assert card["markets"][0]["chance"] == 60 and card["markets"][0]["change24h"] == "50000"
+    assert card["volume24h"] == "9000000" and card["volume"] == "90000000" and card["crew"] is False
+    assert card["answerCount"] == 1 and card["isMulti"] is False
+    page2 = (await client.get("/v1/events", params={"limit": 2, "cursor": page["next"]})).json()
+    assert [e["title"] for e in page2["items"]] == ["Rain in Hanoi tomorrow"] and "next" not in page2
+    crew = (await client.get("/v1/events", params={"category": "crew"})).json()
+    assert crew["total"] == 1 and crew["items"][0]["crew"] is True
+    sports = (await client.get("/v1/events", params={"category": "sports"})).json()
+    assert [e["title"] for e in sports["items"]] == ["Lakers win tonight"]
+    closing = (await client.get("/v1/events", params={"sort": "closing"})).json()
+    assert closing["items"][0]["title"] == "Lakers win tonight"
+    assert (await client.get("/v1/events", params={"sort": "nope"})).status_code == 422
+    assert_no_floats(page)
+
+
+async def test_event_detail_multi_normalisation_and_extras(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    answers: list[tuple[str, int | None, int | None]] = [
+        ("Arsenal", 600_000, 500_000), ("City", 400_000, 450_000), ("Liverpool", 200_000, 200_000),
+        ("Chelsea", 100_000, 100_000), ("Spurs", 100_000, 100_000), ("Villa", 100_000, 100_000)]
+    eid, mids = await seed_event(ctx.db, "Who wins the league?", category="sports", markets=answers)
+    for i, price in enumerate((400_000, 450_000, 520_000, 600_000)):
+        await ctx.db.execute(
+            "insert into price_points (market_id, ts, yes_price_micros) values ($1::uuid, $2, $3)",
+            mids[0], datetime.now(UTC) - timedelta(hours=4 - i), price)
+    await client.post("/v1/follow", headers=auth("sam"), json={"userId": maya})
+    await seed_position(ctx.db, maya, mids[0], "yes", 100_000_000, 50_000_000)
+    await seed_position(ctx.db, sam, mids[1], "no", 20_000_000, 10_000_000)
+    # Two verified members of one group → "Best price · 2 markets"
+    gid = await ctx.db.fetchval("insert into market_groups (canonical_title) values ('x') returning id")
+    _, other = await seed_event(ctx.db, "Arsenal wins the league")
+    for mid in (mids[0], other[0]):
+        await ctx.db.execute(
+            "insert into market_group_members (group_id, market_id, verdict, verified_by) "
+            "values ($1, $2::uuid, 'same', 'auto')", gid, mid)
+    await client.post(f"/v1/events/{eid}/comments", headers=auth("maya"), json={"body": "Arsenal all day"})
+    await client.post(f"/v1/events/{eid}/watch", headers=auth("sam"))
+
+    listed = (await client.get("/v1/events", headers=auth("sam"), params={"category": "sports"})).json()["items"][0]
+    assert len(listed["markets"]) == 4 and listed["answerCount"] == 6  # cards carry the 4 leaders only
+    assert listed["sparkline"] == [40, 45, 52, 60]
+    assert listed["friendsIn"] == {"count": 1, "avatars": listed["friendsIn"]["avatars"], "outcome": "yes",
+                                   "answer": "Arsenal"}
+
+    res = await client.get(f"/v1/events/{eid}", headers=auth("sam"))
+    assert res.status_code == 200, res.text
+    d = res.json()
+    assert len(d["markets"]) == 6  # detail carries every answer
+    chances = [m["chance"] for m in d["markets"]]
+    assert chances == sorted(chances, reverse=True) and 98 <= sum(chances) <= 102
+    assert d["markets"][0]["title"] == "Arsenal" and d["markets"][0]["chance"] == 40
+    assert d["markets"][0]["color"] == "#14F195" and d["markets"][1]["color"] == "#B98AFF"
+    assert d["sources"] == 2 and d["commentCount"] == 1 and d["watching"] is True
+    assert d["topComment"]["stake"] == {"outcome": "yes", "usd": "50000000"} and d["topComment"]["mine"] is False
+    assert d["rules"] and "crewInfo" not in d
+    pos = d["myPositions"][0]
+    assert pos["outcome"] == "no" and pos["shares"] == "20000000" and pos["avgPrice"] == "500000"
+    # no-bid = 990000 − 400000 = 590000 → 20 shares are worth $11.80
+    assert pos["sellPrice"] == "590000" and pos["value"] == "11800000" and pos["pnlPct"] == 18
+    assert_no_floats(d)
+
+    chart = (await client.get(f"/v1/events/{eid}/chart", params={"range": "1W"})).json()
+    assert len(chart["series"]) == 4 and chart["series"][0]["label"] == "Arsenal"
+    assert [x["color"] for x in chart["series"]] == ["#14F195", "#B98AFF", "#5CE1FF", "#FF8CB8"]
+    assert chart["changePct"] == 6 and chart["range"] == "1W"
+    assert (await client.delete(f"/v1/events/{eid}/watch", headers=auth("sam"))).status_code == 200
+    assert (await client.get(f"/v1/events/{uuid.uuid4()}")).status_code == 404
+
+
+async def test_chart_falls_back_to_index_when_executor_is_down(
+    client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor
+) -> None:
+    eid, mids = await seed_event(ctx.db, "BTC above $120k")
+    for i, price in enumerate((500_000, 620_000)):
+        await ctx.db.execute(
+            "insert into price_points (market_id, ts, yes_price_micros) values ($1::uuid, $2, $3)",
+            mids[0], datetime.now(UTC) - timedelta(hours=2 - i), price)
+    fake_executor.down = True
+    chart = (await client.get(f"/v1/events/{eid}/chart")).json()
+    assert [p["c"] for p in chart["series"][0]["points"]] == [50, 62] and chart["changePct"] == 12
+
+
+async def test_search(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    await login(client, "sam")
+    await login(client, "samantha")
+    await seed_event(ctx.db, "Will Bitcoin close above $120k?")
+    await seed_event(ctx.db, "Lakers win tonight", category="sports")
+    res = (await client.get("/v1/search", headers=auth("sam"), params={"q": "bitcoin"})).json()
+    assert res["marketsTotal"] == 1 and res["markets"][0]["title"].startswith("Will Bitcoin")
+    partial = (await client.get("/v1/search", params={"q": "Lak"})).json()  # ILIKE fallback
+    assert partial["marketsTotal"] == 1
+    people = (await client.get("/v1/search", headers=auth("sam"), params={"q": "sam"})).json()["people"]
+    assert [p["handle"] for p in people] == ["sam", "samantha"] and "blurb" in people[0]
+    assert (await client.get("/v1/search", params={"q": "100%_"})).json()["marketsTotal"] == 0
+
+
+# ───────────── trading ─────────────
+async def test_quote_and_order_proxy(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    eid, mids = await seed_event(ctx.db, "BTC above $120k", markets=[("BTC above $120k", 580_000, 550_000)])
+    res = await client.post("/v1/quote", headers=auth("sam"),
+                            json={"marketId": mids[0], "outcome": "yes", "side": "buy", "usd": "25000000"})
+    assert res.status_code == 200, res.text
+    q = res.json()
+    assert q["usd"] == "25000000" and q["shares"] == "43103448" and q["avgPrice"] == "580000"
+    assert q["payout"] == "43103448" and q["etaSeconds"] == 2 and "profit" not in q
+    assert set(q) == {"quoteId", "marketId", "outcome", "side", "usd", "shares", "avgPrice", "payout",
+                      "expiresAt", "etaSeconds", "breakdown"}
+    assert fake_executor.calls[-1][2]["userId"] == sam
+
+    res = await client.post("/v1/orders", headers=auth("sam"),
+                            json={"quoteId": q["quoteId"], "idempotencyKey": "k1"})
+    assert res.status_code == 200, res.text
+    o = res.json()
+    assert o["state"] == "placing" and o["eventId"] == eid and o["usd"] == "25000000" and o["avgPrice"] is None
+    assert [x["label"] for x in o["steps"]] == ["Best price found · 58¢", "Placing your bet",
+                                                "43 shares in your portfolio"]
+    assert [x["state"] for x in o["steps"]] == ["done", "active", "todo"]
+    assert "venue" not in json.dumps(o).lower() and "toSign" not in o
+    # Same idempotency key → same order.
+    again = await client.post("/v1/orders", headers=auth("sam"), json={"quoteId": q["quoteId"],
+                                                                      "idempotencyKey": "k1"})
+    assert again.json()["id"] == o["id"]
+    assert await ctx.db.fetchval("select count(*) from orders") == 1
+
+    await ctx.db.execute(
+        "update orders set state = 'FILLED', shares_filled = 43000000, usd_filled_micros = 24940000, "
+        "avg_price_micros = 580000 where id = $1::uuid", o["id"])
+    got = (await client.get(f"/v1/orders/{o['id']}", headers=auth("sam"))).json()
+    assert got["state"] == "filled" and got["sharesFilled"] == "43000000"
+    assert [x["state"] for x in got["steps"]] == ["done", "done", "done"]
+    await login(client, "maya")
+    assert (await client.get(f"/v1/orders/{o['id']}", headers=auth("maya"))).status_code == 404
+    assert_no_floats([q, o, got])
+
+
+async def test_needs_signature_flow(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    await login(client, "sam")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    q = (await client.post("/v1/quote", headers=auth("sam"),
+                           json={"marketId": mids[0], "outcome": "no", "side": "buy", "usd": "10000000"})).json()
+    fake_executor.order_state = "NEEDS_SIGNATURE"
+    o = (await client.post("/v1/orders", headers=auth("sam"), json={"quoteId": q["quoteId"],
+                                                                   "idempotencyKey": "k2"})).json()
+    assert o["state"] == "needs_signature" and o["toSign"] == [{"base64": "AAEC", "label": "Confirm your bet"}]
+    got = (await client.get(f"/v1/orders/{o['id']}", headers=auth("sam"))).json()
+    assert got["toSign"][0]["base64"] == "AAEC"
+    signed = await client.post(f"/v1/orders/{o['id']}/signed", headers=auth("sam"), json={"signed": ["c2ln"]})
+    assert signed.status_code == 200 and signed.json()["state"] == "placing" and "toSign" not in signed.json()
+
+
+async def test_executor_errors_pass_through_with_status(
+    client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor
+) -> None:
+    await login(client, "sam")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    body = {"marketId": mids[0], "outcome": "yes", "side": "buy", "usd": "25000000"}
+    cases: list[tuple[int, dict[str, Any], int]] = [
+        (400, {"code": "insufficient_balance", "message": "Need $12 more", "need": "12000000",
+               "balance": "13000000", "bet": "25000000"}, 402),
+        (400, {"code": "price_moved", "message": "Price moved to 66¢", "newPrice": "660000",
+               "newShares": "37878787", "oldShares": "43103448", "newQuoteId": "q-2"}, 409),
+        (400, {"code": "quote_expired", "message": "That price expired."}, 409),
+        (403, {"code": "region_blocked", "message": "Not open in your region"}, 451),
+        (400, {"code": "invalid", "message": "Bets start at $5."}, 422),
+    ]
+    for upstream_status, err, expected in cases:
+        fake_executor.fail = {"/internal/quote": (upstream_status, err)}
+        res = await client.post("/v1/quote", headers=auth("sam"), json=body)
+        assert res.status_code == expected, (err["code"], res.status_code)
+        assert res.json() == err
+    fake_executor.fail = {"/internal/quote": (500, {"error": "stack trace with jupiter internals"})}
+    res = await client.post("/v1/quote", headers=auth("sam"), json=body)
+    assert res.status_code == 503 and res.json()["code"] == "unavailable" and "jupiter" not in res.text
+    fake_executor.fail, fake_executor.down = {}, True
+    res = await client.post("/v1/quote", headers=auth("sam"), json=body)
+    assert res.status_code == 503 and res.json()["code"] == "unavailable"
+    fake_executor.down = False
+    res = await client.post("/v1/quote", headers=auth("sam"), json={**body, "usd": 25.5})
+    assert res.status_code == 422 and res.json()["code"] == "invalid"
+
+
+async def _fill(ctx: Ctx, client: httpx.AsyncClient, handle: str, market_id: str, usd: int = 25_000_000,
+                outcome: str = "yes", key: str | None = None) -> str:
+    q = (await client.post("/v1/quote", headers=auth(handle),
+                           json={"marketId": market_id, "outcome": outcome, "side": "buy", "usd": str(usd)})).json()
+    o = (await client.post("/v1/orders", headers=auth(handle),
+                           json={"quoteId": q["quoteId"], "idempotencyKey": key or uuid.uuid4().hex})).json()
+    await ctx.db.execute(
+        "update orders set state = 'FILLED', shares_filled = shares_est, usd_filled_micros = usd_micros, "
+        "avg_price_micros = $2 where id = $1::uuid", o["id"], int(q["avgPrice"]))
+    return str(o["id"])
+
+
+# ───────────── social ─────────────
+async def test_fill_creates_one_post_and_notifies_followers(
+    client: httpx.AsyncClient, ctx: Ctx, push: PushSink
+) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    assert (await client.post("/v1/follow", headers=auth("maya"), json={"userId": sam})).status_code == 200
+    await client.post("/v1/me/push-token", headers=auth("maya"),
+                      json={"token": "ExponentPushToken[x]", "platform": "ios"})
+    oid = await _fill(ctx, client, "sam", mids[0])
+    # The executor announces the fill on Redis; drive the same handler directly, twice.
+    for _ in range(2):
+        await ctx.hub.handle(f"forefi:user:{sam}", json.dumps({"type": "order", "order": {"id": oid}}))
+    assert await ctx.db.fetchval("select count(*) from posts where kind = 'trade'") == 1
+    await ctx.notifier.drain()
+    notes = (await client.get("/v1/me/notifications", headers=auth("maya"))).json()
+    assert len(notes) == 1
+    n = notes[0]
+    assert n["kind"] == "follow_trade" and n["title"] == "sam bought YES · $25" and n["body"] == "BTC above $120k"
+    assert n["user"]["handle"] == "sam" and n["action"] == "copy" and n["usd"] == "25000000" and n["read"] is False
+    assert push.messages and push.messages[0]["to"] == "ExponentPushToken[x]"
+    assert (await client.get("/v1/me", headers=auth("maya"))).json()["unreadNotifications"] == 1
+    await client.post("/v1/me/notifications/read", headers=auth("maya"))
+    assert (await client.get("/v1/me", headers=auth("maya"))).json()["unreadNotifications"] == 0
+    assert maya != sam
+
+
+async def test_push_failure_never_breaks_anything(client: httpx.AsyncClient, ctx: Ctx, push: PushSink) -> None:
+    sam = await login(client, "sam")
+    await client.post("/v1/me/push-token", headers=auth("sam"), json={"token": "ExponentPushToken[y]"})
+    push.fail = True
+    await ctx.notifier.notify(sam, "won", "You won $128", "on BTC above $120k", {"usd": "128000000"})
+    await ctx.notifier.drain()
+    notes = (await client.get("/v1/me/notifications", headers=auth("sam"))).json()
+    assert notes[0]["title"] == "You won $128" and notes[0]["body"] == "on BTC above $120k"
+
+
+async def test_feed_tabs(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    await login(client, "zed")
+    whale = await ctx.db.fetchval(
+        "insert into users (handle, kind, avatar_color) values ('whale_7xk', 'tracked', '#B98AFF') returning id")
+    _, btc = await seed_event(ctx.db, "BTC above $120k", markets=[("BTC above $120k", 700_000, 500_000)])
+    _, soon = await seed_event(ctx.db, "Lakers win tonight", category="sports", close_in=timedelta(hours=2),
+                               volume=7_000_000)
+    crew_eid, crew = await seed_event(ctx.db, "Will it rain in Hanoi?", venue="pm_amm", creator=maya)
+    await ctx.db.execute(
+        "insert into posts (user_id, kind, market_id, outcome, side, usd_micros, price_micros, source_ref) "
+        "values ($1, 'trade', $2::uuid, 'yes', 'buy', 900000000, 640000, 'sig-1')", whale, btc[0])
+    await ctx.db.execute("insert into posts (user_id, kind, market_id) values ($1::uuid, 'market_created', $2::uuid)",
+                         maya, crew[0])
+    oid = await _fill(ctx, client, "zed", soon[0])
+    await orders_service.on_order_update(ctx, oid)
+
+    following = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "following"})).json()
+    assert following["items"] == []
+    await client.post("/v1/follow", headers=auth("sam"), json={"userId": str(whale)})
+    following = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "following"})).json()
+    assert [i["kind"] for i in following["items"]] == ["trade"]
+    t = following["items"][0]
+    assert t["user"]["tracked"] is True and t["usd"] == "900000000" and t["price"] == "640000"
+    assert t["event"]["title"] == "BTC above $120k" and t["market"]["chance"] == 70 and t["comments"] == 0
+
+    foryou = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "foryou"})).json()
+    kinds = [i["kind"] for i in foryou["items"]]
+    assert kinds.count("trade") == 2 and kinds.count("market_created") == 1 and "hot" in kinds
+    hot = next(i for i in foryou["items"] if i["kind"] == "hot")
+    assert hot["event"]["title"] == "BTC above $120k" and hot["id"].startswith("hot:")  # biggest 24h mover
+    created = next(i for i in foryou["items"] if i["kind"] == "market_created")
+    assert created["user"]["handle"] == "maya" and created["event"]["id"] == crew_eid
+    assert created["event"]["crew"] is True
+
+    live = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "live"})).json()
+    assert [i["event"]["title"] for i in live["items"]] == ["Lakers win tonight"]
+    assert live["items"][0]["kind"] == "hot"
+    assert_no_floats([following, foryou, live])
+    assert (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "x"})).status_code == 422
+    assert sam
+
+
+async def test_feed_pagination(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    await login(client, "sam")
+    whale = await ctx.db.fetchval("insert into users (handle, kind) values ('whale', 'tracked') returning id")
+    await client.post("/v1/follow", headers=auth("sam"), json={"userId": str(whale)})
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    for i in range(25):
+        await ctx.db.execute(
+            "insert into posts (user_id, kind, market_id, outcome, side, usd_micros, price_micros, created_at) "
+            "values ($1, 'trade', $2::uuid, 'yes', 'buy', $3, 600000, now() - make_interval(mins => $4))",
+            whale, mids[0], (i + 1) * 1_000_000, i)
+    p1 = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "following"})).json()
+    p2 = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "following", "cursor": p1["next"]})).json()
+    ids = [i["id"] for i in p1["items"] + p2["items"]]
+    assert len(p1["items"]) == 20 and len(p2["items"]) == 5 and len(set(ids)) == 25 and "next" not in p2
+
+
+async def test_follow_profile_sharps_leaderboard(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    whale = str(await ctx.db.fetchval("insert into users (handle, kind) values ('whale', 'tracked') returning id"))
+    for uid, pnl, wins, losses, cat in ((maya, 500_000_000, 71, 29, "economy"), (whale, 900_000_000, 62, 38, None),
+                                        (sam, -20_000_000, 1, 3, "crypto")):
+        for period in ("day", "week", "season", "all"):
+            await ctx.db.execute(
+                "insert into user_stats (user_id, period, pnl_micros, wins, losses, top_category) "
+                "values ($1::uuid, $2, $3, $4, $5, $6)", uid, period, pnl, wins, losses, cat)
+    sharps = (await client.get("/v1/sharps", headers=auth("sam"))).json()
+    assert [(x["handle"], x["blurb"]) for x in sharps] == [("whale", "Tracked wallet · 62% wins"),
+                                                          ("maya", "Macro · 71% wins")]
+    assert sharps[0]["tracked"] is True and sharps[0]["following"] is False
+
+    assert (await client.post("/v1/follow", headers=auth("sam"), json={"userId": maya})).status_code == 200
+    assert (await client.post("/v1/follow", headers=auth("sam"), json={"userId": maya})).status_code == 200
+    assert (await client.post("/v1/follow", headers=auth("sam"), json={"userId": sam})).status_code == 422
+    assert (await client.post("/v1/follow", headers=auth("sam"), json={"userId": str(uuid.uuid4())})).status_code == 404
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    await seed_position(ctx.db, maya, mids[0], "yes", 10_000_000, 5_000_000)
+
+    prof = (await client.get("/v1/users/maya", headers=auth("sam"))).json()
+    assert prof["isFollowing"] is True and prof["followers"] == 1 and prof["isMe"] is False
+    assert prof["pnl30d"] == "500000000" and prof["winRatePct"] == 71 and prof["rank"] == 2 and prof["sharp"] is True
+    assert len(prof["positions"]) == 1 and "copying" not in prof and "autoCopy" not in prof
+    await client.patch("/v1/me", headers=auth("maya"), json={"positionsPublic": False})
+    hidden = (await client.get(f"/v1/users/{maya}", headers=auth("sam"))).json()
+    assert hidden["positions"] is None  # hidden by the owner
+    mine = (await client.get("/v1/users/maya", headers=auth("maya"))).json()
+    assert mine["isMe"] is True and len(mine["positions"]) == 1 and mine["copying"] == []
+
+    rule = {"targetId": maya, "perTrade": "10000000", "perDay": "50000000", "stopLoss": "30000000",
+            "copySells": True, "active": True}
+    saved = await client.put(f"/v1/copy-rules/{maya}", headers=auth("sam"), json=rule)
+    assert saved.status_code == 200 and saved.json() == rule
+    assert (await client.get("/v1/users/maya", headers=auth("sam"))).json()["autoCopy"] == rule
+    own = (await client.get("/v1/users/sam", headers=auth("sam"))).json()
+    assert [u["handle"] for u in own["copying"]] == ["maya"]
+    same = await client.put(f"/v1/copy-rules/{maya}", headers=auth("sam"),
+                            json={"perTrade": "same_pct", "perDay": "50000000", "stopLoss": "0",
+                                  "copySells": False, "active": True})
+    assert same.json()["perTrade"] == "same_pct"
+    assert (await client.delete(f"/v1/copy-rules/{maya}", headers=auth("sam"))).status_code == 200
+    assert await ctx.db.fetchval("select count(*) from copy_rules") == 0
+
+    lb = (await client.get("/v1/leaderboard", headers=auth("sam"), params={"period": "week"})).json()
+    assert [(r["rank"], r["user"]["handle"], r["pnl"]) for r in lb["top"]] == [
+        (1, "whale", "900000000"), (2, "maya", "500000000"), (3, "sam", "-20000000")]
+    assert lb["me"]["rank"] == 3 and lb["me"]["isMe"] is True and lb["period"] == "week"
+    assert (await client.delete(f"/v1/follow/{maya}", headers=auth("sam"))).status_code == 200
+    assert await ctx.db.fetchval("select count(*) from follows") == 0
+    assert_no_floats([prof, lb, sharps])
+
+
+# ───────────── auto-copy ─────────────
+async def test_copy_engine_one_order_per_post_and_daily_cap(
+    client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor
+) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    rule = {"perTrade": "10000000", "perDay": "25000000", "stopLoss": "0", "copySells": False, "active": True}
+    assert (await client.put(f"/v1/copy-rules/{maya}", headers=auth("sam"), json=rule)).status_code == 200
+
+    async def maya_trades() -> str:
+        oid = await _fill(ctx, client, "maya", mids[0])
+        post = await orders_service.on_order_update(ctx, oid)
+        assert post is not None
+        return post
+
+    def copies() -> Any:
+        return ctx.db.fetch(
+            "select idempotency_key, usd_micros, copied_from_user_id, outcome from orders "
+            "where user_id = $1::uuid order by created_at", sam)
+
+    post1 = await maya_trades()
+    rows = await copies()
+    assert len(rows) == 1
+    assert rows[0]["idempotency_key"] == f"copy:{post1}:{sam}" and rows[0]["usd_micros"] == 10_000_000
+    assert str(rows[0]["copied_from_user_id"]) == maya and rows[0]["outcome"] == "yes"
+    # Replays (Redis redelivery, poller, second API instance) never place a second order.
+    assert await ctx.copy_engine.process_post(post1) == []
+    await ctx.copy_engine.poll_once()
+    assert len(await copies()) == 1
+
+    await maya_trades()
+    assert len(await copies()) == 2  # $20 of the $25 daily cap used
+    await maya_trades()
+    assert len(await copies()) == 2  # a third $10 copy would break the cap → skipped
+
+    await ctx.notifier.drain()
+    titles = [n["title"] for n in (await client.get("/v1/me/notifications", headers=auth("maya"))).json()]
+    assert titles.count("sam copied your trade") == 2
+    # A copy does not fan out again: sam's own copies made no further copies or posts by the engine.
+    assert await ctx.db.fetchval("select count(*) from orders where user_id = $1::uuid", maya) == 3
+
+
+async def test_copy_engine_sells_stop_loss_and_tracked_wallets(
+    client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor
+) -> None:
+    sam = await login(client, "sam")
+    whale = str(await ctx.db.fetchval("insert into users (handle, kind) values ('whale', 'tracked') returning id"))
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    rule = {"perTrade": "10000000", "perDay": "100000000", "stopLoss": "5000000", "copySells": False,
+            "active": True}
+    await client.put(f"/v1/copy-rules/{whale}", headers=auth("sam"), json=rule)
+
+    async def whale_post(side: str, ref: str) -> None:
+        await ctx.db.execute(
+            "insert into posts (user_id, kind, market_id, outcome, side, usd_micros, price_micros, source_ref) "
+            "values ($1::uuid, 'trade', $2::uuid, 'yes', $3, 500000000, 600000, $4)", whale, mids[0], side, ref)
+
+    await whale_post("buy", "sig-a")
+    await ctx.copy_engine.poll_once()  # the poller picks up posts written by the indexer
+    assert await ctx.db.fetchval("select count(*) from orders where user_id = $1::uuid", sam) == 1
+
+    await seed_position(ctx.db, sam, mids[0], "yes", 16_000_000, 10_000_000)
+    await whale_post("sell", "sig-b")
+    await ctx.copy_engine.poll_once()
+    assert await ctx.db.fetchval("select count(*) from orders where user_id = $1::uuid", sam) == 1  # copySells off
+    await client.put(f"/v1/copy-rules/{whale}", headers=auth("sam"), json={**rule, "copySells": True})
+    await whale_post("sell", "sig-c")
+    await ctx.copy_engine.poll_once()
+    sells = await ctx.db.fetch("select shares_est from orders where user_id = $1::uuid and side = 'sell'", sam)
+    assert [r["shares_est"] for r in sells] == [16_000_000]
+
+    # Position now worth 16 × 10¢ = $1.60 against $10 paid → down $8.40 ≥ the $5 stop-loss.
+    await ctx.db.execute("update markets set yes_price_micros = 110000, yes_bid_micros = 100000 where id = $1::uuid",
+                         mids[0])
+    await whale_post("buy", "sig-d")
+    await ctx.copy_engine.poll_once()
+    assert await ctx.db.fetchval("select count(*) from orders where user_id = $1::uuid and side = 'buy'", sam) == 1
+    assert await ctx.db.fetchval("select active from copy_rules where user_id = $1::uuid", sam) is False
+
+
+# ───────────── crew ─────────────
+def _crew_req(**over: Any) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    req: dict[str, Any] = {
+        "question": "Will it rain in Hanoi on Friday?", "answers": "yes_no", "category": "weather",
+        "yesIf": "At least 1mm of rain is recorded at Noi Bai on Friday.",
+        "settledBy": {"kind": "source", "url": "https://www.weather.example/hanoi"},
+        "tradingStops": (now + timedelta(days=2)).isoformat(), "resultBy": (now + timedelta(days=3)).isoformat(),
+        "startingOddsPct": 40, "seed": "20000000", "bond": "5000000", "visibility": "everyone", "tagged": [],
+    }
+    req.update(over)
+    return req
+
+
+async def test_crew_check(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    await login(client, "sam")
+    await seed_event(ctx.db, "Rain in Hanoi this Friday")
+    ok = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req())).json()
+    assert ok["ok"] is True and ok["total"] == "25000000" and ok["creatorFeePct"] == 1 and "reason" not in ok
+    assert ok["similar"]["title"] == "Rain in Hanoi this Friday"
+    past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    bad: list[dict[str, Any]] = [
+        {"question": "Short?"}, {"tradingStops": past}, {"resultBy": past}, {"startingOddsPct": 0},
+        {"startingOddsPct": 100}, {"seed": "1000000"}, {"bond": "0"}, {"answers": ["Only one"]},
+        {"answers": ["A", "a"]}, {"question": "Will the mayor be killed before Friday?"},
+        {"settledBy": {"kind": "source", "url": "not a link"}}, {"visibility": "tagged"},
+    ]
+    for over in bad:
+        res = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(**over))).json()
+        assert res["ok"] is False and res["reason"], over
+    created = await client.post("/v1/crew/markets", headers=auth("sam"),
+                                json=_crew_req(seed="1000000", idempotencyKey="c0"))
+    assert created.status_code == 422 and created.json()["code"] == "invalid"
+
+
+async def test_crew_create_resolve_dispute_phases(
+    client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor
+) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    zed = await login(client, "zed")
+    res = await client.post("/v1/crew/markets", headers=auth("sam"),
+                            json=_crew_req(idempotencyKey="c1", visibility="tagged", tagged=[maya]))
+    assert res.status_code == 200, res.text
+    event_id = res.json()["eventId"]
+    sent = next(c for c in fake_executor.calls if c[1] == "/internal/crew/markets")[2]
+    assert sent["userId"] == sam and sent["idempotencyKey"] == "c1" and sent["req"]["seed"] == "20000000"
+    assert "idempotencyKey" not in sent["req"]
+    assert await ctx.db.fetchval("select count(*) from posts where kind = 'market_created'") == 1
+    await ctx.notifier.drain()
+    note = (await client.get("/v1/me/notifications", headers=auth("maya"))).json()[0]
+    assert note["kind"] == "challenge" and note["title"] == "sam challenged you" and note["eventId"] == event_id
+    # Tagged-only: maya sees it, zed does not.
+    assert (await client.get(f"/v1/events/{event_id}", headers=auth("maya"))).status_code == 200
+    assert (await client.get(f"/v1/events/{event_id}", headers=auth("zed"))).status_code == 404
+    assert (await client.get("/v1/events", headers=auth("zed"), params={"category": "crew"})).json()["total"] == 0
+
+    d = (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()
+    info = d["crewInfo"]
+    market_id = info["marketId"]
+    assert d["crew"] is True and d["creator"]["handle"] == "sam"
+    assert info["phase"] == "trading" and info["pool"] == "20000000" and info["bond"] == "5000000"
+    assert info["settledBy"] == "weather.example" and info["canResolve"] is False and info["canDispute"] is False
+
+    early = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("sam"),
+                              json={"outcome": "yes", "proofUrl": "https://proof.example/1"})
+    assert early.status_code == 422  # trading still open
+    await ctx.db.execute("update markets set close_time = now() - interval '1 minute' where id = $1::uuid", market_id)
+    await seed_position(ctx.db, maya, market_id, "no", 5_000_000, 3_000_000, venue="pm_amm")
+    waiting = (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()["crewInfo"]
+    assert waiting["phase"] == "awaiting_result" and waiting["canResolve"] is True
+    not_creator = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("maya"),
+                                    json={"outcome": "yes"})
+    assert not_creator.status_code == 403
+
+    res = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("sam"),
+                            json={"outcome": "yes", "proofUrl": "https://proof.example/1"})
+    assert res.status_code == 200, res.text
+    proposed = res.json()
+    assert proposed["phase"] == "proposed" and proposed["proposedOutcome"] == "yes" and not proposed["canDispute"]
+    left = datetime.fromisoformat(proposed["disputeDeadline"].replace("Z", "+00:00")) - datetime.now(UTC)
+    assert timedelta(hours=23, minutes=59) < left <= timedelta(hours=24)
+    again = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("sam"), json={"outcome": "no"})
+    assert again.status_code == 422
+    await ctx.notifier.drain()
+    holder = (await client.get("/v1/me/notifications", headers=auth("maya"))).json()[0]
+    assert holder["kind"] == "dispute" and holder["title"] == "sam says YES"
+    maya_view = (await client.get(f"/v1/events/{event_id}", headers=auth("maya"))).json()["crewInfo"]
+    assert maya_view["canDispute"] is True and maya_view["canResolve"] is False
+
+    own = await client.post(f"/v1/crew/markets/{market_id}/dispute", headers=auth("sam"), json={"why": "no"})
+    assert own.status_code == 403
+    res = await client.post(f"/v1/crew/markets/{market_id}/dispute", headers=auth("maya"),
+                            json={"why": "It stayed dry all day.", "proofUrl": "https://proof.example/2"})
+    assert res.status_code == 200 and res.json()["phase"] == "disputed"
+    row = await ctx.db.fetchrow("select * from disputes")
+    assert row["claim"] == "no" and row["bond_micros"] == 5_000_000 and str(row["reporter_id"]) == maya
+    twice = await client.post(f"/v1/crew/markets/{market_id}/dispute", headers=auth("maya"), json={"why": "again"})
+    assert twice.status_code == 422
+    await ctx.notifier.drain()
+    creator_note = (await client.get("/v1/me/notifications", headers=auth("sam"))).json()[0]
+    assert creator_note["kind"] == "dispute" and creator_note["title"] == "maya disputed your result"
+
+    await ctx.db.execute("update pm_amm_markets set outcome = 'yes' where market_id = $1::uuid", market_id)
+    done = (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()["crewInfo"]
+    assert done["phase"] == "resolved" and done["canResolve"] is False
+    made = (await client.get("/v1/me/portfolio", headers=auth("sam"))).json()["made"]
+    assert len(made) == 1 and made[0]["phase"] == "resolved" and made[0]["chance"] == 40
+    assert zed
+
+
+async def test_crew_liquidity(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    await login(client, "sam")
+    res = await client.post("/v1/crew/markets", headers=auth("sam"), json=_crew_req(idempotencyKey="c2"))
+    info = (await client.get(f"/v1/events/{res.json()['eventId']}", headers=auth("sam"))).json()["crewInfo"]
+    q = await client.get(f"/v1/crew/markets/{info['marketId']}/liquidity", headers=auth("sam"),
+                         params={"usd": "10000000"})
+    assert q.status_code == 200, q.text
+    assert q.json()["pool"] == "50000000" and q.json()["poolAfter"] == "60000000"
+    bad = await client.get(f"/v1/crew/markets/{info['marketId']}/liquidity", headers=auth("sam"),
+                           params={"usd": "1.5"})
+    assert bad.status_code == 422
+
+
+# ───────────── portfolio / wallet ─────────────
+async def test_portfolio_and_balance_math(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    fake_executor.balances[sam] = 120_500_000
+    _, a = await seed_event(ctx.db, "BTC above $120k", markets=[("BTC above $120k", 600_000, 550_000)])
+    _, b = await seed_event(ctx.db, "Lakers win tonight", markets=[("Lakers win tonight", 300_000, 300_000)])
+    _, c = await seed_event(ctx.db, "Old market")
+    await ctx.db.execute("update markets set status = 'resolved', result = 'yes' where id = $1::uuid", c[0])
+    await seed_position(ctx.db, sam, a[0], "yes", 100_000_000, 50_000_000)  # bid 59¢ → $59.00
+    await seed_position(ctx.db, sam, b[0], "no", 10_000_000, 8_000_000)  # no-bid 69¢ → $6.90
+    await seed_position(ctx.db, sam, c[0], "yes", 9_000_000, 1_000_000)  # resolved: not an open position
+    for won, cost, payout in ((True, 30_000_000, 75_000_000), (False, 20_000_000, 0)):
+        _, m = await seed_event(ctx.db, f"Settled {won}")
+        await ctx.db.execute(
+            "insert into settlements (user_id, market_id, outcome, shares, cost_micros, payout_micros, won) "
+            "values ($1::uuid, $2::uuid, 'yes', 75000000, $3, $4, $5)", sam, m[0], cost, payout, won)
+    q = (await client.post("/v1/quote", headers=auth("sam"),
+                           json={"marketId": a[0], "outcome": "yes", "side": "buy", "usd": "12000000"})).json()
+    pending = (await client.post("/v1/orders", headers=auth("sam"),
+                                 json={"quoteId": q["quoteId"], "idempotencyKey": "p1"})).json()
+
+    bal = (await client.get("/v1/me/balance", headers=auth("sam"))).json()
+    assert bal == {"available": "120500000", "inBets": "65900000",
+                   "inProgress": {"count": 1, "amount": "12000000", "orderId": pending["id"]}}
+
+    p = (await client.get("/v1/me/portfolio", headers=auth("sam"))).json()
+    assert p["value"] == "65900000" and p["pnl"] == "7900000"  # (59 − 50) + (6.90 − 8)
+    assert {(x["eventTitle"], x["value"], x["pnlPct"]) for x in p["open"]} == {
+        ("BTC above $120k", "59000000", 18), ("Lakers win tonight", "6900000", -14)}
+    assert [o["id"] for o in p["pending"]] == [pending["id"]]
+    assert len(p["settled"]) == 2
+    win = p["winBanner"]
+    assert win["won"] is True and win["paid"] == "30000000" and win["got"] == "75000000"
+    assert win["pnl"] == "45000000" and win["roiPct"] == 150 and win["seen"] is False and win["result"] == "yes"
+    lost = next(x for x in p["settled"] if not x["won"])
+    assert lost["pnl"] == "-20000000" and lost["roiPct"] == -100 and lost["result"] == "no"
+
+    one = await client.get(f"/v1/settlements/{win['id']}", headers=auth("sam"))
+    assert one.status_code == 200 and one.json()["id"] == win["id"]
+    assert (await client.post(f"/v1/settlements/{win['id']}/seen", headers=auth("sam"))).status_code == 200
+    assert "winBanner" not in (await client.get("/v1/me/portfolio", headers=auth("sam"))).json()
+    await login(client, "maya")
+    assert (await client.get(f"/v1/settlements/{win['id']}", headers=auth("maya"))).status_code == 404
+
+    # Executor down: the last known balance is not available without Redis → 0, and nothing crashes.
+    fake_executor.down = True
+    assert (await client.get("/v1/me/balance", headers=auth("sam"))).json()["available"] == "0"
+    assert_no_floats([bal, p])
+
+
+async def test_wallet_history_and_advanced(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    maya = await login(client, "maya")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    q = (await client.post("/v1/quote", headers=auth("sam"),
+                           json={"marketId": mids[0], "outcome": "yes", "side": "buy", "usd": "25000000"})).json()
+    o = (await client.post("/v1/orders", headers=auth("sam"),
+                           json={"quoteId": q["quoteId"], "idempotencyKey": "w1", "copiedFrom": maya})).json()
+    assert o["copiedFrom"]["handle"] == "maya"
+    await ctx.db.execute(
+        """update orders set state = 'RECONCILED', shares_filled = shares_est, usd_filled_micros = usd_micros,
+                  legs = '[{"step":"buy","tx":"AQID","signature":"5igABC"}]'::jsonb where id = $1::uuid""", o["id"])
+    await ctx.db.execute(
+        "insert into deposits (user_id, method, provider, amount_micros, status) "
+        "values ($1::uuid, 'apple_pay', 'privy_funding', 100000000, 'done')", sam)
+    await ctx.db.execute(
+        "insert into withdrawals (user_id, to_address, amount_micros, status, tx) "
+        "values ($1::uuid, 'So1anaAddr', 40000000, 'done', '5igXYZ')", sam)
+    w = (await client.get("/v1/me/wallet", headers=auth("sam"))).json()
+    rows = {r["kind"]: r for r in w["history"]}
+    assert set(rows) == {"bought", "added", "withdrew"}
+    assert rows["bought"]["title"] == "BTC above $120k" and rows["bought"]["amount"] == "-25000000"
+    assert rows["bought"]["sub"] == "Today · 41 shares · copied maya" and rows["bought"]["category"] == "crypto"
+    assert rows["added"]["title"] == "Apple Pay" and rows["added"]["amount"] == "100000000"
+    assert rows["withdrew"]["amount"] == "-40000000"
+    # Nothing technical on the main screens…
+    flat = json.dumps(w).lower()
+    for word in ("5ig", "so1anaaddr", "jupiter", "solana", "usdc", "venue", "signature"):
+        assert word not in flat, word
+    # …only in Settings → Advanced.
+    adv = (await client.get("/v1/me/advanced", headers=auth("sam"))).json()
+    assert adv["orders"][0] == {"id": o["id"], "venue": "jupiter", "legs": [{"step": "buy", "signature": "5igABC"}]}
+    assert_no_floats(w)
+
+
+# ───────────── money ─────────────
+async def test_deposit_and_withdraw(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    await login(client, "sam")
+    await login(client, "maya")  # no wallet
+    res = await client.post("/v1/deposit/intent", headers=auth("sam"), json={"method": "crypto",
+                                                                           "amount": "50000000"})
+    assert res.status_code == 503 and res.json()["code"] == "unavailable"  # no RELAY_API_KEY
+    res = await client.post("/v1/deposit/intent", headers=auth("sam"), json={"method": "apple_pay",
+                                                                           "amount": "25000000"})
+    assert res.status_code == 200, res.text
+    intent = res.json()
+    assert intent["status"] == "pending" and intent["amount"] == "25000000" and "address" not in intent
+    assert intent["funding"] == {"handler": "privy_fund_solana_wallet",
+                                 "address": "DevWa11et1111111111111111111111111111111111", "asset": "USDC",
+                                 "amount": "25", "paymentMethod": "apple_pay"}
+    polled = (await client.get(f"/v1/deposit/{intent['id']}", headers=auth("sam"))).json()
+    assert polled["status"] == "pending"
+    await ctx.db.execute("update deposits set created_at = now() - interval '2 hours'")
+    assert (await client.get(f"/v1/deposit/{intent['id']}", headers=auth("sam"))).json()["status"] == "expired"
+    assert (await client.get(f"/v1/deposit/{intent['id']}", headers=auth("maya"))).status_code == 404
+    assert (await client.post("/v1/deposit/intent", headers=auth("maya"),
+                              json={"method": "card", "amount": "25000000"})).status_code == 503
+    assert (await client.post("/v1/deposit/intent", headers=auth("sam"),
+                              json={"method": "card", "amount": "100"})).status_code == 422
+
+    to = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"
+    res = await client.post("/v1/withdraw", headers=auth("sam"), json={"amount": "40000000", "toAddress": to})
+    assert res.status_code == 200, res.text
+    intent = res.json()
+    assert intent["toSign"] == {"base64": "AAEC", "label": "Send money"}  # always signed on the device
+    done = await client.post(f"/v1/withdraw/{intent['id']}/signed", headers=auth("sam"), json={"signed": "c2ln"})
+    assert done.status_code == 200 and done.json() == {"status": "sent"}
+    assert (await client.post(f"/v1/withdraw/{intent['id']}/signed", headers=auth("maya"),
+                              json={"signed": "c2ln"})).status_code == 404
+    assert (await client.post("/v1/withdraw", headers=auth("sam"),
+                              json={"amount": "40000000", "toAddress": "0xnot-an-address"})).status_code == 422
+
+
+async def test_relay_deposit_provider(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    from forefi_api.services.deposit import RelayDepositProvider
+
+    seen: list[httpx.Request] = []
+    status = {"value": "waiting"}
+
+    def relay(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/quote/v3":
+            return httpx.Response(200, json={"requestId": "0xreq", "steps": [
+                {"id": "deposit", "depositAddress": {"address": "0xa376ee4e91f27a86f738d6eab768d8d5703ef798"}}]})
+        if request.url.path == "/requests/v3":
+            return httpx.Response(200, json={"requests": [{"id": "0xfill"}]})
+        body: dict[str, Any] = {"status": status["value"]}
+        if status["value"] == "success":
+            body["txHashes"] = ["dest"]
+        return httpx.Response(200, json=body)
+
+    provider = RelayDepositProvider("relay-key", transport=httpx.MockTransport(relay))
+    app = create_app(ctx=Ctx(**{**ctx.__dict__, "deposit_provider": provider}))
+    await login(client, "sam")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as c:
+        res = await c.post("/v1/deposit/intent", headers=auth("sam"), json={"method": "crypto",
+                                                                          "amount": "50000000"})
+        assert res.status_code == 200, res.text
+        intent = res.json()
+        assert intent["address"] == "0xa376ee4e91f27a86f738d6eab768d8d5703ef798"
+        assert intent["network"] == "Base · USDC" and intent["status"] == "pending" and "funding" not in intent
+        sent = json.loads(seen[0].content)
+        assert seen[0].headers["x-api-key"] == "relay-key" and sent["useDepositAddress"] is True
+        assert sent["recipient"].startswith("DevWa11et") and sent["amount"] == "50000000"
+        assert (await c.get(f"/v1/deposit/{intent['id']}", headers=auth("sam"))).json()["status"] == "pending"
+        status["value"] = "pending"
+        assert (await c.get(f"/v1/deposit/{intent['id']}", headers=auth("sam"))).json()["status"] == "processing"
+        status["value"] = "success"
+        assert (await c.get(f"/v1/deposit/{intent['id']}", headers=auth("sam"))).json()["status"] == "done"
+    await provider.aclose()
+
+
+# ───────────── coverage ─────────────
+async def test_coverage_is_public_and_uses_friendly_names(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    empty = (await client.get("/v1/coverage")).json()
+    assert empty["pct"] == 0 and [r["label"] for r in empty["rows"]] == ["Polymarket", "Kalshi", "World",
+                                                                        "Crew markets"]
+    assert empty["rows"][3] == {"label": "Crew markets", "pct": None, "note": "0 live"}
+    await ctx.db.execute("update venues set enabled = false where id = 'dflow'")
+    try:
+        for venue, total, indexed, age in (("jupiter", 1000, 100, 2), ("jupiter", 1000, 930, 0),
+                                           ("world", 200, 150, 0), ("pm_amm", 1284, 1284, 0),
+                                           ("dflow", 500, 0, 0)):
+            await ctx.db.execute(
+                "insert into coverage_snapshots (venue_id, total_active, indexed, ts) "
+                "values ($1, $2, $3, now() - make_interval(hours => $4))", venue, total, indexed, age)
+        res = await client.get("/v1/coverage")  # no auth header
+        assert res.status_code == 200
+        cov = res.json()
+        assert (cov["pct"], cov["indexed"], cov["total"]) == (90, 1080, 1200)
+        assert cov["rows"] == [
+            {"label": "Polymarket", "pct": 93}, {"label": "Kalshi", "pct": None, "note": "Coming soon"},
+            {"label": "World", "pct": 75}, {"label": "Crew markets", "pct": None, "note": "1,284 live"}]
+        for internal in ("jupiter", "dflow", "pm_amm"):
+            assert internal not in res.text
+        assert_no_floats(cov)
+    finally:
+        await ctx.db.execute("update venues set enabled = true where id = 'dflow'")
+
+
+# ───────────── realtime ─────────────
+async def test_realtime_relay_shapes(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    oid = await _fill(ctx, client, "sam", mids[0])
+    fake_executor.balances[sam] = 75_000_000
+
+    class Sock:
+        user_id = sam
+        markets: set[str] | None = None
+
+        def __init__(self) -> None:
+            self.got: list[dict[str, Any]] = []
+
+        async def send(self, payload: dict[str, Any]) -> bool:
+            self.got.append(payload)
+            return True
+
+    sock = Sock()
+    ctx.hub.add(sock)  # type: ignore[arg-type]
+    try:
+        channel = f"forefi:user:{sam}"
+        await ctx.hub.handle(channel, json.dumps({"type": "order", "order": {"id": oid, "venueId": "jupiter"}}))
+        await ctx.hub.handle(channel, json.dumps({"type": "balance", "available": "75000000"}))
+        await ctx.hub.handle("forefi:prices", json.dumps(
+            {"type": "price", "marketId": mids[0], "yesPrice": 610000, "noPrice": "390000"}))
+        await ctx.hub.handle(f"forefi:user:{uuid.uuid4()}", json.dumps({"type": "order", "order": {"id": oid}}))
+        await ctx.hub.handle(channel, "not json")
+    finally:
+        ctx.hub.remove(sock)  # type: ignore[arg-type]
+    assert [m["type"] for m in sock.got] == ["order", "balance", "price"]
+    order = sock.got[0]["order"]
+    assert order["id"] == oid and order["state"] == "filled" and "venueId" not in order
+    assert sock.got[1]["balance"]["available"] == "75000000" and "inBets" in sock.got[1]["balance"]
+    assert sock.got[2] == {"type": "price", "marketId": mids[0], "yesPrice": "610000", "noPrice": "390000"}
+    assert_no_floats(sock.got)

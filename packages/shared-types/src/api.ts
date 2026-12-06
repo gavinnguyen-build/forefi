@@ -79,10 +79,13 @@ export interface EventCard {
   markets: MarketLite[];
   answerCount: number;
   volume24h: MoneyStr;
+  /** All-time traded. */
+  volume: MoneyStr;
   sparkline?: number[]; // yes chance 0–100, oldest → newest
   friendsIn?: { count: number; avatars: UserLite[]; outcome?: Outcome; answer?: string };
 }
 
+/** Unlike EventCard, `markets` here holds EVERY answer of the event (sorted by chance), not just the top 4. */
 export interface EventDetail extends EventCard {
   rules?: string | null;
   resolutionSource?: string | null;
@@ -271,13 +274,17 @@ export interface Profile extends UserLite {
   made: MadeRow[];
   creatorEarnings: MoneyStr;
   activity: ActivityRow[];
-  copyingCount?: number;
+  /** Only on the viewer's own profile: people they auto-copy. */
+  copying?: UserLite[];
 }
 
 export interface ActivityRow {
   id: string;
   kind: "won" | "lost" | "bought" | "sold" | "opened" | "added" | "withdrew" | "fees";
+  /** The market name only ("BTC above $120k") or the money source ("Apple Pay"); the app adds "Won · " / "Bought YES · " itself. */
   title: string;
+  category?: Category | null;
+  imageUrl?: string | null;
   sub: string;
   amount: MoneyStr | null; // signed
   outcome?: Outcome;

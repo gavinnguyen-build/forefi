@@ -1,0 +1,122 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { config as loadDotenv } from "dotenv";
+
+const here = dirname(fileURLToPath(import.meta.url));
+/** Repo root (services/executor/src → ../../..). */
+export const REPO_ROOT = resolve(here, "../../..");
+
+export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const JUPUSD_MINT = "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD";
+/** Mock USDC used by the pm-AMM reference app on devnet (docs/venues/pm_amm.md). */
+export const DEVNET_USDC_MINT = "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ";
+export const USDC_DECIMALS = 6;
+
+/** Every wait/timeout of the state machine in one place so tests can shrink them. */
+export interface Timing {
+  /** Worker loop interval. */
+  tickMs: number;
+  /** Wait between on-chain lookups of a sent transaction. */
+  pollMs: number;
+  /** Wait between adapter.getFill polls. */
+  fillPollMs: number;
+  /** A landed order nobody filled is treated as failed after this. */
+  fillTimeoutMs: number;
+  /** How long a partial fill may keep filling before the rest is released. */
+  partialGraceMs: number;
+  /** Base of the exponential backoff after an unexpected error. */
+  retryBackoffMs: number;
+  /** Row lock while a worker owns an order. */
+  lockMs: number;
+  maxAttempts: number;
+  /** A signed tx is re-broadcast (same bytes) when not seen after this long. */
+  resendMs: number;
+  quoteTimeoutMs: number;
+  /** How long POST /internal/orders waits for the first steps before answering. */
+  inlineAdvanceMs: number;
+  /** An order waiting for an on-device signature fails after this. */
+  needsSignatureTtlMs: number;
+  /** Max wait for redeem/resolve/sweep confirmations done inline. */
+  confirmTimeoutMs: number;
+  balanceCacheSec: number;
+}
+
+export const DEFAULT_TIMING: Timing = {
+  tickMs: 500,
+  pollMs: 1_000,
+  fillPollMs: 1_500,
+  fillTimeoutMs: 5 * 60_000,
+  partialGraceMs: 60_000,
+  retryBackoffMs: 1_000,
+  lockMs: 60_000,
+  maxAttempts: 8,
+  resendMs: 8_000,
+  quoteTimeoutMs: 4_000,
+  inlineAdvanceMs: 6_000,
+  needsSignatureTtlMs: 3 * 60_000,
+  confirmTimeoutMs: 45_000,
+  balanceCacheSec: 5,
+};
+
+export interface Config {
+  env: string;
+  production: boolean;
+  port: number;
+  internalKey: string;
+  databaseUrl: string;
+  redisUrl?: string;
+  routerUrl?: string;
+  solanaRpcUrl: string;
+  solanaDevnetRpcUrl: string;
+  pmAmmCluster: "devnet" | "mainnet";
+  privy?: { appId: string; appSecret: string; authorizationPrivateKey: string };
+  devSignerKeypairPath?: string;
+  jupiterApiKey?: string;
+  defaultSlippageBps: number;
+  /** App fee shown in the breakdown. Nothing collects it on chain yet, so it stays 0. */
+  forefiFeeBps: number;
+  defaultPerTradeMicros: bigint;
+  defaultPerDayMicros: bigint;
+  timing: Timing;
+}
+
+function opt(v: string | undefined): string | undefined {
+  const s = v?.trim();
+  return s ? s : undefined;
+}
+
+export function loadEnvFile(): void {
+  loadDotenv({ path: resolve(REPO_ROOT, ".env"), quiet: true });
+}
+
+export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
+  const envName = opt(env.ENV) ?? "development";
+  const production = envName === "production" || env.NODE_ENV === "production";
+  const internalKey = opt(env.INTERNAL_KEY);
+  if (!internalKey) throw new Error("INTERNAL_KEY is required");
+  const databaseUrl = opt(env.DATABASE_URL);
+  if (!databaseUrl) throw new Error("DATABASE_URL is required");
+  const appId = opt(env.PRIVY_APP_ID);
+  const appSecret = opt(env.PRIVY_APP_SECRET);
+  const authKey = opt(env.PRIVY_AUTHORIZATION_PRIVATE_KEY);
+  return {
+    env: envName,
+    production,
+    port: Number(opt(env.EXECUTOR_PORT) ?? 8790),
+    internalKey,
+    databaseUrl,
+    redisUrl: opt(env.REDIS_URL),
+    routerUrl: opt(env.ROUTER_URL),
+    solanaRpcUrl: opt(env.SOLANA_RPC_URL) ?? "https://api.mainnet-beta.solana.com",
+    solanaDevnetRpcUrl: opt(env.SOLANA_DEVNET_RPC_URL) ?? "https://api.devnet.solana.com",
+    pmAmmCluster: opt(env.PM_AMM_CLUSTER) === "mainnet" ? "mainnet" : "devnet",
+    privy: appId && appSecret && authKey ? { appId, appSecret, authorizationPrivateKey: authKey } : undefined,
+    devSignerKeypairPath: opt(env.FOREFI_DEV_SIGNER_KEYPAIR),
+    jupiterApiKey: opt(env.JUPITER_API_KEY),
+    defaultSlippageBps: Number(opt(env.DEFAULT_SLIPPAGE_BPS) ?? 200),
+    forefiFeeBps: 0,
+    defaultPerTradeMicros: 250_000_000n,
+    defaultPerDayMicros: 1_000_000_000n,
+    timing: DEFAULT_TIMING,
+  };
+}

@@ -3,3 +3,10 @@ packages:
   - "apps/admin"
   - "services/*"
   - "packages/*"
+allowBuilds:
+  '@reown/appkit': set this to true or false
+  bigint-buffer: false
+  bufferutil: false
+  esbuild: true
+  protobufjs: true
+  utf-8-validate: false

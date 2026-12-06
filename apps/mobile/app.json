@@ -43,7 +43,14 @@
       "expo-secure-store",
       "expo-image",
       "expo-sharing",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-apple-authentication",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Forefi to use Face ID to confirm withdrawals."
+        }
+      ]
     ]
   }
 }

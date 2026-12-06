@@ -1,0 +1,72 @@
+/** Wires the services together. Everything external is injected so tests can replace it. */
+import type { Adapters } from "./adapters.js";
+import { BalanceService, payoutTokensOf } from "./balance.js";
+import type { Chains } from "./chain.js";
+import { ChartService } from "./chart.js";
+import type { Timing } from "./config.js";
+import { CrewService } from "./crew.js";
+import type { Pool } from "./db.js";
+import { DirectExec } from "./direct.js";
+import { OrderMachine } from "./orders.js";
+import { QuoteService } from "./quote.js";
+import type { Cache, Publisher } from "./realtime.js";
+import { RedeemService } from "./redeem.js";
+import type { Picker } from "./router-client.js";
+import type { SignerSet } from "./signer/types.js";
+import { type SwapProvider, SweepService } from "./sweep.js";
+import { WithdrawService } from "./withdraw.js";
+
+export interface ServiceDeps {
+  pool: Pool;
+  adapters: Adapters;
+  signers: SignerSet;
+  chains: Chains;
+  picker: Picker;
+  publisher: Publisher;
+  cache: Cache;
+  swap: SwapProvider;
+  pmAmmCluster: "devnet" | "mainnet";
+  defaultSlippageBps: number;
+  forefiFeeBps: number;
+  defaultPerTradeMicros: bigint;
+  defaultPerDayMicros: bigint;
+  timing: Timing;
+}
+
+export interface Services {
+  balance: BalanceService;
+  quotes: QuoteService;
+  machine: OrderMachine;
+  direct: DirectExec;
+  withdraw: WithdrawService;
+  crew: CrewService;
+  redeem: RedeemService;
+  sweep: SweepService;
+  chart: ChartService;
+}
+
+export function createServices(d: ServiceDeps): Services {
+  const payoutTokens = payoutTokensOf(d.adapters);
+  const balance = new BalanceService({ payoutTokens, db: d.pool, chains: d.chains, cache: d.cache, pmAmmCluster: d.pmAmmCluster, cacheSec: d.timing.balanceCacheSec });
+  const quotes = new QuoteService({ db: d.pool, adapters: d.adapters, picker: d.picker, defaultSlippageBps: d.defaultSlippageBps, forefiFeeBps: d.forefiFeeBps, quoteTimeoutMs: d.timing.quoteTimeoutMs });
+  const machine = new OrderMachine({
+    pool: d.pool,
+    adapters: d.adapters,
+    signers: d.signers,
+    chains: d.chains,
+    balance,
+    publisher: d.publisher,
+    quotes,
+    pmAmmCluster: d.pmAmmCluster,
+    defaultPerTradeMicros: d.defaultPerTradeMicros,
+    defaultPerDayMicros: d.defaultPerDayMicros,
+    timing: d.timing,
+  });
+  const direct = new DirectExec({ pool: d.pool, signers: d.signers, timing: d.timing });
+  const withdraw = new WithdrawService({ pool: d.pool, chain: d.chains.mainnet, balance, publisher: d.publisher, pollMs: d.timing.pollMs, confirmWaitMs: Math.min(d.timing.confirmTimeoutMs, 20_000) });
+  const crew = new CrewService({ pool: d.pool, adapters: d.adapters, balance, machine, direct, chains: d.chains, pmAmmCluster: d.pmAmmCluster });
+  const redeem = new RedeemService({ pool: d.pool, adapters: d.adapters, direct, chains: d.chains, balance, publisher: d.publisher, pmAmmCluster: d.pmAmmCluster });
+  const sweep = new SweepService({ payoutTokens, pool: d.pool, balance, direct, swap: d.swap, publisher: d.publisher });
+  const chart = new ChartService(d.pool, d.adapters);
+  return { balance, quotes, machine, direct, withdraw, crew, redeem, sweep, chart };
+}

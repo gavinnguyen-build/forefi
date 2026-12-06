@@ -1,0 +1,68 @@
+syntax = "proto3";
+package forefi.router.v1;
+
+// Smart order router (SPEC §7, §0.7): one order goes to exactly one venue.
+// All amounts are integer base units (USDC micros / share micros).
+service Router {
+  // Choose the single best venue among all-in quotes.
+  rpc PickVenue(PickRequest) returns (PickResponse);
+  // Walk an order book: how many shares does `usd_micros` buy / `shares` sell for.
+  rpc WalkDepth(DepthRequest) returns (DepthResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  BUY = 1;
+  SELL = 2;
+}
+
+message Candidate {
+  string venue = 1;
+  uint64 usd_micros = 2;   // buy: all-in spend; sell: all-in proceeds
+  uint64 shares = 3;
+  uint64 fee_micros = 4;
+  uint32 eta_ms = 5;
+  uint64 expires_at_ms = 6;
+}
+
+message PickRequest {
+  Side side = 1;
+  repeated Candidate candidates = 2;
+  uint32 max_slippage_bps = 3;
+  uint64 now_ms = 4;
+  // Sell only: the venue holding the position. Any other candidate is rejected.
+  string held_venue = 5;
+}
+
+message PickResponse {
+  int32 index = 1;          // -1 when nothing is acceptable
+  string venue = 2;
+  string reason = 3;
+  // shares per $1 in micros, for the chosen venue (diagnostics / breakdown)
+  uint64 shares_per_usd = 4;
+}
+
+message Level {
+  uint64 price_micros = 1;  // per whole share
+  uint64 shares = 2;
+}
+
+message DepthRequest {
+  Side side = 1;
+  repeated Level levels = 2;   // best first
+  uint64 usd_micros = 3;       // buy input
+  uint64 shares = 4;           // sell input
+  uint32 fee_bps = 5;
+}
+
+message DepthResponse {
+  uint64 shares = 1;
+  uint64 usd_micros = 2;
+  uint64 avg_price_micros = 3;
+  uint64 worst_price_micros = 4;
+  bool exhausted = 5;          // book ran out before the order was filled
+}
+
+message HealthRequest {}
+message HealthResponse { string status = 1; }
