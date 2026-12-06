@@ -58,7 +58,7 @@ async def get_order(ctx: CtxDep, user_id: UserId, order_id: UUID) -> s.Order:
     to_sign = None
     if row["state"] == "NEEDS_SIGNATURE":
         try:
-            to_sign = (await ctx.executor.get_order(oid)).get("toSign")
+            to_sign = (await ctx.executor.get_order(oid, user_id=user_id)).get("toSign")
         except ApiError:
             to_sign = None
     return mapping.order(row, to_sign)
@@ -71,5 +71,5 @@ async def order_signed(ctx: CtxDep, user_id: UserId, order_id: UUID, body: s.Sig
         raise not_found("That bet")
     if not body.signed:
         raise invalid("Nothing was signed.")
-    res = await ctx.executor.order_signed(oid, body.signed)
+    res = await ctx.executor.order_signed(oid, body.signed, user_id=user_id)
     return await orders.get(ctx.db, oid, user_id, res.get("toSign"))

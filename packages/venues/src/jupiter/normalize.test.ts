@@ -11,7 +11,11 @@ import {
   mapCategory,
   mapFill,
   mapJupiterError,
+  baseEventId,
+  marketRefEventId,
   normalizeEvent,
+  normalizeEvents,
+  sportsTypeLabel,
   positionToVenue,
   quoteFromBuyBuild,
   quoteFromSellBuild,
@@ -383,5 +387,94 @@ describe("error mapping", () => {
     expect(http(404, "404 Not Found")).toMatchObject({ code: "invalid", details: { httpStatus: 404 } });
     const other = new Error("x");
     expect(mapJupiterError(other)).toBe(other);
+  });
+});
+
+describe("sports events: one event per market type", () => {
+  const raw = fixture<JupEvent>("event_sports_multi_type");
+  const events = normalizeEvents(raw);
+  const byId = Object.fromEntries(events.map((e) => [e.venueEventId, e]));
+
+  it("keeps moneyline on the event itself and gives every other type its own event", () => {
+    expect(events.map((e) => e.venueEventId)).toEqual([
+      "POLY-1512992",
+      "POLY-1512992:tennis_set_totals",
+      "POLY-1512992:tennis_match_totals",
+      "POLY-1512992:tennis_game_handicap",
+      "POLY-1512992:handicap",
+    ]);
+    // every tradable market exactly once
+    const ids = events.flatMap((e) => e.markets.map((m) => m.venueMarketId));
+    expect(ids.sort()).toEqual(raw.markets!.map((m) => m.marketId).sort());
+    expect(new Set(ids).size).toBe(16);
+
+    const main = byId["POLY-1512992"]!;
+    expect(main).toMatchObject({ title: "Trnava 2: Andrej Martin vs Gabriel Debru", category: "sports", status: "open", isMulti: true, volume: 3_354_000_000n });
+    expect(main.markets.map((m) => m.title)).toEqual(["Andrej Martin", "Gabriel Debru"]);
+    expect(main.meta).toMatchObject({ jupiterEventId: "POLY-1512992", sportsMarketType: null });
+    expect(normalizeEvent(raw)).toEqual(main);
+  });
+
+  it("titles sub-events by type and their markets by line, from the API's own option labels", () => {
+    const totals = byId["POLY-1512992:tennis_match_totals"]!;
+    expect(totals.title).toBe("Trnava 2: Andrej Martin vs Gabriel Debru · Match totals");
+    expect(totals.markets.map((m) => m.title)).toEqual(["Over 21.5", "Under 21.5", "Over 22.5", "Under 22.5", "Over 23.5", "Under 23.5"]);
+    expect(totals.isMulti).toBe(true);
+    expect(totals.imageUrl).toBe(byId["POLY-1512992"]!.imageUrl);
+    expect(totals.closeTime).toBe("2026-12-15T09:00:00Z");
+    expect(totals.category).toBe("sports");
+    // volume is reported per Jupiter event only: not repeated on sub-events
+    expect(totals.volume).toBeUndefined();
+    expect(totals.meta).toMatchObject({ jupiterEventId: "POLY-1512992", sportsMarketType: "tennis_match_totals" });
+    // markets keep Jupiter's event id, which is what the API is called with
+    expect(totals.markets[0]!.meta).toMatchObject({ eventId: "POLY-1512992", sportsLine: "21.5", sportsMarketType: "tennis_match_totals" });
+    expect(marketRefEventId({ venueMarketId: "POLY-7616761-0", venueEventId: totals.venueEventId, meta: {} })).toBe("POLY-1512992");
+
+    expect(byId["POLY-1512992:tennis_game_handicap"]!.markets.map((m) => m.title)).toEqual(["Gabriel Debru -5.5", "Andrej Martin +5.5"]);
+    expect(byId["POLY-1512992:tennis_set_totals"]!.title).toMatch(/ · Set totals$/);
+  });
+
+  it("emits closed markets with their status but does not count them toward isMulti", () => {
+    // all four handicap markets were closed 50-50 ("draw"): the sub-event is closed, markets still emitted
+    const handicap = byId["POLY-1512992:handicap"]!;
+    expect(handicap.title).toMatch(/ · Handicap$/);
+    expect(handicap.status).toBe("closed");
+    expect(handicap.markets.map((m) => m.status)).toEqual(["closed", "closed", "closed", "closed"]);
+
+    // one open market left among several → a Yes/No event; the others stay in it for settlement
+    const markets = raw.markets!.map((m, i) => (m.sportsMarketType === "tennis_match_totals" && i !== 4 ? { ...m, status: "closed", result: "no" } : m));
+    const totals = normalizeEvents({ ...raw, markets }).find((e) => e.venueEventId.endsWith(":tennis_match_totals"))!;
+    expect(totals.isMulti).toBe(false);
+    expect(totals.status).toBe("open");
+    expect(totals.markets.map((m) => m.status)).toEqual(["open", "resolved", "resolved", "resolved", "resolved", "resolved"]);
+    expect(totals.markets[0]!.title).toBe("Over 21.5");
+    expect(totals.rules).toBe(totals.markets[0]!.resolutionRules);
+
+    // the same rule outside sports
+    const multi = fixture<JupEvent>("event_multi_market");
+    const left = normalizeEvent({ ...multi, markets: multi.markets!.map((m, i) => (i === 0 ? { ...m, status: "open", result: null } : { ...m, status: "closed", result: "no" })) })!;
+    expect(left.isMulti).toBe(false);
+    expect(left.markets).toHaveLength(multi.markets!.length);
+  });
+
+  it("leaves untyped events alone and drops the main event when no market belongs to it", () => {
+    const multi = fixture<JupEvent>("event_multi_market");
+    expect(normalizeEvents(multi).map((e) => e.venueEventId)).toEqual([multi.eventId]);
+    const noMoneyline = { ...raw, markets: raw.markets!.filter((m) => m.sportsMarketType !== "moneyline") };
+    expect(normalizeEvent(noMoneyline)).toBeNull();
+    expect(normalizeEvents(noMoneyline)).toHaveLength(4);
+    // a market without a type inside a typed event stays with the main event
+    const mixed = normalizeEvents({ ...raw, markets: [...raw.markets!, { ...raw.markets![0]!, marketId: "POLY-X", sportsMarketType: null }] });
+    expect(mixed[0]!.markets.map((m) => m.venueMarketId)).toContain("POLY-X");
+  });
+
+  it("makes type labels readable without inventing them", () => {
+    expect(sportsTypeLabel("spreads")).toBe("Spread");
+    expect(sportsTypeLabel("totals")).toBe("Total");
+    expect(sportsTypeLabel("soccer_exact_score")).toBe("Exact score");
+    expect(sportsTypeLabel("both_teams_to_score")).toBe("Both teams to score");
+    expect(sportsTypeLabel("f1_race_winner")).toBe("Race winner");
+    expect(baseEventId("POLY-1:spreads")).toBe("POLY-1");
+    expect(baseEventId("OAIAGI")).toBe("OAIAGI");
   });
 });

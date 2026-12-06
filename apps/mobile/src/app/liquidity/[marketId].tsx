@@ -89,7 +89,7 @@ export default function AddLiquidity() {
 
             <View style={{ flexDirection: "row", gap: 8 }}>
               {AMOUNTS.map((a) => (
-                <Chip key={a} label={usd(a, { dp: 0 })} selected={amount === a} onPress={() => (haptic(), setAmount(a))} />
+                <Chip key={a} label={usd(a, { dp: 0 })} fs={16} selected={amount === a} onPress={() => (haptic(), setAmount(a))} />
               ))}
             </View>
 

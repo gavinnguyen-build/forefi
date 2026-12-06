@@ -153,11 +153,11 @@ export function Btn({ label, kind = "purple", h = 56, r, fs, bold, loading, left
   );
 }
 
-/** Amount / choice chip (40px high, radius 12). Selected = purple. */
-export function Chip({ label, selected, onPress, h = 40, style }: { label: string; selected?: boolean; onPress?: () => void; h?: number; style?: StyleProp<ViewStyle> }) {
+/** Amount / choice chip (40px high, radius 12). Selected = purple. `fs`: 15 on 02/12/15, 16 on 21/26/30. */
+export function Chip({ label, selected, onPress, h = 40, fs = 15, style }: { label: string; selected?: boolean; onPress?: () => void; h?: number; fs?: number; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress} style={({ pressed }) => [{ flex: 1, height: h, borderRadius: 12, backgroundColor: selected ? C.purple : C.cardHi, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 }, style]}>
-      <Txt s={15} w="semi" c={selected ? C.white : C.text}>
+      <Txt s={fs} w="semi" c={selected ? C.white : C.text}>
         {label}
       </Txt>
     </Pressable>
@@ -194,7 +194,7 @@ export function Tabs<T extends string>({ items, value, onChange, size = 16, bord
       {items.map((it) => {
         const on = it.key === value;
         return (
-          <Pressable key={it.key} onPress={() => onChange(it.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ paddingBottom: pad, borderBottomWidth: 2, borderBottomColor: on ? C.purple : "transparent", marginBottom: border ? -1 : 0 }}>
+          <Pressable key={it.key} onPress={() => onChange(it.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ paddingBottom: pad, borderBottomWidth: 2, borderBottomColor: on ? C.purple : "transparent" }}>
             <Txt s={size} w="semi" c={on ? C.text : C.muted}>
               {it.label}
             </Txt>
@@ -205,11 +205,11 @@ export function Tabs<T extends string>({ items, value, onChange, size = 16, bord
   );
 }
 
-/** iOS-style switch from 21 Auto-copy / 33 Settings (50×30, knob 26). */
+/** Switch from 21 Auto-copy / 33 Settings: 50×30 green track, 3px inset, dark 24px knob. */
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: value ? C.purple : C.line2, padding: 2, alignItems: value ? "flex-end" : "flex-start" }}>
-      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.white }} />
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={{ width: 50, height: 30, borderRadius: 15, backgroundColor: value ? C.yes : C.line2, padding: 3, alignItems: value ? "flex-end" : "flex-start", justifyContent: "center" }}>
+      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.night }} />
     </Pressable>
   );
 }

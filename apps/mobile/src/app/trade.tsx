@@ -164,7 +164,6 @@ export default function Trade() {
           {blocked ? (
             <EdgeState
               error={blocked}
-              outcome={side}
               busy={busy}
               onAddMoney={() => {
                 setEdge(null);

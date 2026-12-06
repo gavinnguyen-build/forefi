@@ -9,6 +9,7 @@ import type { DirectExec } from "./direct.js";
 import { ApiError, invalid, notFound } from "./errors.js";
 import { parseMicros } from "./json.js";
 import type { OrderMachine } from "./orders.js";
+import { NO_SPEND } from "./signer/guard.js";
 import { isMarketOpen } from "./quote.js";
 
 export interface CrewDeps {
@@ -172,6 +173,7 @@ export class CrewService {
       built,
       adapter,
       chain: chainForVenue(this.d.chains, "pm_amm", this.d.pmAmmCluster),
+      rule: NO_SPEND("resolve"),
       action: "crew_resolve_sent",
       detail: { marketId, outcome },
     });

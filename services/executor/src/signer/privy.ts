@@ -50,13 +50,16 @@ export class PrivySigner implements Signer {
 
   async sign(userId: string, wallet: string, txBase64: string, allowlist: readonly string[]): Promise<string> {
     await guardTransaction(this.db, this.lookup, this.name, userId, wallet, txBase64, allowlist);
+    // Checked again here, at signing time: a revoked or expired grant must never sign.
+    if (!(await getActiveGrant(this.db, userId))) throw new SignerUnavailable("no active one-tap grant");
     const row = await getWallet(this.db, userId);
     if (!row || row.address !== wallet || !row.privy_wallet_id) throw new SignerUnavailable("wallet is not delegated");
     try {
       return await this.privy.signTransaction(row.privy_wallet_id, txBase64);
     } catch (err) {
       // Policy denials and provider errors both mean: ask the device instead.
-      throw new SignerUnavailable(`privy: ${err instanceof Error ? err.message : String(err)}`);
+      // Message only (never the error object, which can carry request headers), and bounded.
+      throw new SignerUnavailable(`privy: ${(err instanceof Error ? err.message : String(err)).slice(0, 300)}`);
     }
   }
 }

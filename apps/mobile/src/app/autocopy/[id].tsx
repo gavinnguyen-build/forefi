@@ -134,7 +134,7 @@ export default function AutoCopy() {
               <Label>Per trade</Label>
               <View style={{ flexDirection: "row", gap: 8 }}>
                 {PER_TRADE.map((o) => (
-                  <Chip key={o.key} label={o.label} h={44} selected={perTrade === o.key} onPress={() => setPerTrade(o.key)} />
+                  <Chip key={o.key} label={o.label} h={44} fs={16} selected={perTrade === o.key} onPress={() => setPerTrade(o.key)} />
                 ))}
               </View>
             </View>

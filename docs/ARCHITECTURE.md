@@ -39,11 +39,11 @@ JSON, camelCase, money as strings. Errors: HTTP 4xx/5xx with `ApiErrorBody` (`pa
 ```
 POST /internal/quote        {userId, marketId, outcome, side, usd?, shares?}        → quotes row (camelCase) + {payout, profit?, etaSeconds, breakdown[]}
 POST /internal/orders       {userId, quoteId, idempotencyKey, acceptPrice?, copiedFromUserId?} → order row
-GET  /internal/orders/:id                                                          → order row (+ toSign[] when NEEDS_SIGNATURE)
-POST /internal/orders/:id/signed {signed: string[]}                                → order row
+GET  /internal/orders/:id[?userId=]                                                → order row (+ toSign[] when NEEDS_SIGNATURE); 404 if userId is given and is not the owner
+POST /internal/orders/:id/signed {signed: string[], userId?}                       → order row  (404 if userId is not the owner)
 GET  /internal/balance/:userId                                                     → {available}   (USDC + JupUSD on chain, minus funds reserved by running orders)
 POST /internal/withdraw     {userId, amount, toAddress}                            → {id, toSign:{base64,label}}
-POST /internal/withdraw/:id/signed {signed}                                        → {status, tx}
+POST /internal/withdraw/:id/signed {signed, userId?}                               → {status, tx}  (404 if userId is not the owner)
 POST /internal/crew/markets {userId, req: CreateMarketReq, idempotencyKey}         → {eventId, marketIds[], order}
 POST /internal/crew/markets/:marketId/resolve {outcome}                            → {tx}     (called by keepers after the dispute window)
 GET  /internal/crew/markets/:marketId/liquidity?usd=                               → LiquidityQuote

@@ -8,6 +8,14 @@ import { useWallet } from "@/lib/queries";
 import { Btn, Header, Screen, Txt, useBottomPad } from "@/ui/kit";
 import { C } from "@/ui/theme";
 import { RetryLine } from "@/features/money/parts";
+import { activityTitle } from "@/features/social/parts";
+
+/** "Won · BTC above $120k", "Added · Apple Pay", "Creator fees", "Withdrew to wallet" (the API sends the name only). */
+function historyTitle(row: WalletHistoryRow): string {
+  if (row.kind === "fees") return "Creator fees";
+  if (row.kind === "withdrew") return "Withdrew to wallet";
+  return activityTitle(row);
+}
 
 function HistoryRow({ row, last }: { row: WalletHistoryRow; last: boolean }) {
   const amount = row.amount == null ? null : BigInt(row.amount);
@@ -15,7 +23,7 @@ function HistoryRow({ row, last }: { row: WalletHistoryRow; last: boolean }) {
     <View style={[{ flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 13 }, last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }]}>
       <View style={{ flex: 1, gap: 3 }}>
         <Txt s={15} w="semi" numberOfLines={1}>
-          {row.title}
+          {historyTitle(row)}
         </Txt>
         <Txt s={12} c={C.muted}>
           {relDay(row.at)}

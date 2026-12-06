@@ -9,6 +9,7 @@
  * lite-api.jup.ag `/swap/v1/quote` + `/swap` pair is being phased out.
  */
 import { type BalanceService, type PayoutToken, toMicros } from "./balance.js";
+import type { Chain } from "./chain.js";
 import { USDC_MINT } from "./config.js";
 import { getWallet, insertAudit, type Pool } from "./db.js";
 import type { DirectExec } from "./direct.js";
@@ -79,6 +80,8 @@ export interface SweepDeps {
   balance: BalanceService;
   direct: DirectExec;
   swap: SwapProvider;
+  /** Mainnet: where the swap is simulated before it is signed. */
+  chain: Chain;
   publisher: Publisher;
   payoutTokens: PayoutToken[];
   /** Below this there is nothing worth sweeping. */
@@ -114,7 +117,11 @@ export class SweepService {
       // Dollar for dollar: refuse anything worse than 1% off.
       if (order.outAmount * 100n < micros * 99n) throw new ApiError("unavailable", "Sweep price is off; will retry later");
 
-      const signed = await this.d.direct.sign(userId, wallet.address, order.txBase64, this.d.swap.programIds, order.cosigned);
+      // `order` is an API response: its transaction and its `outAmount` are untrusted. The signing
+      // guard simulates it: the user's dollar tokens (payout token out, USDC in — both in accounts
+      // the user owns) may shrink by at most 1%, and nothing else of the user's may leave.
+      const minOut = (micros * 99n + 99n) / 100n;
+      const signed = await this.d.direct.sign(userId, wallet.address, order.txBase64, this.d.swap.programIds, this.d.chain, { label: "sweep", maxDollarOut: micros - minOut }, order.cosigned);
       await insertAudit(this.d.pool, userId, "sweep_sent", { requestId: order.requestId, mint: token.mint, amount: amount.toString(), outAmount: order.outAmount.toString() });
       try {
         last = (await this.d.swap.execute(signed, order.requestId)).signature;

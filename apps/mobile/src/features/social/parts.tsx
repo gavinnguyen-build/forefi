@@ -44,7 +44,8 @@ export function HalfBtn({ label, onPress, purple, busy }: { label: string; onPre
 
 const PREFIX: Record<ActivityRow["kind"], string> = { won: "Won", lost: "Lost", bought: "Bought", sold: "Sold", opened: "Opened", added: "Added", withdrew: "Withdrew", fees: "Fees" };
 
-function activityTitle(row: ActivityRow): string {
+/** "Won · BTC above $120k", "Bought YES · ETH above $6k" — the API sends the market name only. */
+export function activityTitle(row: ActivityRow): string {
   const p = PREFIX[row.kind];
   if (row.title.toLowerCase().startsWith(p.toLowerCase())) return row.title;
   const side = (row.kind === "bought" || row.kind === "sold") && row.outcome ? ` ${row.outcome.toUpperCase()}` : "";
@@ -66,7 +67,7 @@ export function ActivityItem({ row, last }: { row: ActivityRow; last?: boolean }
   const title = activityTitle(row);
   const inner = (
     <>
-      <MarketIcon category="other" size={40} />
+      <MarketIcon imageUrl={row.imageUrl} category={row.category ?? "other"} size={40} />
       <View style={{ flex: 1, gap: 3 }}>
         <Txt s={14} w="semi" numberOfLines={2}>
           {title}

@@ -130,3 +130,34 @@ def test_handles_blurbs_and_privy_user() -> None:
         {"type": "wallet", "chain_type": "solana", "wallet_client_type": "privy", "address": "So1", "id": "w1"},
     ]})
     assert (p.wallet_address, p.wallet_id, p.email) == ("So1", "w1", "sam@example.com")
+
+
+def test_access_tokens_in_urls_never_reach_the_logs() -> None:
+    import io
+    import logging
+
+    from forefi_api.main import install_log_redaction
+
+    install_log_redaction()
+    install_log_redaction()  # idempotent
+    token = "eyJhbGciOiJFUzI1NiJ9.c2VjcmV0.c2ln"
+    for name, msg, args in (
+        ("uvicorn.error", '%s - "WebSocket %s" [accepted]', ("127.0.0.1:5", f"/v1/ws?token={token}")),
+        ("uvicorn.access", '%s - "%s %s HTTP/%s" %d',
+         ("127.0.0.1:5", "GET", f"/v1/ws?x=1&token={token}&y=2", "1.1", 403)),
+        ("uvicorn.error", f"connection open /v1/ws?access_token={token}", ()),
+    ):
+        logger = logging.getLogger(name)
+        assert len([f for f in logger.filters if type(f).__name__ == "RedactTokens"]) == 1
+        buf = io.StringIO()
+        handler = logging.StreamHandler(buf)
+        logger.addHandler(handler)
+        level = logger.level
+        logger.setLevel(logging.INFO)
+        try:
+            logger.info(msg, *args)
+        finally:
+            logger.removeHandler(handler)
+            logger.setLevel(level)
+        out = buf.getvalue()
+        assert token not in out and "[redacted]" in out, out

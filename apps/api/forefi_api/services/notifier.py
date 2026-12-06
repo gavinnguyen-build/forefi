@@ -65,6 +65,9 @@ class Notifier:
         """Wait for in-flight deliveries (tests)."""
         while self._tasks:
             await asyncio.gather(*list(self._tasks), return_exceptions=True)
+            # gather() of already-finished tasks returns without yielding; yield once so their
+            # done-callbacks (which empty `_tasks`) can run — otherwise this loop spins forever.
+            await asyncio.sleep(0)
 
     async def _deliver(self, rows: Sequence[Any], data: dict[str, Any]) -> None:
         try:

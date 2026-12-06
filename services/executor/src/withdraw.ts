@@ -74,10 +74,10 @@ export class WithdrawService {
   }
 
   /** POST /internal/withdraw/:id/signed — broadcasts exactly the transaction that was built. */
-  async signed(id: string, signedBase64: string): Promise<{ status: string; tx: string | null }> {
+  async signed(id: string, signedBase64: string, userId?: string): Promise<{ status: string; tx: string | null }> {
     const { pool, chain } = this.d;
     const row = await getWithdrawal(pool, id);
-    if (!row) throw notFound("Withdrawal");
+    if (!row || (userId !== undefined && row.user_id !== userId)) throw notFound("Withdrawal");
     if (row.status !== "awaiting_signature") return { status: row.status, tx: row.tx };
     const wallet = await getWallet(pool, row.user_id);
     if (!wallet) throw notFound("Wallet");

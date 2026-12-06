@@ -31,9 +31,10 @@ export default function Resolve() {
   const [error, setError] = React.useState<string | null>(null);
 
   const ended = m.crew?.tradingStops ?? m.made?.closeTime ?? m.event?.closeTime;
-  const meta = [ended ? `Ended ${day(ended)}` : null, m.made ? `${usdCompact(m.made.traded)} traded` : null].filter(Boolean).join(" · ");
+  const meta = [ended ? `Ended ${day(ended)}` : null, m.event ? `${usdCompact(m.event.volume)} traded` : null].filter(Boolean).join(" · ");
   const valid = !!pick && proof.trim().length > 3;
 
+  // There is no upload endpoint: the picked photo is shown as a local preview only and is not sent with the answer.
   const addPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
     if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
@@ -97,16 +98,8 @@ export default function Resolve() {
             <View style={{ gap: 8 }}>
               <Label>Proof</Label>
               <Field value={proof} onChangeText={setProof} keyboardType="url" autoCapitalize="none" autoCorrect={false} accessibilityLabel="Proof link" placeholder="Link that shows the result" />
-              {photo ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => setPhoto(null)} style={{ height: 44, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: C.line2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
-                  <Image source={{ uri: photo }} style={{ width: 28, height: 28, borderRadius: 8 }} />
-                  <Txt s={14} w="semi" c={C.text2}>
-                    Photo added · tap to remove
-                  </Txt>
-                </Pressable>
-              ) : (
-                <DashedBtn label="+ Add a photo" onPress={() => void addPhoto()} />
-              )}
+              <DashedBtn label="+ Add a photo" onPress={() => void addPhoto()} />
+              {photo ? <Image source={{ uri: photo }} accessibilityLabel="Photo preview" style={{ height: 96, borderRadius: 14 }} resizeMode="cover" /> : null}
             </View>
 
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: C.purpleTint }}>

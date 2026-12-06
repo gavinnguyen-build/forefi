@@ -27,7 +27,7 @@ function Message({ c }: { c: Comment }) {
         <Avatar user={c.user} size={36} fs={14} />
       </Pressable>
       <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           <Txt s={13} w="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
             {c.user.handle}
           </Txt>

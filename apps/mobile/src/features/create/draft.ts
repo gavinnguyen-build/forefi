@@ -27,7 +27,7 @@ export interface DraftSettledBy {
 
 export interface Draft {
   question: string;
-  /** Local file uri (preview only) or a remote URL. */
+  /** Local file uri, preview only — never sent. */
   coverUrl: string | null;
   answers: "yes_no" | string[];
   category: CreateCategory | null;
@@ -120,8 +120,8 @@ export function toReq(d: Draft, provisional = false): CreateMarketReq | null {
   const s = d.settledBy;
   return {
     question: d.question.trim(),
-    // Uploading a picked photo is not in the API contract; only a remote URL can be sent.
-    coverUrl: d.coverUrl && /^https?:\/\//i.test(d.coverUrl) ? d.coverUrl : null,
+    // Uploading a picked photo is not in the API contract: the draft's cover is a local preview and is never sent.
+    coverUrl: null,
     answers: d.answers === "yes_no" ? "yes_no" : labelsOf(d),
     category: d.category,
     yesIf: d.yesIf.trim(),

@@ -1,6 +1,7 @@
 /** @forefi/executor — the only service that builds, signs and sends transactions. */
 import { loadAdapters } from "./adapters.js";
 import { createServices } from "./app.js";
+import { dollarTokensOf } from "./balance.js";
 import { type Chains, lookupResolver, RpcChain } from "./chain.js";
 import { configFromEnv, loadEnvFile } from "./config.js";
 import { createPool } from "./db.js";
@@ -33,7 +34,7 @@ async function main(): Promise<void> {
     console.warn(`[executor] DEV signer enabled for wallet ${dev.publicKey} (never in production)`);
   }
   if (config.privy) signers.push(new PrivySigner(pool, createPrivySigning(config.privy), lookup));
-  const signerSet = new SignerSet(signers);
+  const signerSet = new SignerSet(signers, { db: pool, lookup, dollarTokens: dollarTokensOf(adapters) });
 
   const redis = config.redisUrl ? connectRedis(config.redisUrl) : null;
   const bus = redis ? new RedisBus(redis) : new MemoryBus();

@@ -26,6 +26,7 @@ export default function CreateQuestion() {
   const labels = d.answers === "yes_no" ? [] : d.answers;
   const valid = questionValid(d);
 
+  // There is no upload endpoint: the picked photo is a local preview only and is never sent (coverUrl stays null).
   const pickCover = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
     if (!res.canceled && res.assets[0]) d.set({ coverUrl: res.assets[0].uri });
@@ -65,10 +66,10 @@ export default function CreateQuestion() {
           />
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityLabel={d.coverUrl ? "Change cover photo" : "Add a cover photo"} onPress={() => void pickCover()} style={({ pressed }) => ({ height: 64, borderWidth: 1, borderStyle: "dashed", borderColor: C.line2, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add a cover photo" onPress={() => void pickCover()} style={({ pressed }) => ({ height: 64, borderWidth: 1, borderStyle: "dashed", borderColor: C.line2, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}>
           <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.cardHi, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>{d.coverUrl ? <Image source={{ uri: d.coverUrl }} style={{ width: 44, height: 44 }} /> : <Icon name="photo" size={22} color={C.purpleText} />}</View>
           <Txt s={14} w="semi" c={C.text2}>
-            {d.coverUrl ? "Change cover photo" : "Add a cover photo"}
+            Add a cover photo
           </Txt>
         </Pressable>
 

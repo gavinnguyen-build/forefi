@@ -27,24 +27,26 @@ function CrewCard({ event, first }: { event: EventCard; first: boolean }) {
   const m = lead(event);
   const who = [event.creator?.handle, event.closeTime ? `ends ${day(event.closeTime)}` : null].filter(Boolean).join(" · ");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={event.title} onPress={() => toEvent(event.id)} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 12, marginTop: first ? 0 : 8, opacity: pressed ? 0.85 : 1 })}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: event.creator?.avatarColor ?? C.cardHi }} />
-        <Txt s={13} c={C.text2}>
-          {who}
+    <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 12, marginTop: first ? 0 : 8 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={event.title} onPress={() => toEvent(event.id)} style={({ pressed }) => ({ gap: 12, opacity: pressed ? 0.85 : 1 })}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: event.creator?.avatarColor ?? C.cardHi }} />
+          <Txt s={13} c={C.text2} numberOfLines={1} style={{ flex: 1 }}>
+            {who}
+          </Txt>
+        </View>
+        <Cover imageUrl={event.imageUrl} h={96} />
+        <Txt s={15} w="semi" lh={1.35}>
+          {event.title}
         </Txt>
-      </View>
-      <Cover imageUrl={event.imageUrl} h={96} />
-      <Txt s={15} w="semi" lh={1.35}>
-        {event.title}
-      </Txt>
+      </Pressable>
       {m ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
           <TintSide inline h={40} outcome="yes" price={m.yesPrice} onPress={() => toTrade(m.id, "yes")} />
           <TintSide inline h={40} outcome="no" price={m.noPrice} onPress={() => toTrade(m.id, "no")} />
         </View>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 

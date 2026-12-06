@@ -159,6 +159,19 @@ export interface PublicTrade {
   ref: string;
 }
 
+/** One row of a venue's own public leaderboard — seeds the tracked-wallet set (SPEC §0.8). */
+export interface TopWallet {
+  wallet: string;
+  /** Realized PnL over the period as the venue reports it (may be negative). */
+  pnl: Micros;
+  volume: Micros;
+  wins?: number;
+  losses?: number;
+  /** 1-based position on the venue's board for the requested period. */
+  rank: number;
+  displayName?: string;
+}
+
 export interface RegionRule {
   /** ISO 3166-1 alpha-2, or "US-NY" style subdivisions. */
   blocked: string[];
@@ -191,6 +204,11 @@ export interface VenueAdapter {
   getPositions(wallet: string): Promise<VenuePosition[]>;
   /** Recent public trades, optionally for one wallet. */
   listPublicTrades?(opts: { wallet?: string; since?: number; limit?: number }): Promise<PublicTrade[]>;
+  /**
+   * The venue's own leaderboard, best first. Periods the venue does not offer
+   * resolve to an empty list (never an approximation from another period).
+   */
+  listTopWallets?(opts: { period: "day" | "week" | "season" | "all"; limit?: number }): Promise<TopWallet[]>;
   regionPolicy(): RegionRule[];
 }
 

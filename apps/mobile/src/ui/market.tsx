@@ -65,9 +65,9 @@ function Glyph({ category, size }: { category: string; size: number }) {
   );
 }
 
-/** Square icon tile. Canvas sizes: 40 (r10) cards/portfolio, 44 (r12) lists, 60 (r16) market header. */
-export function MarketIcon({ imageUrl, category, size = 44 }: { imageUrl?: string | null; category: Category | string; size?: number }) {
-  const r = size >= 60 ? 16 : size >= 44 ? 12 : 10;
+/** Square icon tile. Canvas sizes: 40 (r10) cards/portfolio, 44 (r12) lists, 60 (r16) market header; `r` for the two artboards that differ (08 Search r11, 10 Market · many answers r15). */
+export function MarketIcon({ imageUrl, category, size = 44, r: radius }: { imageUrl?: string | null; category: Category | string; size?: number; r?: number }) {
+  const r = radius ?? (size >= 60 ? 16 : size >= 44 ? 12 : 10);
   const [broken, setBroken] = React.useState(false);
   return (
     <View style={{ width: size, height: size, borderRadius: r, backgroundColor: TILE[category] ?? TILE.other, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -153,7 +153,7 @@ export function LineChart({ series, width, height = 120, label }: { series: Char
           <React.Fragment key={i}>
             {single ? <Path d={`${d} L${width} ${height} L0 ${height} Z`} fill={s.color} opacity={0.12} /> : null}
             <Path d={d} fill="none" stroke={s.color} strokeWidth={3} strokeLinejoin="round" />
-            {single ? <Circle cx={width - 5} cy={lastY} r={5} fill={s.color} /> : null}
+            {single ? <Circle cx={width} cy={lastY} r={5} fill={s.color} /> : null}
           </React.Fragment>
         );
       })}

@@ -15,7 +15,9 @@ export function StepHeader({ step, close, onBack }: { step: 1 | 2 | 3; close?: b
   return (
     <View style={{ paddingTop: top, paddingHorizontal: 16, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <RoundBtn icon={close ? "close" : "back"} label={close ? "Close" : "Back"} onPress={onBack ?? (() => goBack("/"))} />
+        <RoundBtn label={close ? "Close" : "Back"} onPress={onBack ?? (() => goBack("/"))}>
+          <Icon name={close ? "close" : "back"} size={18} />
+        </RoundBtn>
         <Txt w="display" s={24} style={{ flex: 1 }} numberOfLines={1}>
           Open a market
         </Txt>

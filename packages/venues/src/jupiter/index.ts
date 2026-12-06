@@ -25,6 +25,7 @@ import type {
   RegionRule,
   Side,
   TokenRef,
+  TopWallet,
   VenueAdapter,
   VenuePosition,
   VenueQuote,
@@ -33,19 +34,22 @@ import { VenueError } from "../errors.js";
 import { createHttpClient, RateLimiter, VenueHttpError, type FetchLike, type RequestOptions } from "../http.js";
 import {
   assertMinOrder,
+  baseEventId,
   bookLevels,
   forecastToPoints,
   indicativeQuote,
   isTradableProvider,
+  LEADERBOARD_PERIOD,
   mapFill,
   mapJupiterError,
   marketRefEventId,
-  normalizeEvent,
+  normalizeEvents,
   positionToVenue,
   priceUpdate,
   quoteFromBuyBuild,
   quoteFromSellBuild,
   toLiquidity,
+  topWalletFromLeaderboard,
   tradeFromFeed,
   tradeFromHistory,
 } from "./normalize.js";
@@ -64,6 +68,7 @@ import {
   type JupEvent,
   type JupForecastPoint,
   type JupHistoryEvent,
+  type JupLeaderboardEntry,
   type JupMarket,
   type JupOrderBuild,
   type JupOrderStatus,
@@ -75,7 +80,7 @@ import {
 import { intField, intOrZero, mulDivFloor } from "./units.js";
 
 export * from "./types.js";
-export { mapCategory, mapJupiterError } from "./normalize.js";
+export { baseEventId, LEADERBOARD_PERIOD, mapCategory, mapJupiterError, normalizeEvents, sportsTypeLabel, topWalletFromLeaderboard } from "./normalize.js";
 export { decimalToMicros, numberToMicros } from "./units.js";
 export { inspectTransaction } from "./tx.js";
 
@@ -166,13 +171,14 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
         // Offsets shift while we page (no stable sort is documented), so de-duplicate inside a pass.
         if (raw.isActive === false || seen.has(raw.eventId)) continue;
         seen.add(raw.eventId);
-        const ev = normalizeEvent(raw);
-        if (!ev) continue;
-        // Resume point: pass this back as `cursor` to continue after this event.
-        ev.meta.cursor = String(start + i + 1);
-        markets += ev.markets.filter((m) => m.status === "open").length;
-        volume += ev.volume24h ?? 0n;
-        yield ev;
+        // A sports event fans out into one event per market type (normalizeEvents).
+        for (const ev of normalizeEvents(raw)) {
+          // Resume point: pass this back as `cursor` to continue after this Jupiter event.
+          ev.meta.cursor = String(start + i + 1);
+          markets += ev.markets.filter((m) => m.status === "open").length;
+          volume += ev.volume24h ?? 0n;
+          yield ev;
+        }
       }
       if (!page.pagination?.hasNext || data.length === 0) break;
       start += pageSize;
@@ -193,10 +199,15 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     return { markets: c.markets, volume: c.volume };
   }
 
+  /**
+   * Accepts Jupiter ids and our per-type sports ids ("POLY-1:spreads"). null when
+   * Jupiter no longer has the event, or it no longer has markets of that type.
+   */
   async function getEvent(venueEventId: string): Promise<NormalizedEvent | null> {
     try {
-      const raw = await call<JupEvent>("GET", `/events/${encodeURIComponent(venueEventId)}`, { query: { includeMarkets: true }, timeoutMs: 30_000 });
-      return raw && raw.eventId ? normalizeEvent(raw) : null;
+      const raw = await call<JupEvent>("GET", `/events/${encodeURIComponent(baseEventId(venueEventId))}`, { query: { includeMarkets: true }, timeoutMs: 30_000 });
+      if (!raw || !raw.eventId) return null;
+      return normalizeEvents(raw).find((ev) => ev.venueEventId === venueEventId) ?? null;
     } catch (e) {
       if (isHttpStatus(e, 404)) return null;
       throw e;
@@ -570,6 +581,33 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     return out.slice(0, limit);
   }
 
+  /**
+   * `GET /leaderboards?period=&metric=pnl&limit=` (public, keyless), best realized PnL first.
+   * Period mapping (LEADERBOARD_PERIOD): week → `weekly` (calendar week), season → `monthly`
+   * (calendar month), all → `all_time`. There is no daily board [LIVE: 400 invalid_value],
+   * so "day" returns [] without a request. `limit` is capped at the API maximum of 100.
+   */
+  async function listTopWallets(opts: { period: "day" | "week" | "season" | "all"; limit?: number }): Promise<TopWallet[]> {
+    const period = LEADERBOARD_PERIOD[opts.period];
+    if (!period) return [];
+    const limit = Math.max(1, Math.min(100, Math.floor(opts.limit ?? 30)));
+    const res = await call<{ data?: JupLeaderboardEntry[] | null }>("GET", "/leaderboards", { query: { period, metric: "pnl", limit } });
+    const out: TopWallet[] = [];
+    const seen = new Set<string>();
+    for (const row of res.data ?? []) {
+      let top: TopWallet | null;
+      try {
+        top = topWalletFromLeaderboard(row, out.length + 1);
+      } catch {
+        continue; // a malformed money field: skip the row rather than guess
+      }
+      if (!top || seen.has(top.wallet)) continue;
+      seen.add(top.wallet);
+      out.push(top);
+    }
+    return out.slice(0, limit);
+  }
+
   function regionPolicy(): RegionRule[] {
     return [
       {
@@ -601,6 +639,7 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     getFill,
     getPositions,
     listPublicTrades,
+    listTopWallets,
     regionPolicy,
   };
 }

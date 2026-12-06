@@ -52,7 +52,7 @@ async def withdraw_signed(ctx: CtxDep, user_id: UserId, withdraw_id: UUID,
         "select 1 from withdrawals where id = $1::uuid and user_id = $2::uuid", str(withdraw_id), user_id)
     if not owned:
         raise not_found("That withdrawal")
-    res = await ctx.executor.withdraw_signed(str(withdraw_id), body.signed)
+    res = await ctx.executor.withdraw_signed(str(withdraw_id), body.signed, user_id=user_id)
     status = str(res.get("status") or "sent")
     return {"status": status if status in ("awaiting_signature", "sent", "done", "failed") else "sent"}
 

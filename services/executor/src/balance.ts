@@ -22,6 +22,11 @@ export function payoutTokensOf(adapters: Adapters): PayoutToken[] {
   return [...out.values()];
 }
 
+/** Everything that counts as the user's dollars on chain: USDC (mainnet + devnet test USDC) and the payout tokens. */
+export function dollarTokensOf(adapters: Adapters): PayoutToken[] {
+  return [{ mint: USDC_MINT, decimals: 6 }, { mint: DEVNET_USDC_MINT, decimals: 6 }, ...payoutTokensOf(adapters)];
+}
+
 /** Base units of a token → USDC micros (6 decimals), rounding down. */
 export function toMicros(amount: bigint, decimals: number): bigint {
   if (decimals === 6) return amount;

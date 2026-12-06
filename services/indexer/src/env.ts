@@ -33,8 +33,18 @@ export interface IndexerConfig {
   /** Observed volume a wallet needs before it is promoted to "tracked". */
   trackedMinVolumeMicros: bigint;
   trackedCycleSeconds: number;
-  /** Per-wallet refreshes in one cycle. */
+  /** Per-wallet refreshes in one cycle (trade-feed fallback loop). */
   trackedWalletsPerCycle: number;
+  /** Per-wallet refreshes in one after-sync pass (leaderboard adapters). */
+  trackedWalletsPerPass: number;
+  /** Wall-clock budget of one after-sync tracked pass; the next market sync never waits longer. */
+  trackedBudgetSeconds: number;
+  /** Newest trades kept per wallet per pass. */
+  trackedPostsPerWallet: number;
+  /** First read of a wallet goes this far back. */
+  trackedLookbackDays: number;
+  /** Venue leaderboards are re-read at most this often. */
+  trackedLeaderboardMinutes: number;
   /** Pause between two public-trade calls (Jupiter keyless = 0.5 RPS for the whole org). */
   trackedThrottleMs: number;
   matcherMinutes: number;
@@ -55,10 +65,15 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): IndexerConfig 
     priceMinPollSeconds: int(env.INDEXER_PRICE_MIN_POLL_SECONDS, 15),
     pricePointMinutes: int(env.INDEXER_PRICE_POINT_MINUTES, 5),
     recheckLimit: int(env.INDEXER_RECHECK_LIMIT, 20),
-    trackedMaxWallets: int(env.INDEXER_TRACKED_MAX_WALLETS, 30),
+    trackedMaxWallets: int(env.TRACKED_WALLETS_MAX ?? env.INDEXER_TRACKED_MAX_WALLETS, 30),
     trackedMinVolumeMicros: BigInt(int(env.INDEXER_TRACKED_MIN_USD, 500)) * 1_000_000n,
     trackedCycleSeconds: int(env.INDEXER_TRACKED_CYCLE_SECONDS, 90),
     trackedWalletsPerCycle: int(env.INDEXER_TRACKED_WALLETS_PER_CYCLE, 5),
+    trackedWalletsPerPass: int(env.INDEXER_TRACKED_WALLETS_PER_PASS, 10),
+    trackedBudgetSeconds: int(env.INDEXER_TRACKED_BUDGET_SECONDS, 60),
+    trackedPostsPerWallet: int(env.INDEXER_TRACKED_POSTS_PER_WALLET, 20),
+    trackedLookbackDays: int(env.INDEXER_TRACKED_LOOKBACK_DAYS, 7),
+    trackedLeaderboardMinutes: int(env.INDEXER_TRACKED_LEADERBOARD_MINUTES, 30),
     trackedThrottleMs: int(env.INDEXER_TRACKED_THROTTLE_MS, 2500),
     matcherMinutes: int(env.INDEXER_MATCHER_MINUTES, 15),
     litellmUrl: env.LITELLM_URL || undefined,

@@ -8,6 +8,7 @@ import { PreflightError } from "./chain.js";
 import type { Timing } from "./config.js";
 import { insertAudit, type Pool } from "./db.js";
 import { ApiError } from "./errors.js";
+import type { SpendRule } from "./signer/guard.js";
 import { SignerRefused, type SignerSet, SignerUnavailable } from "./signer/types.js";
 import { SignedTxMismatch, signatureOrNull, verifySigned } from "./tx.js";
 
@@ -23,11 +24,11 @@ export class DirectExec {
   constructor(private readonly d: DirectDeps) {}
 
   /** Signs with the user's one-tap signer; an on-device-only user gets a clear error. */
-  async sign(userId: string, wallet: string, txBase64: string, allowlist: readonly string[], allowPartial = false): Promise<string> {
+  async sign(userId: string, wallet: string, txBase64: string, allowlist: readonly string[], chain: Chain, rule: SpendRule, allowPartial = false): Promise<string> {
     const picked = await this.d.signers.pick(userId);
     if (!picked.signer) throw new ApiError("unavailable", "One-tap trading is off for this account");
     try {
-      const signed = await picked.signer.sign(userId, wallet, txBase64, allowlist);
+      const signed = await picked.signer.sign({ userId, wallet, txBase64, allowlist, chain, rule });
       verifySigned(txBase64, signed, wallet, allowPartial);
       return signed;
     } catch (err) {
@@ -50,11 +51,11 @@ export class DirectExec {
   }
 
   /** @returns the signature of the last transaction */
-  async run(p: { userId: string; wallet: string; built: BuildResult; adapter: VenueAdapter; chain: Chain; action: string; detail?: Record<string, unknown> }): Promise<string> {
+  async run(p: { userId: string; wallet: string; built: BuildResult; adapter: VenueAdapter; chain: Chain; rule: SpendRule; action: string; detail?: Record<string, unknown> }): Promise<string> {
     let last = "";
     for (const tx of p.built.txs) {
       const viaVenue = tx.submitVia === "venue" && !!p.adapter.submit;
-      const signed = await this.sign(p.userId, p.wallet, tx.base64, p.adapter.programIds, viaVenue);
+      const signed = await this.sign(p.userId, p.wallet, tx.base64, p.adapter.programIds, p.chain, p.rule, viaVenue);
       let signature = signatureOrNull(signed);
       // Recorded before the broadcast (CLAUDE.md #6).
       await insertAudit(this.d.pool, p.userId, p.action, { ...p.detail, signature, label: tx.label });

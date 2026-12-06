@@ -869,3 +869,56 @@ async def test_realtime_relay_shapes(client: httpx.AsyncClient, ctx: Ctx, fake_e
     assert sock.got[1]["balance"]["available"] == "75000000" and "inBets" in sock.got[1]["balance"]
     assert sock.got[2] == {"type": "price", "marketId": mids[0], "yesPrice": "610000", "noPrice": "390000"}
     assert_no_floats(sock.got)
+
+
+async def test_signed_routes_check_the_owner_and_tell_the_executor_who_asks(
+        client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    await login(client, "maya")
+    _, mids = await seed_event(ctx.db, "BTC above $120k")
+    q = (await client.post("/v1/quote", headers=auth("sam"),
+                           json={"marketId": mids[0], "outcome": "no", "side": "buy", "usd": "10000000"})).json()
+    fake_executor.order_state = "NEEDS_SIGNATURE"
+    o = (await client.post("/v1/orders", headers=auth("sam"), json={"quoteId": q["quoteId"],
+                                                                   "idempotencyKey": "own-1"})).json()
+    to = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"
+    fake_executor.balances[sam] = 90_000_000
+    intent = (await client.post("/v1/withdraw", headers=auth("sam"), json={"amount": "40000000",
+                                                                         "toAddress": to})).json()
+    fake_executor.calls.clear()
+
+    # Someone else: 404, and the executor is never reached.
+    other = await client.post(f"/v1/orders/{o['id']}/signed", headers=auth("maya"), json={"signed": ["c2ln"]})
+    assert other.status_code == 404
+    assert (await client.get(f"/v1/orders/{o['id']}", headers=auth("maya"))).status_code == 404
+    assert (await client.post(f"/v1/withdraw/{intent['id']}/signed", headers=auth("maya"),
+                              json={"signed": "c2ln"})).status_code == 404
+    assert (await client.post(f"/v1/orders/{o['id']}/signed", json={"signed": ["c2ln"]})).status_code == 401
+    assert fake_executor.calls == []
+    assert await ctx.db.fetchval("select state from orders where id = $1::uuid", o["id"]) == "NEEDS_SIGNATURE"
+
+    # The owner: the executor is told who is asking, so it can check again on its side.
+    assert (await client.get(f"/v1/orders/{o['id']}", headers=auth("sam"))).status_code == 200
+    assert (await client.post(f"/v1/orders/{o['id']}/signed", headers=auth("sam"),
+                              json={"signed": ["c2ln"]})).status_code == 200
+    assert (await client.post(f"/v1/withdraw/{intent['id']}/signed", headers=auth("sam"),
+                              json={"signed": "c2ln"})).status_code == 200
+    by_path = {path: body for _, path, body in fake_executor.calls}
+    assert by_path[f"/internal/orders/{o['id']}/signed"] == {"signed": ["c2ln"], "userId": sam}
+    assert by_path[f"/internal/withdraw/{intent['id']}/signed"] == {"signed": "c2ln", "userId": sam}
+
+
+async def test_dev_auth_is_refused_in_production(ctx: Ctx) -> None:
+    from forefi_api.auth import Authenticator
+    from forefi_api.errors import ApiError
+    from forefi_api.settings import Settings
+
+    for env in ("production", "prod", "Production", " PROD "):
+        settings = Settings(_env_file=None, env=env, forefi_dev_auth="1", privy_app_id="")
+        assert settings.is_production and not settings.dev_auth_enabled
+        try:
+            await Authenticator(settings, ctx.privy).identify("dev:sam")
+        except ApiError as exc:
+            assert exc.code == "unauthorized"
+        else:
+            raise AssertionError("dev token accepted in production")

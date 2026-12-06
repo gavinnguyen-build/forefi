@@ -112,7 +112,7 @@ export default function Withdraw() {
           />
           <MethodRow title="Crypto wallet" sub="USDC on Solana · instant" selected last tile={<Gradient w={40} h={40} r={12} diagonal />} />
         </View>
-        <View style={{ height: 48, borderRadius: 16, backgroundColor: C.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 6 }}>
+        <View style={{ height: 50, borderRadius: 14, backgroundColor: C.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 8 }}>
           <TextInput
             accessibilityLabel="Address to send to"
             value={address}
@@ -121,14 +121,15 @@ export default function Withdraw() {
               setError(null);
             }}
             placeholder="Address"
-            placeholderTextColor={C.muted}
+            placeholderTextColor={C.faint}
+            selectionColor={C.purple}
             autoCapitalize="none"
             autoCorrect={false}
             spellCheck={false}
-            style={{ flex: 1, height: 48, color: C.text, fontFamily: F.body, fontSize: 16 }}
+            style={{ flex: 1, height: 50, color: C.text, fontFamily: F.body, fontSize: 15, paddingVertical: 0 }}
           />
-          <Pressable accessibilityRole="button" accessibilityLabel="Paste address" onPress={() => void paste()} hitSlop={4} style={({ pressed }) => ({ height: 36, minWidth: 44, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.cardHi, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-            <Txt s={14} w="semi">
+          <Pressable accessibilityRole="button" accessibilityLabel="Paste address" onPress={() => void paste()} hitSlop={5} style={({ pressed }) => ({ height: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: C.cardHi, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+            <Txt s={13} w="semi">
               Paste
             </Txt>
           </Pressable>

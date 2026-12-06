@@ -1,0 +1,78 @@
+{
+ "data": [
+  {
+   "ownerPubkey": "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo",
+   "realizedPnlUsd": "6612995533",
+   "totalVolumeUsd": "51840694874",
+   "predictionsCount": 9,
+   "correctPredictions": 6,
+   "wrongPredictions": 3,
+   "winRatePct": "66.67",
+   "period": "monthly",
+   "periodStart": "2026-12-01T00:00:00.000Z",
+   "periodEnd": "2027-01-01T00:00:00.000Z"
+  },
+  {
+   "ownerPubkey": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "realizedPnlUsd": "4846479665",
+   "totalVolumeUsd": "6692349830",
+   "predictionsCount": 3,
+   "correctPredictions": 0,
+   "wrongPredictions": 3,
+   "winRatePct": "0.00",
+   "period": "monthly",
+   "periodStart": "2026-12-01T00:00:00.000Z",
+   "periodEnd": "2027-01-01T00:00:00.000Z"
+  },
+  {
+   "ownerPubkey": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq",
+   "realizedPnlUsd": "4788481759",
+   "totalVolumeUsd": "9693233540",
+   "predictionsCount": 1,
+   "correctPredictions": 1,
+   "wrongPredictions": 0,
+   "winRatePct": "100.00",
+   "period": "monthly",
+   "periodStart": "2026-12-01T00:00:00.000Z",
+   "periodEnd": "2027-01-01T00:00:00.000Z"
+  },
+  {
+   "ownerPubkey": "H4DksvnB2z66oY713R2femrhJehURY41DbXcNxVGk3rW",
+   "realizedPnlUsd": "4526540000",
+   "totalVolumeUsd": "0",
+   "predictionsCount": 3,
+   "correctPredictions": 3,
+   "wrongPredictions": 0,
+   "winRatePct": "100.00",
+   "period": "monthly",
+   "periodStart": "2026-12-01T00:00:00.000Z",
+   "periodEnd": "2027-01-01T00:00:00.000Z"
+  },
+  {
+   "ownerPubkey": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "realizedPnlUsd": "4381551052",
+   "totalVolumeUsd": "4812857837",
+   "predictionsCount": 1,
+   "correctPredictions": 1,
+   "wrongPredictions": 0,
+   "winRatePct": "100.00",
+   "period": "monthly",
+   "periodStart": "2026-12-01T00:00:00.000Z",
+   "periodEnd": "2027-01-01T00:00:00.000Z"
+  }
+ ],
+ "summary": {
+  "all_time": {
+   "totalVolumeUsd": "68881866599447",
+   "predictionsCount": 584316
+  },
+  "weekly": {
+   "totalVolumeUsd": "1305786991379",
+   "predictionsCount": 10112
+  },
+  "monthly": {
+   "totalVolumeUsd": "1186493110675",
+   "predictionsCount": 8961
+  }
+ }
+}

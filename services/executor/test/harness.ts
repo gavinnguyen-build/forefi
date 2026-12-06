@@ -22,14 +22,18 @@ import {
   type VenueQuote,
 } from "@forefi/shared-types";
 import { type AddressLookupTableAccount, Keypair, PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import pg from "pg";
 import type { Adapters } from "../src/adapters.js";
 import { createServices, type Services } from "../src/app.js";
-import type { Chain, TxStatus } from "../src/chain.js";
-import { DEFAULT_TIMING, loadEnvFile, REPO_ROOT, type Timing, USDC_MINT } from "../src/config.js";
+import { dollarTokensOf } from "../src/balance.js";
+import { type AccountState, type Chain, lookupResolver, type Simulation, type TxStatus } from "../src/chain.js";
+import { DEFAULT_TIMING, JUPUSD_MINT, loadEnvFile, REPO_ROOT, type Timing, USDC_MINT } from "../src/config.js";
 import { createPool, type OrderRow, type Pool } from "../src/db.js";
 import { MemoryBus } from "../src/realtime.js";
 import { LocalPicker } from "../src/router-client.js";
+import { parseTokenAccountData } from "../src/signer/guard.js";
+import { SYSTEM_PROGRAM, TOKEN_PROGRAM } from "../src/signer/inspect.js";
 import { type CanSign, type Signer, SignerSet } from "../src/signer/types.js";
 import type { SwapOrder, SwapProvider } from "../src/sweep.js";
 import { decodeTx, signatureOf } from "../src/tx.js";
@@ -83,6 +87,7 @@ export class FakeChain implements Chain {
 
   setBalance(owner: string, mint: string, amount: bigint): void {
     this.balances.set(`${owner}:${mint}`, amount);
+    this.setToken(ataOf(owner, mint), { mint, owner, amount });
   }
   async getTokenBalance(owner: string, mint: string): Promise<bigint> {
     return this.balances.get(`${owner}:${mint}`) ?? 0n;
@@ -116,6 +121,93 @@ export class FakeChain implements Chain {
   async getLookupTables(keys: PublicKey[]): Promise<AddressLookupTableAccount[]> {
     return this.tables.filter((t) => keys.some((k) => k.equals(t.key)));
   }
+
+  /** Accounts by address, for simulate(). setBalance() keeps the owner's associated token account here too. */
+  readonly accounts = new Map<string, AccountState>();
+  simulateError: Error | null = null;
+  simulateCalls = 0;
+  setToken(address: string, t: { mint: string; owner: string; amount: bigint; delegate?: string; delegatedAmount?: bigint; closeAuthority?: string }): void {
+    this.accounts.set(address, { lamports: 2_039_280n, owner: TOKEN_PROGRAM, data: tokenAccountData(t) });
+  }
+  tokenAmount(address: string): bigint {
+    return parseTokenAccountData(this.accounts.get(address))?.amount ?? 0n;
+  }
+  /**
+   * Runs the transaction against a copy of `accounts`. Instructions built by `effectTx`
+   * (data = [2, JSON]) carry what the "program" does; every other instruction does nothing.
+   */
+  async simulate(txBase64: string, accounts: string[]): Promise<Simulation> {
+    this.simulateCalls++;
+    if (this.simulateError) throw this.simulateError;
+    const state = new Map(this.accounts);
+    for (const ix of decodeTx(txBase64).message.compiledInstructions) {
+      if (ix.data[0] !== 2) continue;
+      for (const e of JSON.parse(Buffer.from(ix.data.subarray(1)).toString("utf8")) as Effect[]) {
+        const cur = state.get(e.account) ?? null;
+        const tok = parseTokenAccountData(cur);
+        if (e.op === "token") {
+          const base = tok ?? { mint: e.mint!, owner: e.owner!, amount: 0n };
+          const amount = base.amount + BigInt(e.delta!);
+          if (amount < 0n) throw new Error("simulated program error: insufficient funds");
+          state.set(e.account, { lamports: cur?.lamports ?? 2_039_280n, owner: TOKEN_PROGRAM, data: tokenAccountData({ ...base, delegate: tok?.delegate ?? undefined, delegatedAmount: tok?.delegatedAmount, closeAuthority: tok?.closeAuthority ?? undefined, amount }) });
+        } else if (e.op === "authority" && tok) {
+          state.set(e.account, { ...cur!, data: tokenAccountData({ ...tok, delegate: e.delegate ?? tok.delegate ?? undefined, delegatedAmount: e.delegate ? BigInt(e.delta ?? "0") : tok.delegatedAmount, closeAuthority: e.closeAuthority ?? tok.closeAuthority ?? undefined, owner: e.owner ?? tok.owner }) });
+        } else if (e.op === "close") {
+          state.delete(e.account);
+        } else if (e.op === "sol") {
+          const lamports = (cur?.lamports ?? 0n) + BigInt(e.delta!);
+          if (lamports <= 0n) state.delete(e.account);
+          else state.set(e.account, { lamports, owner: cur?.owner ?? e.owner ?? SYSTEM_PROGRAM, data: cur?.data ?? Buffer.alloc(0) });
+        }
+      }
+    }
+    return { before: accounts.map((a) => this.accounts.get(a) ?? null), after: accounts.map((a) => state.get(a) ?? null) };
+  }
+}
+
+/** What a fake program does to one account when the fake chain simulates it. Amounts are decimal strings. */
+export interface Effect {
+  op: "token" | "authority" | "close" | "sol";
+  account: string;
+  /** token: change of the balance; sol: change in lamports; authority+delegate: delegated amount. */
+  delta?: string;
+  /** token: used when the account does not exist yet. authority: new owner. sol: owner program of a new account. */
+  mint?: string;
+  owner?: string;
+  delegate?: string;
+  closeAuthority?: string;
+}
+
+export function tokenAccountData(t: { mint: string; owner: string; amount: bigint; delegate?: string; delegatedAmount?: bigint; closeAuthority?: string }): Buffer {
+  const d = Buffer.alloc(165);
+  new PublicKey(t.mint).toBuffer().copy(d, 0);
+  new PublicKey(t.owner).toBuffer().copy(d, 32);
+  d.writeBigUInt64LE(t.amount, 64);
+  if (t.delegate) {
+    d.writeUInt32LE(1, 72);
+    new PublicKey(t.delegate).toBuffer().copy(d, 76);
+    d.writeBigUInt64LE(t.delegatedAmount ?? 0n, 121);
+  }
+  d[108] = 1;
+  if (t.closeAuthority) {
+    d.writeUInt32LE(1, 129);
+    new PublicKey(t.closeAuthority).toBuffer().copy(d, 133);
+  }
+  return d;
+}
+
+export const ataOf = (owner: string, mint: string): string => getAssociatedTokenAddressSync(new PublicKey(mint), new PublicKey(owner), true).toBase58();
+
+/** A real v0 transaction with one instruction of `program` that, on the fake chain, has the given effects. */
+export function effectTx(program: PublicKey, wallet: string, effects: Effect[], blockhash = Keypair.generate().publicKey.toBase58()): string {
+  const touched = [...new Set(effects.map((e) => e.account))].filter((a) => a !== wallet);
+  const ix = new TransactionInstruction({
+    programId: program,
+    keys: [{ pubkey: new PublicKey(wallet), isSigner: true, isWritable: true }, ...touched.map((a) => ({ pubkey: new PublicKey(a), isSigner: false, isWritable: true }))],
+    data: Buffer.concat([Buffer.from([2]), Buffer.from(JSON.stringify(effects), "utf8")]),
+  });
+  const msg = new TransactionMessage({ payerKey: new PublicKey(wallet), recentBlockhash: blockhash, instructions: [ix] }).compileToV0Message();
+  return Buffer.from(new VersionedTransaction(msg).serialize()).toString("base64");
 }
 
 // ───────────── venue ─────────────
@@ -283,8 +375,16 @@ export class MockSwap implements SwapProvider {
   readonly program = Keypair.generate().publicKey;
   readonly programIds = [this.program.toBase58()];
   executed: string[] = [];
+  /** Replace to play a compromised swap API. */
+  build: ((p: { wallet: string; amount: bigint }) => SwapOrder) | null = null;
   async order(p: { wallet: string; amount: bigint }): Promise<SwapOrder | null> {
-    return { txBase64: venueTx(this.program, p.wallet, Keypair.generate().publicKey), requestId: "req-1", outAmount: p.amount - 100n, cosigned: false };
+    if (this.build) return this.build(p);
+    const out = p.amount - 100n;
+    const effects: Effect[] = [
+      { op: "token", account: ataOf(p.wallet, JUPUSD_MINT), mint: JUPUSD_MINT, owner: p.wallet, delta: (-p.amount).toString() },
+      { op: "token", account: ataOf(p.wallet, USDC_MINT), mint: USDC_MINT, owner: p.wallet, delta: out.toString() },
+    ];
+    return { txBase64: effectTx(this.program, p.wallet, effects), requestId: "req-1", outAmount: out, cosigned: false };
   }
   async execute(signedBase64: string): Promise<{ signature: string }> {
     this.executed.push(signedBase64);
@@ -310,12 +410,13 @@ export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timi
   const bus = new MemoryBus();
   const signer = new MockSigner();
   const swap = new MockSwap();
+  const guard = { db: pool, lookup: lookupResolver({ mainnet: chain }), dollarTokens: dollarTokensOf(adapters) };
   for (const a of Object.values(adapters)) if (a instanceof MockVenue) a.net = chain;
   const make = (t: Partial<Timing>) =>
     createServices({
       pool,
       adapters,
-      signers: new SignerSet([signer]),
+      signers: new SignerSet([signer], guard),
       chains: { mainnet: chain },
       picker: new LocalPicker(),
       publisher: bus,

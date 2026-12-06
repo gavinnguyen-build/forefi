@@ -52,10 +52,10 @@ export function applyKey(amount: string, k: string): string {
   return a || "0";
 }
 
-/** 3×4 keypad, 50px keys, Fredoka 24. */
+/** 3×4 keypad, 50px keys, 4px gaps, Fredoka 24. */
 export function Keypad({ onKey }: { onKey: (k: string) => void }) {
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 4 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
       {KEYS.map((k) => (
         <Pressable
           key={k}
@@ -65,7 +65,7 @@ export function Keypad({ onKey }: { onKey: (k: string) => void }) {
             haptic();
             onKey(k);
           }}
-          style={({ pressed }) => ({ width: "33.333%", height: 50, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.cardHi : "transparent" })}
+          style={({ pressed }) => ({ flexBasis: "30%", flexGrow: 1, height: 50, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.cardHi : "transparent" })}
         >
           <Txt s={24} style={{ fontFamily: F.display }}>
             {k === "del" ? "⌫" : k}
@@ -121,7 +121,8 @@ export function SlideToConfirm({ label, color, onConfirm, disabled, busy }: { la
       onAccessibilityTap={blocked ? undefined : fire}
       style={{ height: 60, borderRadius: 30, backgroundColor: color, padding: 6, justifyContent: "center", opacity: disabled ? 0.45 : 1 }}
     >
-      <Animated.View style={[{ position: "absolute", left: 0, right: 0, alignItems: "center" }, text]} pointerEvents="none">
+      {/* The label is centred in the space right of the knob, less 48 on the right (12 Buy): 6px right of centre. */}
+      <Animated.View style={[{ position: "absolute", left: 12, right: 0, alignItems: "center" }, text]} pointerEvents="none">
         <Txt s={17} w="bold" c={C.night}>
           {busy ? "…" : label}
         </Txt>

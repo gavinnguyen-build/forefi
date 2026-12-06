@@ -49,7 +49,7 @@ export function Retry({ line = "Couldn't load this.", onRetry }: { line?: string
  * Market list row (07 Explore, 08 Search): icon 44, title, chance.
  * Explore shows the bare ▲▼ delta under the chance; Search shows a sub-line under the title.
  */
-export function EventRow({ event, sub, showDelta, last }: { event: EventCard; sub?: string; showDelta?: boolean; last?: boolean }) {
+export function EventRow({ event, sub, showDelta, last, iconR }: { event: EventCard; sub?: string; showDelta?: boolean; last?: boolean; iconR?: number }) {
   const m = lead(event);
   const d = m ? delta(m.change24h, true) : null;
   return (
@@ -59,7 +59,7 @@ export function EventRow({ event, sub, showDelta, last }: { event: EventCard; su
       onPress={() => toEvent(event.id)}
       style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 }, last ? null : hair]}
     >
-      <MarketIcon imageUrl={event.imageUrl} category={event.category} size={44} />
+      <MarketIcon imageUrl={event.imageUrl} category={event.category} size={44} r={iconR} />
       {sub === undefined ? (
         <Txt s={15} w="semi" lh={1.35} style={{ flex: 1 }}>
           {event.title}
@@ -69,9 +69,11 @@ export function EventRow({ event, sub, showDelta, last }: { event: EventCard; su
           <Txt s={15} w="semi" lh={1.35}>
             {event.title}
           </Txt>
-          <Txt s={12} c={C.muted}>
-            {sub}
-          </Txt>
+          {sub ? (
+            <Txt s={12} c={C.muted}>
+              {sub}
+            </Txt>
+          ) : null}
         </View>
       )}
       {showDelta ? (

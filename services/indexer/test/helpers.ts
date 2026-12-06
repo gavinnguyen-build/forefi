@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
-  MarketRef, NormalizedEvent, NormalizedMarket, PriceUpdate, PublicTrade, VenueAdapter, VenueId, VenuePosition,
+  MarketRef, NormalizedEvent, NormalizedMarket, PriceUpdate, PublicTrade, TopWallet, VenueAdapter, VenueId, VenuePosition,
 } from "@forefi/shared-types";
 import pg from "pg";
 import { createPool, type Db } from "../src/db.js";
@@ -51,6 +51,8 @@ export function event(id: string, markets: NormalizedMarket[], over: Partial<Nor
   };
 }
 
+export type LeaderboardPeriod = "day" | "week" | "season" | "all";
+
 /** In-memory VenueAdapter; trading methods throw because indexer code must never call them. */
 export class MockAdapter implements VenueAdapter {
   readonly chain = "solana" as const;
@@ -63,8 +65,22 @@ export class MockAdapter implements VenueAdapter {
   trades: PublicTrade[] = [];
   tradeCalls: { wallet?: string; since?: number; limit?: number }[] = [];
   failAfter?: number;
+  /** Leaderboards by period; only served after `useLeaderboard()`. */
+  boards: Partial<Record<LeaderboardPeriod, TopWallet[]>> = {};
+  topCalls: { period: LeaderboardPeriod; limit?: number }[] = [];
+  /** Absent by default, like a venue without a leaderboard (the method is optional). */
+  listTopWallets?: VenueAdapter["listTopWallets"];
 
   constructor(readonly id: VenueId = "jupiter") {}
+
+  useLeaderboard(boards: Partial<Record<LeaderboardPeriod, TopWallet[]>>): this {
+    this.boards = boards;
+    this.listTopWallets = async (opts) => {
+      this.topCalls.push(opts);
+      return (this.boards[opts.period] ?? []).slice(0, opts.limit ?? 30);
+    };
+    return this;
+  }
 
   async *listEvents(): AsyncIterable<NormalizedEvent> {
     let n = 0;

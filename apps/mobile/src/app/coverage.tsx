@@ -22,6 +22,8 @@ function updated(iso: string): string {
 
 function CoverageRow({ row }: { row: CoverageView["rows"][number] }) {
   const has = row.pct != null;
+  // No percentage: a live count ("1,284 live") fills the bar in purple as drawn; anything else ("Coming soon") leaves the track empty.
+  const fill = has ? clamp(row.pct!) : /\d/.test(row.note ?? "") ? 100 : 0;
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
@@ -31,7 +33,7 @@ function CoverageRow({ row }: { row: CoverageView["rows"][number] }) {
         <Txt s={15}>{has ? `${Math.round(row.pct!)}%` : (row.note ?? "")}</Txt>
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: C.cardHi }}>
-        <View style={{ width: `${has ? clamp(row.pct!) : 100}%`, height: 6, borderRadius: 3, backgroundColor: has ? C.yes : C.purple }} />
+        <View style={{ width: `${fill}%`, height: 6, borderRadius: 3, backgroundColor: has ? C.yes : C.purple }} />
       </View>
     </View>
   );

@@ -15,6 +15,7 @@ import type {
   PublicTrade,
   QuoteRequest,
   Side,
+  TopWallet,
   VenuePosition,
   VenueQuote,
 } from "@forefi/shared-types";
@@ -29,6 +30,8 @@ import {
   type JupEvent,
   type JupForecastPoint,
   type JupHistoryEvent,
+  type JupLeaderboardEntry,
+  type JupLeaderboardPeriod,
   type JupMarket,
   type JupOrderBuild,
   type JupOrderStatus,
@@ -132,34 +135,64 @@ export function normalizeMarket(m: JupMarket, ev: { eventId?: string; title?: st
   return out;
 }
 
+/** Separator between the Jupiter event id and the sports market type in a derived event id. */
+export const SUB_EVENT_SEP = ":";
+
+/** "POLY-1:spreads" → "POLY-1": the id Jupiter knows. Plain ids pass through. */
+export function baseEventId(venueEventId: string): string {
+  const i = venueEventId.indexOf(SUB_EVENT_SEP);
+  return i < 0 ? venueEventId : venueEventId.slice(0, i);
+}
+
+const MAIN_SPORTS_TYPE = "moneyline";
+const SPORTS_TYPE_LABELS: Record<string, string> = {
+  spreads: "Spread",
+  totals: "Total",
+  handicap: "Handicap",
+  first_half_spreads: "First half spread",
+  second_half_spreads: "Second half spread",
+};
+
 /**
- * Returns null when the event has no market we can trade (Kalshi-only /
- * Forecast events), so those never reach the catalogue.
+ * Display label for a `sportsMarketType`. The API gives no label for top-level
+ * market types, so it is the type key made readable: sport prefix dropped,
+ * underscores to spaces ("soccer_exact_score" → "Exact score").
  */
-export function normalizeEvent(e: JupEvent): NormalizedEvent | null {
-  const all = e.markets ?? [];
-  const tradable = all.filter((m) => isTradableProvider(m.provider));
-  if (tradable.length === 0) return null;
-  const single = tradable.length === 1;
-  const title = e.metadata?.title ?? e.eventId;
-  const markets = tradable.map((m) => normalizeMarket(m, { eventId: e.eventId, title, single }));
+export function sportsTypeLabel(type: string): string {
+  const known = SPORTS_TYPE_LABELS[type];
+  if (known) return known;
+  const words = type.replace(/^(soccer|tennis|f1|nba|nfl|nhl|mlb|ufc|cricket)_/, "").replace(/_+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : type;
+}
+
+function buildEvent(e: JupEvent, group: JupMarket[], skipped: number, sub?: { type: string }): NormalizedEvent {
+  const baseTitle = e.metadata?.title ?? e.eventId;
+  const title = sub ? `${baseTitle} · ${sportsTypeLabel(sub.type)}` : baseTitle;
+  const single = group.length === 1;
+  const markets = group.map((m) => normalizeMarket(m, { eventId: e.eventId, title, single }));
+
+  // Only markets that can still be traded decide between Yes/No and "many answers";
+  // closed and resolved ones are still emitted so they can be settled.
+  const open = markets.filter((m) => m.status === "open");
+  const isMulti = open.length > 0 ? open.length > 1 : markets.length > 1;
+  // Titles stay the answer label ("Over 21.5") even for the last open answer, so a market is never renamed mid-life.
 
   let status: MarketStatus;
-  if (markets.some((m) => m.status === "open") && e.isActive !== false) status = "open";
+  if (open.length > 0 && e.isActive !== false) status = "open";
   else if (markets.every((m) => m.status === "cancelled")) status = "cancelled";
   else if (markets.every((m) => m.status === "resolved" || m.status === "cancelled")) status = "resolved";
   else status = "closed";
 
   const out: NormalizedEvent = {
     venue: "jupiter",
-    venueEventId: e.eventId,
+    venueEventId: sub ? `${e.eventId}${SUB_EVENT_SEP}${sub.type}` : e.eventId,
     title,
     category: mapCategory(e.category),
     status,
-    isMulti: !single,
+    isMulti,
     markets,
     meta: {
-      provider: tradable[0]?.provider ?? "polymarket",
+      provider: group[0]?.provider ?? "polymarket",
       jupiterCategory: e.category ?? null,
       subcategory: e.subcategory ?? null,
       tags: e.tags ?? [],
@@ -168,20 +201,67 @@ export function normalizeEvent(e: JupEvent): NormalizedEvent | null {
       isLive: e.isLive ?? false,
       beginAt: unixToIso(e.beginAt) ?? null,
       closeCondition: e.closeCondition ?? null,
-      skippedMarkets: all.length - tradable.length,
+      skippedMarkets: skipped,
       payoutMint: JUPUSD_MINT,
+      // The id Jupiter knows; equal to venueEventId unless this is a per-type sports event.
+      jupiterEventId: e.eventId,
+      sportsMarketType: sub?.type ?? null,
     },
   };
   if (e.metadata?.imageUrl) out.imageUrl = e.metadata.imageUrl;
   if (e.metadata?.closeTime) out.closeTime = e.metadata.closeTime;
   // Rules are per market (free text from the provider). For a Yes/No event they are the event's rules too.
-  const rules = single ? markets[0]?.resolutionRules : (e.closeCondition ?? "").trim() || undefined;
+  const only = single ? markets[0] : open.length === 1 ? open[0] : undefined;
+  const rules = only ? only.resolutionRules : (e.closeCondition ?? "").trim() || undefined;
   if (rules) out.rules = rules;
-  const v24 = intField(e.volume24hr);
-  const vol = intField(e.volumeUsd);
-  if (v24 !== undefined) out.volume24h = v24;
-  if (vol !== undefined) out.volume = vol;
+  if (!sub) {
+    // Jupiter reports volume per event only; it stays on the main event so nothing is counted twice.
+    const v24 = intField(e.volume24hr);
+    const vol = intField(e.volumeUsd);
+    if (v24 !== undefined) out.volume24h = v24;
+    if (vol !== undefined) out.volume = vol;
+  }
   return out;
+}
+
+/**
+ * One Jupiter event → one or more events of ours.
+ *
+ * Sports events bundle unrelated questions (winner, spreads, totals, props…)
+ * under one event id. When any market carries `sportsMarketType`:
+ *   - `moneyline` markets (and markets without a type) stay on the event itself,
+ *     id unchanged; its answers are the sides;
+ *   - every other type becomes its own event `"<eventId>:<type>"`, titled
+ *     "<event title> · <type label>", whose answers are the lines ("Over 21.5").
+ * Everything else maps 1:1. Every tradable market is emitted exactly once.
+ * Kalshi / Forecast markets are dropped; an event left with none yields [].
+ */
+export function normalizeEvents(e: JupEvent): NormalizedEvent[] {
+  const all = e.markets ?? [];
+  const tradable = all.filter((m) => isTradableProvider(m.provider));
+  if (tradable.length === 0) return [];
+  const skipped = all.length - tradable.length;
+  if (!tradable.some((m) => m.sportsMarketType)) return [buildEvent(e, tradable, skipped)];
+
+  const main: JupMarket[] = [];
+  const byType = new Map<string, JupMarket[]>();
+  for (const m of tradable) {
+    const type = m.sportsMarketType;
+    if (!type || type === MAIN_SPORTS_TYPE) main.push(m);
+    else byType.set(type, [...(byType.get(type) ?? []), m]);
+  }
+  const out: NormalizedEvent[] = [];
+  if (main.length > 0) out.push(buildEvent(e, main, skipped));
+  for (const [type, group] of byType) out.push(buildEvent(e, group, 0, { type }));
+  return out;
+}
+
+/**
+ * The event carrying Jupiter's own id (for sports: the moneyline event).
+ * null when there is no market we can trade, or no market belongs to the main event.
+ */
+export function normalizeEvent(e: JupEvent): NormalizedEvent | null {
+  return normalizeEvents(e).find((ev) => ev.venueEventId === e.eventId) ?? null;
 }
 
 export function priceUpdate(m: JupMarket, ts: number): PriceUpdate {
@@ -544,5 +624,36 @@ export function mapJupiterError(e: unknown): unknown {
 
 export function marketRefEventId(ref: MarketRef): string | undefined {
   const fromMeta = ref.meta?.eventId;
-  return ref.venueEventId ?? (typeof fromMeta === "string" ? fromMeta : undefined);
+  // meta.eventId is always Jupiter's id; venueEventId may be a per-type sports id ("POLY-1:spreads").
+  if (typeof fromMeta === "string" && fromMeta) return fromMeta;
+  return ref.venueEventId ? baseEventId(ref.venueEventId) : undefined;
+}
+
+/**
+ * Our periods → Jupiter leaderboard periods. Jupiter has no daily board, so
+ * "day" has no mapping. "weekly" is a calendar week (Mon 00:00 UTC, 7 days)
+ * and "monthly" a calendar month; "season" uses the monthly board, the longest
+ * bounded window the API offers.
+ */
+export const LEADERBOARD_PERIOD: Record<"day" | "week" | "season" | "all", JupLeaderboardPeriod | null> = {
+  day: null,
+  week: "weekly",
+  season: "monthly",
+  all: "all_time",
+};
+
+function count(v: string | number | null | undefined): number | undefined {
+  const n = intField(v);
+  return n === undefined || n < 0n || n > 2_147_483_647n ? undefined : Number(n);
+}
+
+/** `/leaderboards` row → TopWallet. `rank` is the 1-based position in the response. */
+export function topWalletFromLeaderboard(e: JupLeaderboardEntry, rank: number): TopWallet | null {
+  if (!e || typeof e.ownerPubkey !== "string" || !e.ownerPubkey) return null;
+  const out: TopWallet = { wallet: e.ownerPubkey, pnl: intOrZero(e.realizedPnlUsd), volume: intOrZero(e.totalVolumeUsd), rank };
+  const wins = count(e.correctPredictions);
+  const losses = count(e.wrongPredictions);
+  if (wins !== undefined) out.wins = wins;
+  if (losses !== undefined) out.losses = losses;
+  return out;
 }

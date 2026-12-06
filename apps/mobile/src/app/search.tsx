@@ -138,7 +138,7 @@ export default function Search() {
           {...listProps}
           data={data?.markets ?? []}
           keyExtractor={(e) => e.id}
-          renderItem={({ item, index }) => <EventRow event={item} sub={subLine(item)} last={index === (data?.markets.length ?? 0) - 1} />}
+          renderItem={({ item, index }) => <EventRow event={item} sub={subLine(item)} iconR={11} last={index === (data?.markets.length ?? 0) - 1} />}
         />
       ) : (
         <FlatList

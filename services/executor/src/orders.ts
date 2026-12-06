@@ -45,7 +45,8 @@ import { rowToWire } from "./json.js";
 import { checkOneTapLimits } from "./limits.js";
 import { isMarketOpen, type QuoteService } from "./quote.js";
 import type { Publisher } from "./realtime.js";
-import { SignerRefused, type SignerSet, SignerUnavailable } from "./signer/types.js";
+import type { SpendRule } from "./signer/guard.js";
+import { type GuardedSigner, SignerRefused, type SignerSet, SignerUnavailable, SpendViolation } from "./signer/types.js";
 import { blockhashOf, SignedTxMismatch, signatureOrNull, verifySigned } from "./tx.js";
 import { classifyVenueError } from "./venue-errors.js";
 
@@ -113,6 +114,16 @@ function toLegs(step: string, built: BuildResult): Leg[] {
 
 const anyLanded = (o: OrderRow) => o.legs.some((l) => l.landed);
 
+/**
+ * What one transaction of this order may take from the user (signer/guard.ts).
+ * Buy / crew create / add liquidity: at most the dollars the user accepted. Sell: no dollars,
+ * and at most the order's shares of one position token. Applied to every transaction of the order.
+ */
+export function spendRule(o: Pick<OrderRow, "side" | "usd_micros" | "shares_est" | "quote">): SpendRule {
+  if (o.quote.kind !== "trade") return { label: o.quote.kind, maxDollarOut: o.usd_micros };
+  return o.side === "buy" ? { label: "buy", maxDollarOut: o.usd_micros } : { label: "sell", maxDollarOut: 0n, maxOtherOut: o.shares_est };
+}
+
 export class OrderMachine {
   constructor(private readonly d: MachineDeps) {}
 
@@ -170,10 +181,11 @@ export class OrderMachine {
   }
 
   /** POST /internal/orders/:id/signed — the device signed what we built. */
-  async submitSigned(orderId: string, signed: string[]): Promise<OrderRow> {
+  async submitSigned(orderId: string, signed: string[], userId?: string): Promise<OrderRow> {
     const { pool } = this.d;
     const o = await getOrder(pool, orderId);
-    if (!o) throw notFound("Order");
+    // Someone else's order looks exactly like a missing one.
+    if (!o || (userId !== undefined && o.user_id !== userId)) throw notFound("Order");
     if (o.state !== "NEEDS_SIGNATURE") return o; // already continued (retry of the same POST) or finished
     const wallet = await getWallet(pool, o.user_id);
     if (!wallet) throw invalid("No wallet yet");
@@ -203,9 +215,9 @@ export class OrderMachine {
     return this.kick(row);
   }
 
-  async get(orderId: string): Promise<OrderRow> {
+  async get(orderId: string, userId?: string): Promise<OrderRow> {
     const o = await getOrder(this.d.pool, orderId);
-    if (!o) throw notFound("Order");
+    if (!o || (userId !== undefined && o.user_id !== userId)) throw notFound("Order");
     return o;
   }
 
@@ -346,8 +358,12 @@ export class OrderMachine {
     return chain.isBlockhashValid(blockhashOf(txBase64));
   }
 
-  /** One-tap signer if there is one and the order is inside the limits; otherwise the device. */
-  private async whoSigns(o: OrderRow): Promise<{ mode: "session" } | { mode: "device"; reason: string }> {
+  /**
+   * One-tap signer if there is one and the order is inside the limits; otherwise the device.
+   * Asked when the order is accepted AND again right before every backend signature, so a
+   * grant that was revoked, expired or lowered in between is honoured.
+   */
+  private async whoSigns(o: OrderRow): Promise<{ mode: "session"; signer: GuardedSigner } | { mode: "device"; reason: string }> {
     const picked = await this.d.signers.pick(o.user_id);
     if (!picked.signer) return { mode: "device", reason: picked.reason };
     if (o.side === "buy") {
@@ -357,7 +373,7 @@ export class OrderMachine {
       const check = checkOneTapLimits(o.usd_micros, spent, limits);
       if (!check.ok) return { mode: "device", reason: `limit_exceeded:${check.reason}` };
     }
-    return { mode: "session" };
+    return { mode: "session", signer: picked.signer };
   }
 
   /** Fresh venue quote → price check → venue-built transaction(s). Nothing is sent here. */
@@ -444,15 +460,17 @@ export class OrderMachine {
     // 1. Not signed yet → one-tap signer (the allowlist check lives inside the signer).
     if (!leg.signedTx) {
       if (!(await this.blockhashValid(ctx.chain, leg.tx))) return this.rebuild(o, ctx, idx, "unsigned transaction expired");
-      const picked = o.quote.signedBy === "device" ? { signer: null, reason: "waiting for the device" } : await this.d.signers.pick(o.user_id);
-      if (!picked.signer) return this.toDevice(o, picked.reason);
+      const picked = o.quote.signedBy === "device" ? ({ mode: "device", reason: "waiting for the device" } as const) : await this.whoSigns(o);
+      if (picked.mode === "device") return this.toDevice(o, picked.reason);
       let signed: string;
       try {
         // Venue-built transactions are signed as given — never altered (they may be pre-co-signed).
-        signed = await picked.signer.sign(o.user_id, ctx.wallet, leg.tx, ctx.adapter.programIds);
+        signed = await picked.signer.sign({ userId: o.user_id, wallet: ctx.wallet, txBase64: leg.tx, allowlist: ctx.adapter.programIds, chain: ctx.chain, rule: spendRule(o) });
         // A venue that lands the tx itself may add the last signature at submission → partial is fine there.
         verifySigned(leg.tx, signed, ctx.wallet, leg.submitVia === "venue");
       } catch (err) {
+        // The simulation shows this transaction taking more than the order allows: it is not offered to the device either.
+        if (err instanceof SpendViolation) return this.fail(o, { code: "unavailable", message: "Couldn't place this order. Try again." }, { reason: err.message });
         if (err instanceof SignerRefused || err instanceof SignerUnavailable || err instanceof SignedTxMismatch) return this.toDevice(o, err.message);
         throw err;
       }

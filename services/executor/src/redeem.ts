@@ -58,6 +58,8 @@ export class RedeemService {
       built,
       adapter,
       chain: chainForVenue(this.d.chains, venueMarket.venue_id, this.d.pmAmmCluster),
+      // Collecting may burn the position's outcome tokens; it never costs dollars.
+      rule: { label: "redeem", maxDollarOut: 0n, maxOtherOut: position?.shares ?? 0n },
       action: "redeem_sent",
       detail: { marketId: input.marketId, outcome: input.outcome },
     });

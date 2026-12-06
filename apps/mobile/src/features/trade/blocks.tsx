@@ -2,7 +2,7 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import type { ApiErrorBody, Outcome } from "@forefi/shared-types";
-import { C, sideColor } from "@/ui/theme";
+import { C } from "@/ui/theme";
 import { Btn, Fi, Txt } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { cents, shares, usd } from "@/lib/format";
@@ -30,7 +30,7 @@ export function YoureIn({ sharesFilled, outcome, onShare, onDone }: { sharesFill
 const card = { backgroundColor: C.card, borderRadius: 24, padding: 18, alignItems: "center", gap: 10 } as const;
 
 /** The three cards of 35 Edge states, picked by error code. */
-export function EdgeState({ error, outcome, busy, onAddMoney, onCancel, onStillIn, onSimilar }: { error: ApiErrorBody; outcome: Outcome; busy?: boolean; onAddMoney: () => void; onCancel: () => void; onStillIn: () => void; onSimilar: () => void }) {
+export function EdgeState({ error, busy, onAddMoney, onCancel, onStillIn, onSimilar }: { error: ApiErrorBody; busy?: boolean; onAddMoney: () => void; onCancel: () => void; onStillIn: () => void; onSimilar: () => void }) {
   if (error.code === "insufficient_balance")
     return (
       <View style={card}>
@@ -60,7 +60,7 @@ export function EdgeState({ error, outcome, busy, onAddMoney, onCancel, onStillI
             accessibilityLabel="Still in"
             disabled={busy}
             onPress={onStillIn}
-            style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 14, backgroundColor: sideColor(outcome), alignItems: "center", justifyContent: "center", opacity: busy ? 0.45 : pressed ? 0.8 : 1 })}
+            style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 14, backgroundColor: C.yes, alignItems: "center", justifyContent: "center", opacity: busy ? 0.45 : pressed ? 0.8 : 1 })}
           >
             <Txt s={15} w="bold" c={C.night}>
               Still in

@@ -7,11 +7,12 @@ import { createLogger, errMsg } from "./log.js";
 import { createLiteLlm, Matcher } from "./matcher.js";
 import type { Publisher } from "./prices.js";
 import { syncVenue } from "./sync.js";
-import { every, runVenueWorker } from "./worker.js";
+import { createTracked, every, runVenueWorker } from "./worker.js";
 
 /**
- * tsx src/main.ts [--once] [--venue=jupiter] [--duration=120]
+ * tsx src/main.ts [--once] [--tracked] [--venue=jupiter] [--duration=120] [--budget=60]
  *   --once      one full sync per venue, then exit
+ *   --tracked   one tracked-wallet pass per venue (no market sync), then exit; --budget = seconds
  *   --venue     only this venue
  *   --duration  stop after N seconds
  */
@@ -25,7 +26,7 @@ async function main(): Promise<void> {
   }));
 
   const db = createPool(cfg.databaseUrl);
-  const redis = cfg.redisUrl && !args.has("once") ? new Redis(cfg.redisUrl, { maxRetriesPerRequest: 2 }) : null;
+  const redis = cfg.redisUrl && !args.has("once") && !args.has("tracked") ? new Redis(cfg.redisUrl, { maxRetriesPerRequest: 2 }) : null;
   redis?.on("error", (e: Error) => log.warn("redis error", { error: e.message }));
   const pub: Publisher | null = redis;
 
@@ -45,7 +46,13 @@ async function main(): Promise<void> {
   if (duration > 0) setTimeout(() => stop.abort(), duration * 1000).unref();
 
   try {
-    if (args.has("once")) {
+    if (args.has("tracked")) {
+      const budgetMs = Number(args.get("budget") ?? cfg.trackedBudgetSeconds) * 1000;
+      for (const a of adapters) {
+        const tracked = createTracked(db, a, cfg, log);
+        if (tracked.supported && cfg.trackedMaxWallets > 0) await tracked.pass({ budgetMs });
+      }
+    } else if (args.has("once")) {
       for (const a of adapters) {
         await syncVenue(db, a, { signal: stop.signal, log, recheckLimit: cfg.recheckLimit, pricePointMinMs: cfg.pricePointMinutes * 60_000 });
       }

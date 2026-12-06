@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Any
@@ -25,6 +26,29 @@ from .services.notifier import Notifier
 from .settings import Settings, get_settings
 
 log = logging.getLogger("forefi.api")
+
+_TOKEN_IN_URL = re.compile(r"(?i)\b(token|access_token)=[^&\s\"']+")
+
+
+class RedactTokens(logging.Filter):
+    """`/v1/ws?token=<access token>` puts a bearer token in the URL, and the server's connection
+    and access logs print URLs. Tokens must never reach a log (CLAUDE.md #1 in spirit)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = _TOKEN_IN_URL.sub(r"\1=[redacted]", record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(_TOKEN_IN_URL.sub(r"\1=[redacted]", a) if isinstance(a, str) else a
+                                for a in record.args)
+        return True
+
+
+def install_log_redaction() -> None:
+    """Idempotent. Covers uvicorn's WebSocket lines (`uvicorn.error`) and HTTP access log."""
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logger = logging.getLogger(name)
+        if not any(isinstance(f, RedactTokens) for f in logger.filters):
+            logger.addFilter(RedactTokens())
 
 
 async def build_ctx(
@@ -73,6 +97,7 @@ async def close_ctx(ctx: Ctx) -> None:
 def create_app(settings: Settings | None = None, *, ctx: Ctx | None = None) -> FastAPI:
     """`ctx` lets tests inject a ready context (throwaway database, fake executor)."""
     settings = settings or (ctx.settings if ctx else get_settings())
+    install_log_redaction()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

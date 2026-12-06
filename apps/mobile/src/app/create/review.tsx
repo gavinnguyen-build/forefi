@@ -78,7 +78,7 @@ export default function CreateReview() {
       <FormBody gap={16}>
         <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 14, gap: 12 }}>
           <View style={{ height: 96, borderRadius: 14, overflow: "hidden" }}>
-            <Cover imageUrl={d.coverUrl} h={96} />
+            <Cover imageUrl={req?.coverUrl} h={96} />
           </View>
           <Txt s={16} w="semi" lh={1.35}>
             {d.question.trim()}

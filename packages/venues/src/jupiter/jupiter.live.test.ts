@@ -107,6 +107,25 @@ describe.sequential("jupiter live (read-only)", () => {
     trader = trades[0]!.wallet;
   }, T);
 
+  it("reads the public leaderboards (weekly, monthly, all-time; no daily)", async () => {
+    expect(await adapter.listTopWallets!({ period: "day" })).toEqual([]);
+    for (const period of ["week", "season", "all"] as const) {
+      const top = await adapter.listTopWallets!({ period, limit: 10 });
+      expect(top.length).toBeGreaterThan(0);
+      expect(top.length).toBeLessThanOrEqual(10);
+      expect(top.map((w) => w.rank)).toEqual(top.map((_, i) => i + 1));
+      for (const w of top) {
+        expect(w.wallet).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+        expect(typeof w.pnl).toBe("bigint");
+        expect(w.volume >= 0n).toBe(true);
+        expect(Number.isInteger(w.wins)).toBe(true);
+        expect(Number.isInteger(w.losses)).toBe(true);
+      }
+      // sorted by realized PnL, best first
+      for (let i = 1; i < top.length; i++) expect(top[i - 1]!.pnl >= top[i]!.pnl).toBe(true);
+    }
+  }, T);
+
   it("reads a public wallet's fills and positions", async () => {
     const mine = await adapter.listPublicTrades!({ wallet: trader!, limit: 5 });
     expect(mine.length).toBeGreaterThan(0);

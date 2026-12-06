@@ -232,3 +232,53 @@ describe("fast price refresh", () => {
     expect((await t.db.query("select count(*) n from price_points where market_id = $1", [await id("big")])).rows[0].n).toBe(2n);
   });
 });
+
+describe("events whose composition changes (sports events split by market type)", () => {
+  const rows = async () =>
+    (await t.db.query(
+      `select m.venue_market_id as m, m.id, m.status, e.venue_event_id as e from markets m join events e on e.id = m.event_id order by m.venue_market_id`,
+    )).rows;
+  const ev = async (id: string) => (await t.db.query("select status, is_multi from events where venue_event_id = $1", [id])).rows[0];
+
+  it("moves markets to their new event, keeps their ids, and closes an event left without markets", async () => {
+    const a = new MockAdapter();
+    let now = at("2026-12-07T10:00:00Z");
+    // before: one event bundles the winner and the totals lines
+    a.events = [event("G1", [market("G1-ml-0"), market("G1-ml-1"), market("G1-tot-0"), market("G1-tot-1")])];
+    await syncVenue(t.db, a, { now: () => now });
+    const before = await rows();
+    expect(before.every((r) => r.e === "G1")).toBe(true);
+
+    // after: the adapter splits it; the same venue market ids arrive under a new event
+    now = at("2026-12-07T10:10:00Z");
+    a.events = [
+      event("G1", [market("G1-ml-0"), market("G1-ml-1")]),
+      event("G1:totals", [market("G1-tot-0"), market("G1-tot-1", { status: "resolved", result: "no" })], { isMulti: false }),
+    ];
+    const r2 = await syncVenue(t.db, a, { now: () => now });
+    expect(r2).toMatchObject({ events: 2, markets: 4, closed: 0 });
+    const after = await rows();
+    expect(after.map((r) => [r.m, r.e])).toEqual([["G1-ml-0", "G1"], ["G1-ml-1", "G1"], ["G1-tot-0", "G1:totals"], ["G1-tot-1", "G1:totals"]]);
+    expect(after.map((r) => r.id)).toEqual(before.map((r) => r.id)); // positions and posts keep pointing at the same rows
+    expect(await count("markets")).toBe(4);
+    expect(await ev("G1")).toEqual({ status: "open", is_multi: true });
+    // one open market left → Yes/No; the resolved one is still stored for settlement
+    expect(await ev("G1:totals")).toEqual({ status: "open", is_multi: false });
+    expect(after.find((r) => r.m === "G1-tot-1")!.status).toBe("resolved");
+
+    // later the main event has no market of its own any more: it is not listed and getEvent() answers null
+    now = at("2026-12-07T10:20:00Z");
+    a.events = [
+      event("G1:winner", [market("G1-ml-0"), market("G1-ml-1")]),
+      event("G1:totals", [market("G1-tot-0"), market("G1-tot-1", { status: "resolved", result: "no" })], { isMulti: false }),
+    ];
+    const r3 = await syncVenue(t.db, a, { now: () => now });
+    expect(r3).toMatchObject({ rechecked: 1, closed: 1 });
+    expect(await ev("G1")).toMatchObject({ status: "closed" });
+    expect(Number((await t.db.query("select count(*) n from markets m join events e on e.id = m.event_id where e.venue_event_id = 'G1'")).rows[0].n)).toBe(0);
+    // closing the empty event must not close the markets that moved out of it
+    const end = await rows();
+    expect(end.filter((r) => r.status === "open").map((r) => r.m)).toEqual(["G1-ml-0", "G1-ml-1", "G1-tot-0"]);
+    expect(end.map((r) => r.id)).toEqual(before.map((r) => r.id));
+  });
+});

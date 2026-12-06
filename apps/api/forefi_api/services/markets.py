@@ -115,7 +115,12 @@ async def build_bundles(db: Pool, events: Sequence[Any], viewer_id: str | None) 
     for e in events:
         rows = by_event.get(e["id"], [])
         ch = mapping.chances(rows, e["is_multi"])
-        ranked = sorted(rows, key=lambda m: (-ch[str(m["id"])], m["sort_order"])) if e["is_multi"] else rows
+        # Answers that are already all but decided (≥ 99¢, e.g. passed rungs of a price ladder) go last,
+        # so the "leading" answer shown on cards is one that is still in play.
+        ranked = (
+            sorted(rows, key=lambda m: ((m["yes_price_micros"] or 0) >= 990_000, -ch[str(m["id"])], m["sort_order"]))
+            if e["is_multi"] else rows
+        )
         lites = [
             mapping.market_lite(m, ch[str(m["id"])],
                                 mapping.SERIES_PALETTE[i % len(mapping.SERIES_PALETTE)] if e["is_multi"] else None)

@@ -464,6 +464,9 @@ export async function applyFillToPosition(
   db: Queryable,
   p: { userId: string; marketId: string; outcome: Outcome; venueId: VenueId; side: Side; shares: bigint; usd: bigint },
 ): Promise<PositionState> {
+  // `for update` locks nothing while the row does not exist yet: two first fills would both start
+  // from an empty position and the second upsert would overwrite the first. Serialize per position.
+  await db.query("select pg_advisory_xact_lock(hashtext($1))", [`position:${p.userId}:${p.marketId}:${p.outcome}`]);
   const r = await db.query<PositionRow>("select * from positions where user_id = $1 and market_id = $2 and outcome = $3 for update", [p.userId, p.marketId, p.outcome]);
   const row = r.rows[0];
   const cur: PositionState = row ? { shares: row.shares, cost: row.cost_micros, realized: row.realized_pnl_micros } : EMPTY_POSITION;
@@ -521,6 +524,6 @@ export async function insertAudit(db: Queryable, userId: string | null, action: 
 }
 
 export async function findAudit(db: Queryable, action: string, key: string, value: string): Promise<Record<string, unknown> | null> {
-  const r = await db.query<{ detail: Record<string, unknown> }>("select detail from audit_log where action = $1 and detail->>$2 = $3 order by id desc limit 1", [action, key, value]);
+  const r = await db.query<{ detail: Record<string, unknown> }>("select detail from audit_log where actor = 'executor' and action = $1 and detail->>$2 = $3 order by id desc limit 1", [action, key, value]);
   return r.rows[0]?.detail ?? null;
 }

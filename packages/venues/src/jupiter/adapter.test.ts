@@ -414,6 +414,104 @@ describe("jupiter adapter: wallets and feed", () => {
   });
 });
 
+describe("jupiter adapter: sports events", () => {
+  const sports = fixture<any>("event_sports_multi_type");
+
+  it("lists one event per market type and reads each back by its suffixed id", async () => {
+    const { calls, adapter } = mockApi({
+      "GET /events": () => ({ body: { data: [sports], pagination: { start: 0, end: 1, hasNext: false } } }),
+      "GET /events/POLY-1512992": () => ({ body: sports }),
+    });
+    const a = adapter();
+    const events = [];
+    for await (const e of a.listEvents()) events.push(e);
+    expect(events.map((e) => e.venueEventId)).toEqual([
+      "POLY-1512992",
+      "POLY-1512992:tennis_set_totals",
+      "POLY-1512992:tennis_match_totals",
+      "POLY-1512992:tennis_game_handicap",
+      "POLY-1512992:handicap",
+    ]);
+    // 12 open markets (the 4 handicap ones are closed); the event volume is counted once
+    expect(await a.countActive!()).toEqual({ markets: 12, volume: 3_354_000_000n });
+
+    const sub = await a.getEvent("POLY-1512992:tennis_match_totals");
+    expect(calls.at(-1)!.path).toBe("/events/POLY-1512992");
+    expect(sub!.venueEventId).toBe("POLY-1512992:tennis_match_totals");
+    expect(sub!.markets).toHaveLength(6);
+    expect((await a.getEvent("POLY-1512992"))!.markets).toHaveLength(2);
+    expect(await a.getEvent("POLY-1512992:spreads")).toBeNull(); // this match has no spread markets
+  });
+
+  it("polls prices of a sub-event through the Jupiter event id", async () => {
+    const { calls, adapter } = mockApi({ "GET /events/POLY-1512992": () => ({ body: sports }) });
+    const ctl = new AbortController();
+    const refs: MarketRef[] = ["POLY-7616761-0", "POLY-7616765-0"].map((id) => ({ venueMarketId: id, venueEventId: "POLY-1512992:tennis_match_totals", meta: {} }));
+    const got: PriceUpdate[] = [];
+    for await (const u of adapter().streamPrices(refs, ctl.signal)) {
+      got.push(u);
+      if (got.length === 2) ctl.abort();
+    }
+    expect(got.map((u) => u.venueMarketId).sort()).toEqual(["POLY-7616761-0", "POLY-7616765-0"]);
+    expect(calls.every((c) => c.path === "/events/POLY-1512992")).toBe(true);
+  });
+});
+
+describe("jupiter adapter: leaderboard", () => {
+  const boards: Record<string, string> = { weekly: "leaderboards_weekly", monthly: "leaderboards_monthly", all_time: "leaderboards_all_time" };
+  const api = () => mockApi({ "GET /leaderboards": (c) => ({ body: fixture(boards[c.query.period!]!) }) });
+
+  it("maps week/season/all onto weekly/monthly/all_time with integer money", async () => {
+    const { calls, adapter } = api();
+    const a = adapter();
+    const week = await a.listTopWallets!({ period: "week", limit: 5 });
+    expect(calls[0]!.query).toEqual({ period: "weekly", metric: "pnl", limit: "5" });
+    expect(week).toHaveLength(5);
+    expect(week[1]).toEqual({
+      wallet: "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo",
+      pnl: 6_645_431_365n,
+      volume: 52_556_061_274n,
+      wins: 6,
+      losses: 4,
+      rank: 2,
+    });
+    expect(week.map((w) => w.rank)).toEqual([1, 2, 3, 4, 5]);
+    // a payout claimed this week for an older position: PnL without volume
+    expect(week[0]).toMatchObject({ pnl: 8_245_679_209n, volume: 0n, wins: 1, losses: 0 });
+
+    const season = await a.listTopWallets!({ period: "season", limit: 2 });
+    expect(calls[1]!.query.period).toBe("monthly");
+    expect(season.map((w) => w.rank)).toEqual([1, 2]);
+    expect(season[0]!.wallet).toBe("HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo");
+
+    const all = await a.listTopWallets!({ period: "all" });
+    expect(calls[2]!.query).toMatchObject({ period: "all_time", limit: "30" });
+    expect(all[0]).toMatchObject({ wallet: "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z", pnl: 201_665_862_280n, volume: 313_927_064_940n });
+    for (const w of [...week, ...season, ...all]) {
+      expect(typeof w.pnl).toBe("bigint");
+      expect(typeof w.volume).toBe("bigint");
+    }
+  });
+
+  it("has no daily board: day is empty without a request, and limit is capped at 100", async () => {
+    const { calls, adapter } = api();
+    const a = adapter();
+    expect(await a.listTopWallets!({ period: "day" })).toEqual([]);
+    expect(calls).toHaveLength(0);
+    await a.listTopWallets!({ period: "week", limit: 500 });
+    expect(calls[0]!.query.limit).toBe("100");
+  });
+
+  it("skips malformed and duplicate rows", async () => {
+    const rows = fixture<{ data: any[] }>("leaderboards_weekly").data;
+    const { adapter } = mockApi({
+      "GET /leaderboards": () => ({ body: { data: [rows[0], { ...rows[1], realizedPnlUsd: "12.5" }, rows[0], { realizedPnlUsd: "1" }, rows[2]] } }),
+    });
+    const got = await adapter().listTopWallets!({ period: "week" });
+    expect(got.map((w) => [w.wallet, w.rank])).toEqual([[rows[0].ownerPubkey, 1], [rows[2].ownerPubkey, 2]]);
+  });
+});
+
 describe("http layer", () => {
   const ok = (body: unknown, headers?: Record<string, string>) => new Response(JSON.stringify(body), { status: 200, headers });
 

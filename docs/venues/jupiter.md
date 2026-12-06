@@ -92,7 +92,7 @@ All paths are relative to the base URL. All confirmed 200 keyless unless noted.
 | GET | `/profiles/{ownerPubkey}` | — | profile stats | |
 | GET | `/profiles/{ownerPubkey}/pnl-history` | `interval` (24h, 1w, 1m), `count` | `{ ownerPubkey, history[{timestamp, realizedPnlUsd}] }` | [LIVE] **404 `404 Not Found`** for a top-leaderboard wallet, with and without params |
 | GET | `/trades` | none documented | `{ data: Trade[] }` | global feed, last 20 fills; `ownerPubkey` and `limit` query params are ignored [LIVE] |
-| GET | `/leaderboards` | `period` (all_time, weekly, monthly), `metric` (pnl, volume, win_rate), `limit` (default 100) | `{ data: Entry[], summary }` | |
+| GET | `/leaderboards` | `period` (all_time, weekly, monthly), `metric` (pnl, volume, win_rate), `limit` (default 100, **max 100**) | `{ data: Entry[], summary }` | [LIVE] `period=daily` → 400 `invalid_value`; `limit=500` → 400 `too_big`. See Leaderboards below |
 | GET | `/vault-info` | — | `{ pubkey, data{...}, vaultBalance }` | |
 
 ### Pricing, depth, charts
@@ -202,8 +202,43 @@ All of the following worked **keyless, for wallets that are not ours** [LIVE]:
 | Global live feed | `GET /trades` | last 20 fills only, no filters, no cursor. Entry: `id ("order-5273386"), ownerPubkey, marketId, eventId, action (buy/sell), side (yes/no), amountUsd, priceUsd, timestamp, eventTitle, marketTitle, eventImageUrl, message, isTeamMarket, marketOptions`. 20 trades spanned ~10 minutes, so poll every ~1–2 min and dedupe on `id` |
 | Wallet PnL chart | `GET /profiles/{ownerPubkey}/pnl-history` | documented, but returned 404 live |
 
+### Leaderboards [LIVE 2026-12-07]
+
+- Periods are exactly `all_time`, `weekly`, `monthly`. There is **no daily board** (`period=daily` → 400 `Invalid option: expected one of "all_time"|"weekly"|"monthly"`). `limit` ≤ 100 (`Too big: expected number to be <=100`).
+- `weekly` is a calendar week (`periodStart` Monday 00:00 UTC, `periodEnd` +7 days); `monthly` a calendar month; `all_time` has `periodStart`/`periodEnd` = null.
+- Rows are sorted by the requested `metric`. USD fields are micro-USD strings; counts are numbers. No display name or avatar.
+- Quirks seen: a row with `realizedPnlUsd` > 0 and `totalVolumeUsd` = "0" (payout claimed this week on an older position); a row with 0 correct / 3 wrong predictions and positive PnL (sold at a profit before resolution). So `correctPredictions`/`wrongPredictions` count resolved predictions, not profitable trades.
+- Adapter: `listTopWallets({ period, limit })` uses `metric=pnl` and maps **week → `weekly`, season → `monthly`, all → `all_time`, day → `[]` (no request)**. `wins` = `correctPredictions`, `losses` = `wrongPredictions`. The indexer fills the tracked-wallet set (SPEC §0.8) from these boards and takes `user_stats` from them; `day` and periods where a wallet is not on the board are replayed from its trade posts.
+- Fixtures: `leaderboards_weekly.json`, `leaderboards_monthly.json`, `leaderboards_all_time.json`.
+
 No wallet-labels/usernames/avatars endpoint exists in the spec. No global (all-wallet) positions or history listing: both require `ownerPubkey` (400 `ownerPubkey or userPubkey is required`).
 On-chain alternative for a real-time feed: watch program `3ZZuTbwC6aJbvteyVxXUS7gtFYdf7AuXeitx6VyvjvUp` logs (`FillBuyOrder`, `ClaimPayout` instruction names seen). The IDL / account layouts are UNVERIFIED (not published in the docs read).
+
+## Sports events → one event per market type
+
+[LIVE, fixture `event_sports_multi_type.json` = `GET /events/POLY-1512992?includeMarkets=true`, untrimmed]
+
+A Jupiter sports event bundles unrelated questions under one `eventId`. The tennis match in the fixture has 16 markets of 5 `sportsMarketType`s (`moneyline`, `tennis_set_totals`, `tennis_match_totals`, `tennis_game_handicap`, `handicap`); a La Liga match had 615 markets (exact score, team totals, corners, player props…). About 50 distinct types were seen, e.g. `spreads`, `totals`, `first_half_totals`, `soccer_exact_score`, `both_teams_to_score`, `f1_race_winner`.
+
+Facts about the data:
+- Each two-sided question is **two markets** with ids `POLY-<n>-0` / `POLY-<n>-1` (the two sides of one Polymarket condition: same `conditionId`, `outcomes` lists both sides). "Jaguars vs. Bears" moneyline = `POLY-7247813-0` "Jaguars" + `POLY-7247813-1` "Bears"; buying Yes on one equals buying No on the other.
+- `title` is the side only (`"Over"`, `"Gabriel Debru"`); the line is in `sportsLine` (`"21.5"`, `"-5.5"`) and the readable answer in `marketOptions[buyYes].label` (`"Over 21.5"`, `"Gabriel Debru -5.5"`, `"Andrej Martin +5.5"`). The API gives no label for the type itself.
+- A market resolved 50-50 comes back `status: "closed"`, `result: "draw"` (not yes/no) — we keep it `closed`.
+- `sportsMarketGroups[]` (`{ key: "set-1", label: "Set 1", marketTypes[{ sportsMarketType: "tennis_set_winner", label: "Winner", markets[] }] }`) holds per-period markets that are **not in `markets[]`**. They are **not indexed yet** (TODO: needs an id scheme that includes the group key).
+
+Mapping (`normalizeEvents` in `packages/venues/src/jupiter/normalize.ts`), applied when any market of the event has `sportsMarketType`:
+
+| Markets | Become | `venueEventId` | Title | Answers |
+| :- | :- | :- | :- | :- |
+| `moneyline` (and markets without a type) | the event itself | `POLY-1512992` (unchanged) | event title | the sides (`"Andrej Martin"`) |
+| every other type | its own event | `POLY-1512992:tennis_match_totals` | `"<event title> · Match totals"` | the lines (`"Over 21.5"`), from `marketOptions[].label` |
+
+- Type label = `Spread` / `Total` / `Handicap` for `spreads` / `totals` / `handicap`; otherwise the type key made readable (sport prefix dropped, underscores → spaces: `soccer_exact_score` → "Exact score").
+- Sub-events share category, image, close time and `meta.jupiterEventId`; `meta.sportsMarketType` names the type. Event volume is reported per Jupiter event only and stays on the main event (sub-events carry none).
+- `isMulti` (all events, not only sports) = more than one **open** market. Closed/resolved markets are still emitted with their status so they can be settled, but an event with one open market left is Yes/No. Market titles do not change when that happens.
+- An event with typed markets but no moneyline (e.g. F1: `f1_race_winner`, `f1_race_podium`) has no main event: only suffixed events are emitted and `getEvent("<plain id>")` returns null.
+- `getEvent` accepts suffixed ids (it calls `/events/<part before ":">`); `streamPrices` and every trading call use `market.meta.eventId` / `marketId`, which are always Jupiter's own ids.
+- Indexer: market rows keep their `venue_market_id` and row id and move to the new event on upsert (`event_id = excluded.event_id`); a main event left without markets stops being listed and is closed by the next complete sync.
 
 ## Fees & builder program
 
@@ -303,6 +338,8 @@ Allowlist notes:
 | `history.json` | `GET /history?ownerPubkey=<public wallet>` | one sample per event type / side, from two wallets |
 | `trades.json` | `GET /trades` | first 6 of 20 |
 | `leaderboards_weekly.json` | `GET /leaderboards?period=weekly&metric=pnl&limit=5` | no |
+| `leaderboards_monthly.json`, `leaderboards_all_time.json` | same with `period=monthly` / `period=all_time` | no |
+| `event_sports_multi_type.json` | `GET /events/POLY-1512992?includeMarkets=true` (tennis match, 16 markets, 5 market types) | no |
 | `profile.json` | `GET /profiles/<public wallet>` | no |
 | `order_build_buy_usdc.json` | `POST /orders` ($5 USDC buy, built for a public wallet, never signed or submitted) | no |
 | `order_status_failed.json` | `GET /orders/status/<orderPubkey>` | no |

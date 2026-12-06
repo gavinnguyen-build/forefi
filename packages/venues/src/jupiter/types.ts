@@ -94,6 +94,11 @@ export interface JupEvent {
   closeCondition?: string | null;
   rulesPdf?: string | null;
   markets?: JupMarket[] | null;
+  /**
+   * Per-period groups ("Set 1", …) holding extra markets that are NOT in `markets[]` [LIVE].
+   * Not indexed yet: see docs/venues/jupiter.md "Sports events".
+   */
+  sportsMarketGroups?: unknown[] | null;
 }
 
 /** `[price, size]`; price is a decimal string in the *_dollars arrays. Both sides are bids, ascending. */
@@ -200,6 +205,23 @@ export interface JupTrade {
   priceUsd: string;
   timestamp: number;
 }
+
+/** `GET /leaderboards` row. Counts are numbers here (strings in `/profiles`); USD fields are micro-USD strings. */
+export interface JupLeaderboardEntry {
+  ownerPubkey: string;
+  realizedPnlUsd?: string | number | null;
+  totalVolumeUsd?: string | number | null;
+  predictionsCount?: string | number | null;
+  correctPredictions?: string | number | null;
+  wrongPredictions?: string | number | null;
+  winRatePct?: string | null;
+  period?: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+}
+
+/** Periods `GET /leaderboards` accepts [LIVE: anything else is 400 invalid_value]. Max `limit` is 100. */
+export type JupLeaderboardPeriod = "all_time" | "weekly" | "monthly";
 
 export interface JupErrorBody {
   type?: string;

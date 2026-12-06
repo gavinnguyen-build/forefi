@@ -31,7 +31,7 @@ export default function CreateMoney() {
           <Label>Seed money · comes back as the market runs</Label>
           <View style={{ flexDirection: "row", gap: 8 }}>
             {SEEDS.map((s) => (
-              <Chip key={s} label={usd(s, { dp: 0 })} h={42} selected={d.seed === s} onPress={() => d.set({ seed: s })} />
+              <Chip key={s} label={usd(s, { dp: 0 })} h={42} fs={16} selected={d.seed === s} onPress={() => d.set({ seed: s })} />
             ))}
           </View>
         </View>

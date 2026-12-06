@@ -65,12 +65,15 @@ class ExecutorClient:
             payload["copiedFromUserId"] = copied_from_user_id
         return _obj(await self._request("POST", "/internal/orders", json=payload))
 
-    async def get_order(self, order_id: str) -> dict[str, Any]:
-        return _obj(await self._request("GET", f"/internal/orders/{urlquote(order_id, safe='')}"))
+    # `user_id` is the signed-in caller: the executor answers 404 unless the resource is theirs,
+    # so ownership is enforced on both sides of the internal API.
+    async def get_order(self, order_id: str, *, user_id: str) -> dict[str, Any]:
+        return _obj(await self._request("GET", f"/internal/orders/{urlquote(order_id, safe='')}",
+                                        params={"userId": user_id}))
 
-    async def order_signed(self, order_id: str, signed: list[str]) -> dict[str, Any]:
+    async def order_signed(self, order_id: str, signed: list[str], *, user_id: str) -> dict[str, Any]:
         return _obj(await self._request("POST", f"/internal/orders/{urlquote(order_id, safe='')}/signed",
-                                        json={"signed": signed}))
+                                        json={"signed": signed, "userId": user_id}))
 
     # ── balance / money
     async def balance(self, user_id: str) -> int:
@@ -84,9 +87,9 @@ class ExecutorClient:
         return _obj(await self._request("POST", "/internal/withdraw",
                                         json={"userId": user_id, "amount": str(amount), "toAddress": to_address}))
 
-    async def withdraw_signed(self, withdraw_id: str, signed: str) -> dict[str, Any]:
+    async def withdraw_signed(self, withdraw_id: str, signed: str, *, user_id: str) -> dict[str, Any]:
         return _obj(await self._request("POST", f"/internal/withdraw/{urlquote(withdraw_id, safe='')}/signed",
-                                        json={"signed": signed}))
+                                        json={"signed": signed, "userId": user_id}))
 
     # ── crew markets
     async def crew_create(self, *, user_id: str, req: dict[str, Any], idempotency_key: str) -> dict[str, Any]:

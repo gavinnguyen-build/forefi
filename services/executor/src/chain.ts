@@ -1,5 +1,17 @@
-import { type AddressLookupTableAccount, Connection, PublicKey, SendTransactionError } from "@solana/web3.js";
+import { type AddressLookupTableAccount, Connection, PublicKey, SendTransactionError, VersionedTransaction } from "@solana/web3.js";
 import type { LookupResolver } from "./signer/inspect.js";
+
+/** One account as the cluster sees it (null = does not exist). */
+export interface AccountState {
+  lamports: bigint;
+  /** The program that owns the account. */
+  owner: string;
+  data: Buffer;
+}
+export interface Simulation {
+  before: (AccountState | null)[];
+  after: (AccountState | null)[];
+}
 
 export type TxStatus = { state: "confirmed" } | { state: "failed"; error: string } | { state: "pending" } | { state: "not_found" };
 
@@ -25,6 +37,12 @@ export interface Chain {
   isBlockhashValid(blockhash: string): Promise<boolean>;
   getLatestBlockhash(): Promise<string>;
   getLookupTables(tables: PublicKey[]): Promise<AddressLookupTableAccount[]>;
+  /**
+   * Simulates the transaction — nothing is broadcast — and reports the given accounts
+   * (all of them must be accounts of the transaction) before and after it.
+   * Throws when the simulation fails or cannot run.
+   */
+  simulate(txBase64: string, accounts: string[]): Promise<Simulation>;
 }
 
 export class RpcChain implements Chain {
@@ -72,6 +90,27 @@ export class RpcChain implements Chain {
 
   async getLatestBlockhash(): Promise<string> {
     return (await this.connection.getLatestBlockhash("confirmed")).blockhash;
+  }
+
+  async simulate(txBase64: string, accounts: string[]): Promise<Simulation> {
+    const tx = VersionedTransaction.deserialize(Buffer.from(txBase64, "base64"));
+    const keys = accounts.map((a) => new PublicKey(a));
+    const before: (AccountState | null)[] = [];
+    for (let i = 0; i < keys.length; i += 100) {
+      for (const info of await this.connection.getMultipleAccountsInfo(keys.slice(i, i + 100), "confirmed")) {
+        before.push(info && info.lamports > 0 ? { lamports: BigInt(info.lamports), owner: info.owner.toBase58(), data: Buffer.from(info.data) } : null);
+      }
+    }
+    // sigVerify off: the transaction is not signed yet (so the blockhash may be replaced).
+    const sim = await this.connection.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed", accounts: { encoding: "base64", addresses: accounts } });
+    if (sim.value.err) throw new Error(`simulation failed: ${JSON.stringify(sim.value.err)}`);
+    const post = sim.value.accounts;
+    if (!post || post.length !== accounts.length) throw new Error("simulation returned no account states");
+    const after = post.map((a) => {
+      const data = a?.data?.[0];
+      return a && a.lamports > 0 && typeof data === "string" ? { lamports: BigInt(a.lamports), owner: a.owner, data: Buffer.from(data, "base64") } : null;
+    });
+    return { before, after };
   }
 
   async getLookupTables(tables: PublicKey[]): Promise<AddressLookupTableAccount[]> {

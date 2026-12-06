@@ -128,19 +128,22 @@ export function createApp(d: AppDeps): Server {
     return serializeOrder(order);
   });
 
-  add("GET", `/internal/orders/${ID}`, async ({ params }) => serializeOrder(await d.machine.get(uuid(params[0], "id"))));
+  // `userId` is optional on these routes; when the caller sends it, the resource must belong to that user.
+  const optUuid = (v: unknown, field: string): string | undefined => (v === undefined || v === null ? undefined : uuid(v, field));
+
+  add("GET", `/internal/orders/${ID}`, async ({ params, query }) => serializeOrder(await d.machine.get(uuid(params[0], "id"), optUuid(query.get("userId"), "userId"))));
 
   add("POST", `/internal/orders/${ID}/signed`, async ({ params, body }) => {
     const signed = body.signed;
     if (!Array.isArray(signed) || signed.length === 0 || signed.some((s) => typeof s !== "string")) throw invalid("signed must be a list of base64 transactions");
-    return serializeOrder(await d.machine.submitSigned(uuid(params[0], "id"), signed as string[]));
+    return serializeOrder(await d.machine.submitSigned(uuid(params[0], "id"), signed as string[], optUuid(body.userId, "userId")));
   });
 
   add("GET", `/internal/balance/${ID}`, async ({ params }) => ({ available: (await d.balance.getAvailable(uuid(params[0], "userId"))).toString() }));
 
   add("POST", "/internal/withdraw", ({ body }) => d.withdraw.create({ userId: uuid(body.userId, "userId"), amount: micros(body.amount, "amount"), toAddress: str(body.toAddress, "toAddress", 64) }));
 
-  add("POST", `/internal/withdraw/${ID}/signed`, ({ params, body }) => d.withdraw.signed(uuid(params[0], "id"), str(body.signed, "signed", 10_000)));
+  add("POST", `/internal/withdraw/${ID}/signed`, ({ params, body }) => d.withdraw.signed(uuid(params[0], "id"), str(body.signed, "signed", 10_000), optUuid(body.userId, "userId")));
 
   add("POST", "/internal/crew/markets", async ({ body }) => {
     if (!body.req || typeof body.req !== "object") throw invalid("req is required");
@@ -178,7 +181,8 @@ export function createApp(d: AppDeps): Server {
         send(res, 200, out);
       } catch (err) {
         if (err instanceof ApiError) return send(res, err.status, err.body);
-        console.error(`[executor] ${req.method} ${req.url}:`, err);
+        // Stack/message only — never the error object itself (SDK errors can carry request headers).
+        console.error(`[executor] ${req.method} ${req.url}:`, err instanceof Error ? (err.stack ?? err.message) : String(err));
         send(res, 500, { code: "unavailable", message: "Something went wrong" } satisfies ApiErrorBody);
       }
     })();

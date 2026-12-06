@@ -1,16 +1,18 @@
 /** 20 Someone's profile. */
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import type { PositionRow, Profile } from "@forefi/shared-types";
-import { useFollow, useUser } from "@/lib/queries";
+import { useFollow, useMe, useUser } from "@/lib/queries";
 import { cents, count, pct, shares, usd, usdCompact } from "@/lib/format";
 import { C, sideText } from "@/ui/theme";
-import { Avatar, Fi, Screen, SkeletonCard, Tabs, Txt, useBottomPad, useTopPad } from "@/ui/kit";
+import { Avatar, Fi, Screen, SkeletonCard, Tabs, Txt, useTopPad } from "@/ui/kit";
 import { MarketIcon } from "@/ui/market";
+import { NavBar, type NavKey } from "@/ui/NavBar";
 import { ActivityItem, HalfBtn, MadeItem, Muted, Oops, StatTile, go, pnlColor } from "@/features/social/parts";
 
 type Tab = "positions" | "made" | "activity";
+const NAV: Record<NavKey, string> = { home: "/", explore: "/explore", portfolio: "/portfolio", me: "/me" };
 
 function PositionCard({ row }: { row: PositionRow }) {
   const title = row.isMulti ? `${row.eventTitle} · ${row.marketTitle}` : row.eventTitle;
@@ -62,7 +64,7 @@ function CreatorEarnings({ p }: { p: Profile }) {
 export default function UserProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const top = useTopPad();
-  const bottom = useBottomPad(30);
+  const me = useMe();
   const q = useUser(id);
   const follow = useFollow();
   const [tab, setTab] = React.useState<Tab>("positions");
@@ -118,7 +120,7 @@ export default function UserProfile() {
         />
       </View>
 
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tab === "positions" ? 14 : 6, paddingHorizontal: 20, paddingBottom: bottom, gap: tab === "positions" ? 10 : 0 }}>
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tab === "positions" ? 14 : 6, paddingHorizontal: 20, paddingBottom: 24, gap: tab === "positions" ? 10 : 0 }}>
         {q.isLoading ? (
           <View style={{ gap: 10, paddingTop: tab === "positions" ? 0 : 8 }}>
             <SkeletonCard />
@@ -143,6 +145,8 @@ export default function UserProfile() {
           <Muted>Nothing yet.</Muted>
         )}
       </ScrollView>
+      {/* The canvas draws the main nav on 20 with nothing highlighted; the profile tab has no highlighted state. */}
+      <NavBar active="me" me={me.data} onNavigate={(k) => router.navigate(NAV[k] as never)} />
     </Screen>
   );
 }

@@ -1,0 +1,78 @@
+{
+ "data": [
+  {
+   "ownerPubkey": "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z",
+   "realizedPnlUsd": "201665862280",
+   "totalVolumeUsd": "313927064940",
+   "predictionsCount": 1,
+   "correctPredictions": 1,
+   "wrongPredictions": 0,
+   "winRatePct": "100.00",
+   "period": "all_time",
+   "periodStart": null,
+   "periodEnd": null
+  },
+  {
+   "ownerPubkey": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d",
+   "realizedPnlUsd": "77609182079",
+   "totalVolumeUsd": "61201646610",
+   "predictionsCount": 414,
+   "correctPredictions": 282,
+   "wrongPredictions": 132,
+   "winRatePct": "68.12",
+   "period": "all_time",
+   "periodStart": null,
+   "periodEnd": null
+  },
+  {
+   "ownerPubkey": "H3gffk3KcEVgApWHaWB652hAJ2Q2BVcpNPN369im4os1",
+   "realizedPnlUsd": "61061705233",
+   "totalVolumeUsd": "49472920137",
+   "predictionsCount": 3,
+   "correctPredictions": 1,
+   "wrongPredictions": 2,
+   "winRatePct": "33.33",
+   "period": "all_time",
+   "periodStart": null,
+   "periodEnd": null
+  },
+  {
+   "ownerPubkey": "8ENsLfnjCbGUrbUQextd3vEJw6Ccyyr79AAtpkfRqyt6",
+   "realizedPnlUsd": "49171845080",
+   "totalVolumeUsd": "91387273980",
+   "predictionsCount": 1,
+   "correctPredictions": 1,
+   "wrongPredictions": 0,
+   "winRatePct": "100.00",
+   "period": "all_time",
+   "periodStart": null,
+   "periodEnd": null
+  },
+  {
+   "ownerPubkey": "9nY6W3YeGeNLLLGRAxv3hthmuCGzQVTbZ96pDonGXYro",
+   "realizedPnlUsd": "44325095079",
+   "totalVolumeUsd": "2391401090",
+   "predictionsCount": 3,
+   "correctPredictions": 3,
+   "wrongPredictions": 0,
+   "winRatePct": "100.00",
+   "period": "all_time",
+   "periodStart": null,
+   "periodEnd": null
+  }
+ ],
+ "summary": {
+  "all_time": {
+   "totalVolumeUsd": "68881866599447",
+   "predictionsCount": 584316
+  },
+  "weekly": {
+   "totalVolumeUsd": "1305786991379",
+   "predictionsCount": 10112
+  },
+  "monthly": {
+   "totalVolumeUsd": "1186493110675",
+   "predictionsCount": 8961
+  }
+ }
+}

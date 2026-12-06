@@ -212,7 +212,9 @@ async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened:
             if opened and event_id not in seen_events:
                 seen_events.add(event_id)
                 out.append(s.ActivityRow(id=f"opened:{event_id}", kind="opened", title=r["event_title"],
-                                         category=cat, image_url=img, sub=_sub(r["created_at"]), amount=None,
+                                         category=cat, image_url=img, sub=_sub(r["created_at"]),
+                                         # "Opened · … +$4.20 fees": what the market has earned its creator so far.
+                                         amount=int(r["creator_fees_micros"]) or None,
                                          event_id=event_id, at=r["created_at"]))
     out.sort(key=lambda a: a.at, reverse=True)
     return out[:limit]
