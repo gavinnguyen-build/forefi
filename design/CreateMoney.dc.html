@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open a market, step 3</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="CreateRules.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; flex: 1; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Open a market</h1>
+<span style="font-size: 14px; font-weight: 600; color: #A6A1BD">3/3</span>
+</div>
+<div style="display: flex; gap: 6px; padding: 0 4px" aria-label="Step 3 of 3"><div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div></div>
+</div>
+<div style="flex: 1; padding: 18px 20px 30px; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #17142A; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-size: 15px; font-weight: 600">Starting odds</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px; color: #14F195">30% YES</span>
+</div>
+<div style="position: relative; height: 8px; border-radius: 4px; background: #2F2A4A">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; width: 30%; border-radius: 4px; background: #14F195"></div>
+<div style="position: absolute; left: 30%; top: -8px; width: 24px; height: 24px; margin-left: -12px; border-radius: 12px; background: #F4F2EC"></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Seed money · comes back as the market runs</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<span style="height: 42px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$25</span>
+<span style="height: 42px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$50</span>
+<span style="height: 42px; border-radius: 12px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">$100</span>
+<span style="height: 42px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$250</span>
+</div>
+</div>
+<div style="background: #17142A; border-radius: 16px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Honesty bond</span><span style="font-size: 13px; color: #A6A1BD">Back 24h after you settle it</span></div>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">$20</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Who can see it</span>
+<div style="display: flex; background: #17142A; border-radius: 14px; padding: 4px">
+<button type="button" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: transparent; color: #A6A1BD; font-family: Inter, sans-serif; font-weight: 600; font-size: 14px; cursor: pointer">Everyone</button>
+<button type="button" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: #9945FF; color: #FFFFFF; font-family: Inter, sans-serif; font-weight: 600; font-size: 14px; cursor: pointer">My crew</button>
+<button type="button" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: transparent; color: #A6A1BD; font-family: Inter, sans-serif; font-weight: 600; font-size: 14px; cursor: pointer">Tagged only</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Challenge friends</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="height: 36px; padding: 0 12px 0 4px; border-radius: 18px; background: #272240; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 14px; background: #5CE1FF"></span>maya</span>
+<span style="height: 36px; padding: 0 12px 0 4px; border-radius: 18px; background: #272240; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 14px; background: #FF8CB8"></span>kenji</span>
+<button type="button" style="height: 36px; padding: 0 14px; border: 1px dashed #2F2A4A; border-radius: 18px; background: transparent; color: #CAC5DE; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">+ Tag</button>
+</div>
+</div>
+<div style="flex: 1"></div>
+<a href="CreateReview.dc.html" style="height: 58px; border-radius: 18px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px">Review</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

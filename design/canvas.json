@@ -1,0 +1,352 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1240,
+      "h": 900,
+      "title": "Brand & mascot"
+    },
+    {
+      "file": "SignIn.dc.html",
+      "x": 0,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "01 Sign in"
+    },
+    {
+      "file": "Deposit.dc.html",
+      "x": 470,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "02 Add money"
+    },
+    {
+      "file": "Onboarding.dc.html",
+      "x": 940,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "03 Turn on 1-tap"
+    },
+    {
+      "file": "FollowPicks.dc.html",
+      "x": 1410,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "04 Pick sharps"
+    },
+    {
+      "file": "FeedEmpty.dc.html",
+      "x": 1880,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "05 Feed · empty & loading"
+    },
+    {
+      "file": "Feed.dc.html",
+      "x": 0,
+      "y": 2520,
+      "w": 390,
+      "h": 844,
+      "title": "06 Feed"
+    },
+    {
+      "file": "Explore.dc.html",
+      "x": 470,
+      "y": 2520,
+      "w": 390,
+      "h": 844,
+      "title": "07 Explore"
+    },
+    {
+      "file": "Search.dc.html",
+      "x": 940,
+      "y": 2520,
+      "w": 390,
+      "h": 844,
+      "title": "08 Search results"
+    },
+    {
+      "file": "Market.dc.html",
+      "x": 1410,
+      "y": 2520,
+      "w": 390,
+      "h": 844,
+      "title": "09 Market · Yes/No"
+    },
+    {
+      "file": "MarketMulti.dc.html",
+      "x": 1880,
+      "y": 2520,
+      "w": 390,
+      "h": 844,
+      "title": "10 Market · many answers"
+    },
+    {
+      "file": "Chat.dc.html",
+      "x": 2350,
+      "y": 2520,
+      "w": 390,
+      "h": 844,
+      "title": "11 Market chat"
+    },
+    {
+      "file": "Trade.dc.html",
+      "x": 0,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "12 Buy",
+      "is_interactive": true
+    },
+    {
+      "file": "OrderStatus.dc.html",
+      "x": 470,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "13 Order in progress"
+    },
+    {
+      "file": "Portfolio.dc.html",
+      "x": 940,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "14 Portfolio"
+    },
+    {
+      "file": "Sell.dc.html",
+      "x": 1410,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "15 Sell"
+    },
+    {
+      "file": "Settled.dc.html",
+      "x": 1880,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "16 Settled · you won"
+    },
+    {
+      "file": "Lost.dc.html",
+      "x": 2350,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "17 Settled · you lost"
+    },
+    {
+      "file": "ShareCard.dc.html",
+      "x": 2820,
+      "y": 3740,
+      "w": 390,
+      "h": 844,
+      "title": "18 Share the win"
+    },
+    {
+      "file": "MyProfile.dc.html",
+      "x": 0,
+      "y": 4960,
+      "w": 390,
+      "h": 844,
+      "title": "19 My profile"
+    },
+    {
+      "file": "Profile.dc.html",
+      "x": 470,
+      "y": 4960,
+      "w": 390,
+      "h": 844,
+      "title": "20 Someone's profile"
+    },
+    {
+      "file": "AutoCopy.dc.html",
+      "x": 940,
+      "y": 4960,
+      "w": 390,
+      "h": 844,
+      "title": "21 Auto-copy"
+    },
+    {
+      "file": "Leaderboard.dc.html",
+      "x": 1410,
+      "y": 4960,
+      "w": 390,
+      "h": 844,
+      "title": "22 Leaderboard"
+    },
+    {
+      "file": "Notifications.dc.html",
+      "x": 1880,
+      "y": 4960,
+      "w": 390,
+      "h": 844,
+      "title": "23 Notifications"
+    },
+    {
+      "file": "Create.dc.html",
+      "x": 0,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "24 Step 1 · Question"
+    },
+    {
+      "file": "CreateRules.dc.html",
+      "x": 470,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "25 Step 2 · Rules"
+    },
+    {
+      "file": "CreateMoney.dc.html",
+      "x": 940,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "26 Step 3 · Money & crew"
+    },
+    {
+      "file": "CreateReview.dc.html",
+      "x": 1410,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "27 Review"
+    },
+    {
+      "file": "Resolve.dc.html",
+      "x": 1880,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "28 Resolve"
+    },
+    {
+      "file": "Dispute.dc.html",
+      "x": 2350,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "29 Dispute"
+    },
+    {
+      "file": "AddLiquidity.dc.html",
+      "x": 2820,
+      "y": 6180,
+      "w": 390,
+      "h": 844,
+      "title": "30 Add liquidity"
+    },
+    {
+      "file": "Wallet.dc.html",
+      "x": 0,
+      "y": 7400,
+      "w": 390,
+      "h": 844,
+      "title": "31 Wallet"
+    },
+    {
+      "file": "Withdraw.dc.html",
+      "x": 470,
+      "y": 7400,
+      "w": 390,
+      "h": 844,
+      "title": "32 Withdraw"
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 940,
+      "y": 7400,
+      "w": 390,
+      "h": 844,
+      "title": "33 Settings"
+    },
+    {
+      "file": "Coverage.dc.html",
+      "x": 1410,
+      "y": 7400,
+      "w": 390,
+      "h": 844,
+      "title": "34 Coverage"
+    },
+    {
+      "file": "Errors.dc.html",
+      "x": 1880,
+      "y": 7400,
+      "w": 390,
+      "h": 844,
+      "title": "35 Edge states"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "row1",
+      "x": 0,
+      "y": 1044,
+      "w": 240,
+      "maxW": 2270,
+      "text": "1 · Get started",
+      "kind": "title1"
+    },
+    {
+      "id": "row2",
+      "x": 0,
+      "y": 2264,
+      "w": 240,
+      "maxW": 2740,
+      "text": "2 · Discover",
+      "kind": "title1"
+    },
+    {
+      "id": "row3",
+      "x": 0,
+      "y": 3484,
+      "w": 240,
+      "maxW": 3210,
+      "text": "3 · Trade",
+      "kind": "title1"
+    },
+    {
+      "id": "row4",
+      "x": 0,
+      "y": 4704,
+      "w": 240,
+      "maxW": 2270,
+      "text": "4 · Social",
+      "kind": "title1"
+    },
+    {
+      "id": "row5",
+      "x": 0,
+      "y": 5924,
+      "w": 240,
+      "maxW": 3210,
+      "text": "5 · Open a market (pm-AMM)",
+      "kind": "title1"
+    },
+    {
+      "id": "row6",
+      "x": 0,
+      "y": 7144,
+      "w": 240,
+      "maxW": 2270,
+      "text": "6 · Money & settings",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

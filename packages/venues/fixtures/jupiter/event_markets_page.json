@@ -1,0 +1,154 @@
+{
+ "data": [
+  {
+   "provider": "polymarket",
+   "marketId": "POLY-1057916",
+   "status": "open",
+   "result": null,
+   "marketResultPubkey": null,
+   "title": "↓ 15,000",
+   "openTime": 1767021443,
+   "closeTime": 1798779600,
+   "isTeamMarket": false,
+   "rulesPrimary": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) between November 24, 2025, 14:00 and December 31, 2026, 23:59 in the ET timezone has a final \"Low\" price equal to or lower than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Low\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.\n",
+   "rulesSecondary": "",
+   "resolveAt": null,
+   "pricing": {
+    "buyYesPriceUsd": 26000,
+    "sellYesPriceUsd": 21000,
+    "sellNoPriceUsd": 974000,
+    "buyNoPriceUsd": 979000,
+    "volume": 5434613
+   },
+   "imageUrl": null,
+   "team": null,
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "clobTokenIds": [
+    "63985397218239656926367525871649971575041102854345777114360978052613472299768",
+    "89977007741727017614798848147688321409996583214301844632616973663289014402184"
+   ],
+   "conditionId": "0xa885bfe10688056a9d0f4e9a1523bfa18f66fda065f0400d714ba54776083713",
+   "comboStatus": "disabled",
+   "marketOptions": [
+    {
+     "label": "Yes",
+     "buyYes": true
+    },
+    {
+     "label": "No",
+     "buyYes": false
+    }
+   ],
+   "sportsMarketType": null,
+   "sportsLine": null,
+   "periodType": null,
+   "periodNumber": null,
+   "gameNumber": null
+  },
+  {
+   "provider": "polymarket",
+   "marketId": "POLY-1057883",
+   "status": "open",
+   "result": null,
+   "marketResultPubkey": null,
+   "title": "↑ 250,000",
+   "openTime": 1767021484,
+   "closeTime": 1798779600,
+   "isTeamMarket": false,
+   "rulesPrimary": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) between November 24, 2025, 14:00 and December 31, 2026, 23:59 in the ET timezone has a final \"High\" price equal to or greater than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"High\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+   "rulesSecondary": "",
+   "resolveAt": null,
+   "pricing": {
+    "buyYesPriceUsd": 6000,
+    "sellYesPriceUsd": 4000,
+    "sellNoPriceUsd": 994000,
+    "buyNoPriceUsd": 996000,
+    "volume": 6015626
+   },
+   "imageUrl": null,
+   "team": null,
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "clobTokenIds": [
+    "13433573766910980267981622064090484781359464703732825845886677588040916221533",
+    "68320692409850091190490975441025843632582876963922128660910974326175304515755"
+   ],
+   "conditionId": "0x6fefc0438c7598b23531457c8c60541990d0786bd4bd9dfc3eabc8d95c291092",
+   "comboStatus": "disabled",
+   "marketOptions": [
+    {
+     "label": "Yes",
+     "buyYes": true
+    },
+    {
+     "label": "No",
+     "buyYes": false
+    }
+   ],
+   "sportsMarketType": null,
+   "sportsLine": null,
+   "periodType": null,
+   "periodNumber": null,
+   "gameNumber": null
+  },
+  {
+   "provider": "polymarket",
+   "marketId": "POLY-1339746",
+   "status": "closed",
+   "result": "yes",
+   "marketResultPubkey": "",
+   "title": "↓ 60,000",
+   "openTime": 1770302065,
+   "closeTime": 1798779600,
+   "isTeamMarket": false,
+   "rulesPrimary": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) between November 24, 2025, 14:00 and December 31, 2026, 23:59 in the ET timezone has a final \"Low\" price equal to or lower than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Low\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.\n",
+   "rulesSecondary": "",
+   "resolveAt": "2026-02-06T02:53:45.000Z",
+   "pricing": {
+    "buyYesPriceUsd": 0,
+    "sellYesPriceUsd": 0,
+    "sellNoPriceUsd": 0,
+    "buyNoPriceUsd": 0,
+    "volume": 43881
+   },
+   "imageUrl": null,
+   "team": null,
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "clobTokenIds": [
+    "82217196106525584851163932525188345787570320915850983538518154021481563628776",
+    "28295576096484285308156810196677940943999880208322504900317514967045278454154"
+   ],
+   "conditionId": "0x64838f7153f3621825a3d64589a21e3f4f70c786f1edfdc0cd7f92252f22ee4f",
+   "comboStatus": "disabled",
+   "marketOptions": [
+    {
+     "label": "Yes",
+     "buyYes": true
+    },
+    {
+     "label": "No",
+     "buyYes": false
+    }
+   ],
+   "sportsMarketType": null,
+   "sportsLine": null,
+   "periodType": null,
+   "periodNumber": null,
+   "gameNumber": null
+  }
+ ],
+ "pagination": {
+  "start": 0,
+  "end": 3,
+  "total": 46,
+  "hasNext": true
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "pubkey": "BrTCoKzZoh7waCM3h2MuJKan8fX2A574gedorgPRC3HJ",
+ "data": {
+  "settlementMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "currentContracts": "179625000000",
+  "currentOpenOrders": "0",
+  "globalMaxContracts": "1035000000000",
+  "positionMaxContracts": "50000000000",
+  "positionMaxOrders": "1",
+  "settlementDelaySeconds": "0",
+  "depositsDisabled": "false",
+  "withdrawalsDisabled": "false",
+  "protocolFeeBps": "0",
+  "bump": "255",
+  "tradingDisabled": "false",
+  "unitVersion": "1",
+  "feesAccruedUsd": "0"
+ },
+ "vaultBalance": "326.136575"
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add liquidity</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px">
+<a href="Market.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Back this market</h1>
+</div>
+<div style="flex: 1; padding: 8px 20px 30px; display: flex; flex-direction: column; gap: 18px">
+<div style="background: #17142A; border-radius: 18px; padding: 16px; display: flex; align-items: center; gap: 12px">
+<span style="flex: 1; font-weight: 600; font-size: 15px; line-height: 1.35">Does Sài Gòn get rain on New Year's Eve?</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px; color: #14F195">31%</span>
+</div>
+<div style="padding: 18px 0 4px; text-align: center; display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 60px; line-height: 1">$50</div>
+<div style="font-size: 14px; color: #A6A1BD">Pool $820 → $870</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<span style="height: 40px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$20</span>
+<span style="height: 40px; border-radius: 12px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">$50</span>
+<span style="height: 40px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$100</span>
+<span style="height: 40px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$250</span>
+</div>
+<div style="background: #17142A; border-radius: 18px; padding: 4px 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #221D36"><span style="font-weight: 600; font-size: 15px">Your share of fees</span><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">5.7%</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0"><span style="font-weight: 600; font-size: 15px">Paid back</span><span style="font-size: 15px; color: #CAC5DE">bit by bit until Jan 1</span></div>
+</div>
+<div style="flex: 1"></div>
+<button type="button" style="height: 58px; border: 0; border-radius: 18px; background: #9945FF; color: #FFFFFF; font-family: Inter, sans-serif; font-weight: 700; font-size: 17px; cursor: pointer">Add $50</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

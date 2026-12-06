@@ -1,0 +1,6 @@
+{
+  "errorCode": 123,
+  "errorId": "COMPLIANCE_ADDRESS_BLOCKED",
+  "errorMessage": "deBridge solvers can't execute this trade because the liquidity at your address is flagged as high-risk. If you believe this is an error, please open a support ticket in our Discord. https://discord.com/invite/debridge",
+  "reqId": "c6e3edbf-8307-4262-9877-164b3650f467"
+}

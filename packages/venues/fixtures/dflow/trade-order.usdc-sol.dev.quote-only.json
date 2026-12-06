@@ -1,0 +1,47 @@
+{
+  "_fixture": {
+    "capturedAt": "2026-12-06T19:11:35.673124Z",
+    "request": {
+      "method": "GET",
+      "url": "https://dev-quote-api.dflow.net/order?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=So11111111111111111111111111111111111111112&amount=1000000",
+      "body": null,
+      "auth": "none"
+    },
+    "httpStatus": 200,
+    "curlError": null,
+    "headers": {
+      "date": "Sun, 06 Dec 2026 19:11:35 GMT",
+      "content-type": "application/json",
+      "content-length": "658",
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "59"
+    },
+    "note": "Real OrderResponse shape from the same /order endpoint that used to serve prediction-market orders. No userPublicKey => quote only, no transaction field."
+  },
+  "body": {
+    "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "inAmount": "1000000",
+    "outputMint": "So11111111111111111111111111111111111111112",
+    "outAmount": "16220237",
+    "otherAmountThreshold": "16187797",
+    "minOutAmount": "16187797",
+    "slippageBps": 20,
+    "platformFee": null,
+    "priceImpactPct": "0",
+    "routePlan": [
+      {
+        "venue": "Meteora DLMM",
+        "marketKey": "HTvjzsfX3yU6BUodCjZ5vZkUrAxMDTrBs3CJaq43ashR",
+        "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "outputMint": "So11111111111111111111111111111111111111112",
+        "inAmount": "1000000",
+        "outAmount": "16220237",
+        "inputMintDecimals": 6,
+        "outputMintDecimals": 9
+      }
+    ],
+    "contextSlot": 478294927,
+    "executionMode": "sync",
+    "transactionVersion": "v0"
+  }
+}

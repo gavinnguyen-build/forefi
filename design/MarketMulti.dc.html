@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Market with many answers</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 8px; display: flex; align-items: center; justify-content: space-between">
+<a href="Explore.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<span style="padding: 6px 12px; border-radius: 12px; background: #17142A; font-size: 13px; font-weight: 600; color: #CAC5DE">Ends May 30</span>
+</div>
+<div style="flex: 1; overflow: hidden; padding: 8px 20px 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 14px"><span style="width: 60px; height: 60px; flex: none; border-radius: 15px; background: #0F2E22; display: flex; align-items: center; justify-content: center; overflow: hidden"><svg width="60" height="60" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="13" fill="#F4F2EC"></circle><path d="M24 17l6 4-2 7h-8l-2-7z" fill="#0C0A14"></path><path d="M24 11v6M30 21l6-2M28 28l4 6M20 28l-4 6M18 21l-6-2" stroke="#0C0A14" stroke-width="1.6"></path></svg></span><h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.15">Who wins the Champions League?</h1></div>
+<svg width="350" height="84" viewBox="0 0 350 84" role="img" aria-label="Chances over the past month: Arsenal leads and rising">
+<path d="M0 62 H350 M0 22 H350" stroke="#221D36" stroke-width="1"></path>
+<path d="M0 50 L50 46 L100 48 L150 38 L200 34 L250 28 L300 24 L350 18" fill="none" stroke="#14F195" stroke-width="3" stroke-linejoin="round"></path>
+<path d="M0 40 L50 42 L100 38 L150 44 L200 42 L250 46 L300 44 L350 48" fill="none" stroke="#B98AFF" stroke-width="3" stroke-linejoin="round"></path>
+<path d="M0 58 L50 60 L100 56 L150 58 L200 60 L250 58 L300 62 L350 60" fill="none" stroke="#5CE1FF" stroke-width="3" stroke-linejoin="round"></path>
+</svg>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="background: #17142A; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: #14F195"></span>
+<span style="flex: 1; font-weight: 600; font-size: 16px">Arsenal</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">28%</span>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #0E3326; color: #14F195; display: flex; align-items: center; font-weight: 700; font-size: 14px">Yes 28¢</a>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #3A1230; color: #FF8CB8; display: flex; align-items: center; font-weight: 700; font-size: 14px">No</a>
+</div>
+<div style="background: #17142A; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: #B98AFF"></span>
+<span style="flex: 1; font-weight: 600; font-size: 16px">Real Madrid</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">21%</span>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #0E3326; color: #14F195; display: flex; align-items: center; font-weight: 700; font-size: 14px">Yes 21¢</a>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #3A1230; color: #FF8CB8; display: flex; align-items: center; font-weight: 700; font-size: 14px">No</a>
+</div>
+<div style="background: #17142A; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: #5CE1FF"></span>
+<span style="flex: 1; font-weight: 600; font-size: 16px">Bayern</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">14%</span>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #0E3326; color: #14F195; display: flex; align-items: center; font-weight: 700; font-size: 14px">Yes 14¢</a>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #3A1230; color: #FF8CB8; display: flex; align-items: center; font-weight: 700; font-size: 14px">No</a>
+</div>
+<div style="background: #17142A; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: #FF8CB8"></span>
+<span style="flex: 1; font-weight: 600; font-size: 16px">PSG</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">12%</span>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #0E3326; color: #14F195; display: flex; align-items: center; font-weight: 700; font-size: 14px">Yes 12¢</a>
+<a href="Trade.dc.html" style="height: 40px; padding: 0 14px; border-radius: 12px; background: #3A1230; color: #FF8CB8; display: flex; align-items: center; font-weight: 700; font-size: 14px">No</a>
+</div>
+</div>
+<button type="button" style="height: 44px; border: 0; border-radius: 14px; background: transparent; color: #B98AFF; font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; cursor: pointer">Show 12 more</button>
+</div>
+<div style="padding: 12px 20px 30px; border-top: 1px solid #221D36; display: flex; align-items: center; gap: 10px">
+<div style="display: flex"><span style="width: 28px; height: 28px; border-radius: 14px; background: #5CE1FF; border: 2px solid #0C0A14"></span><span style="width: 28px; height: 28px; border-radius: 14px; background: #FF8CB8; border: 2px solid #0C0A14; margin-left: -8px"></span></div>
+<span style="flex: 1; font-size: 14px; color: #CAC5DE"><span style="font-weight: 600; color: #F4F2EC">4 friends</span> on Arsenal</span>
+<a href="Chat.dc.html" style="font-size: 14px; font-weight: 600">Chat · 42</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Turn on one-tap trading</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#9945FF}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; padding: 56px 24px 32px; display: flex; flex-direction: column; gap: 22px">
+
+<div style="display: flex; gap: 6px" aria-label="Step 3 of 4">
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div>
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div>
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div>
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #2F2A4A"></div>
+</div>
+
+<div style="display: flex; justify-content: center">
+<img src="./assets/9cb1c6aaeff1c75e305937493ac00f16.png" alt="Fi, the Forefi fox" style="width: 158px; height: auto; display: block">
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; text-align: center">
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -1px">Trade in one tap</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A6A1BD">Approve once. Trade anywhere.</p>
+</div>
+
+<div style="background: #17142A; border-radius: 22px; padding: 6px 18px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #272240">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Max per bet</span></div>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">$250</span>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #272240">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Max per day</span></div>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">$1,000</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 0">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14F195" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+<span style="font-size: 13px; line-height: 1.45; color: #CAC5DE">Withdrawals always need Face ID.</span>
+</div>
+</div>
+
+<div style="flex: 1"></div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<a href="FollowPicks.dc.html" style="height: 56px; border-radius: 18px; background: #9945FF; color: #FFFFFF; font-weight: 600; font-size: 17px; display: flex; align-items: center; justify-content: center">Turn on 1-tap trading</a>
+<button type="button" style="height: 48px; border: 0; border-radius: 16px; background: transparent; color: #A6A1BD; font-family: Inter, sans-serif; font-weight: 500; font-size: 15px; cursor: pointer">Not now</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

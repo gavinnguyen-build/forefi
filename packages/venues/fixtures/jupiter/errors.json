@@ -1,0 +1,118 @@
+{
+ "order_small": {
+  "request": "POST /orders depositAmount=1000000",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Minimum order is $5",
+   "code": "create_order_failed",
+   "request_id": "e217e4a3-7653-405b-8442-f9c7bc9eff23"
+  }
+ },
+ "order_kalshi": {
+  "request": "POST /orders marketId=OAIAGI-29 (kalshi)",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Something went wrong. Please try again",
+   "code": "kalshi_buys_disabled",
+   "request_id": "81429208-209a-46cb-96f6-22297dc65e9e"
+  }
+ },
+ "order_build_jupusd": {
+  "request": "POST /orders depositMint=JupUSD, wallet holds 0 JupUSD",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Insufficient funds",
+   "code": "INSUFFICIENT_FUNDS",
+   "request_id": "06fecbc6-7fbe-43f0-bc22-b6477d892005"
+  }
+ },
+ "badmarket": {
+  "request": "GET /markets/NOPE-1",
+  "http": 404,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Market not found",
+   "code": "market_not_found",
+   "param": "marketId",
+   "request_id": "969905d7-8c60-4e51-a711-0cff1a6664b4"
+  }
+ },
+ "position_one": {
+  "request": "GET /positions/{closed position pubkey}",
+  "http": 404,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Position not found",
+   "code": "position_not_found",
+   "param": "positionPubkey",
+   "request_id": "1781ad79-a09f-4c2a-9320-7c82331d1b1c"
+  }
+ },
+ "claim_bogus": {
+  "request": "POST /positions/{closed position pubkey}/claim",
+  "http": 404,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Position not found",
+   "code": "position_not_found",
+   "param": "positionPubkey",
+   "request_id": "2a6a0b0f-8595-4c3f-92a1-6b63a07aebaf"
+  }
+ },
+ "sell_bogus": {
+  "request": "POST /orders isBuy=false positionPubkey={closed position}",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Position not found",
+   "code": "create_order_failed",
+   "request_id": "7e48ed21-412e-4121-9bb8-6b7cca015e96"
+  }
+ },
+ "execute_bogus": {
+  "request": "POST /execute signedTransaction=AA==",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Failed to execute transaction",
+   "code": "execute_failed",
+   "request_id": "4171b317-c40f-4787-90a8-6736ed43c9ee"
+  }
+ },
+ "history_global": {
+  "request": "GET /history (no ownerPubkey)",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "ownerPubkey or userPubkey is required",
+   "code": "custom",
+   "param": "ownerPubkey",
+   "request_id": "bb8d4b55-393f-4c7f-af1b-658f48f64fce"
+  }
+ },
+ "positions_global": {
+  "request": "GET /positions (no ownerPubkey)",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "ownerPubkey or userPubkey is required",
+   "code": "custom",
+   "param": "ownerPubkey",
+   "request_id": "aaf70a5a-45a0-4d1b-b427-42a03a35bd51"
+  }
+ },
+ "events_big": {
+  "request": "GET /events?start=0&end=200",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Range cannot exceed 100 items",
+   "code": "custom",
+   "param": "end",
+   "request_id": "ab298c58-7057-405e-951e-4de7a3d895fd"
+  }
+ }
+}

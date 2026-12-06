@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feed, empty and loading</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 20px 12px; display: flex; align-items: center; justify-content: space-between">
+<img src="./assets/ef837ac7b70a53cad98455c8553ee3e9.png" alt="forefi" style="height: 32px; width: auto; display: block">
+<a href="Deposit.dc.html" style="height: 36px; padding: 0 14px; border-radius: 18px; background: #17142A; display: flex; align-items: center; gap: 6px; color: #F4F2EC; font-weight: 600; font-size: 14px">$0.00 <span style="color: #B98AFF; font-size: 18px; line-height: 1">+</span></a>
+</div>
+<div style="padding: 0 20px 12px; display: flex; gap: 20px; font-weight: 600; font-size: 16px">
+<span style="padding-bottom: 6px; border-bottom: 2px solid #9945FF">Following</span><span style="color: #A6A1BD">For you</span><span style="color: #A6A1BD">Live</span>
+</div>
+<div style="flex: 1; overflow: hidden; padding: 4px 16px 0; display: flex; flex-direction: column; gap: 12px">
+<div style="background: #17142A; border-radius: 22px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+<img src="./assets/9cb1c6aaeff1c75e305937493ac00f16.png" alt="Fi, the Forefi fox" style="width: 130px; height: auto; display: block">
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Quiet in here</span>
+<span style="font-size: 15px; color: #CAC5DE">Follow a few sharps to fill your feed.</span>
+<a href="FollowPicks.dc.html" style="width: 100%; height: 50px; border-radius: 16px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px">Find sharps</a>
+</div>
+<div style="font-size: 13px; font-weight: 600; color: #A6A1BD; padding: 6px 4px 0">Loading state</div>
+<div aria-hidden="true" style="background: #17142A; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 40px; height: 40px; border-radius: 20px; background: #272240"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="width: 60%; height: 12px; border-radius: 6px; background: #272240"></span><span style="width: 30%; height: 10px; border-radius: 5px; background: #221D36"></span></div></div>
+<span style="height: 70px; border-radius: 16px; background: #221D36"></span>
+<span style="height: 44px; border-radius: 14px; background: #272240"></span>
+</div>
+</div>
+<nav aria-label="Main" style="height: 84px; flex: none; box-sizing: border-box; padding: 10px 20px 24px; border-top: 1px solid #221D36; display: flex; align-items: center; justify-content: space-between">
+<a href="Feed.dc.html" aria-label="Home" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B98AFF" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg></a>
+<a href="Explore.dc.html" aria-label="Explore" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A6A1BD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></a>
+<a href="Create.dc.html" aria-label="Open a market" style="width: 56px; height: 44px; border-radius: 16px; background: #9945FF; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+<a href="Portfolio.dc.html" aria-label="Portfolio" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A6A1BD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path></svg></a>
+<a href="MyProfile.dc.html" aria-label="Profile" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><span style="width: 28px; height: 28px; border-radius: 14px; background: #14F195; color: #0C0A14; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">T</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

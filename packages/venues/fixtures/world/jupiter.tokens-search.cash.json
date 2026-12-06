@@ -1,0 +1,107 @@
+{
+ "_meta": {
+  "source": "https://lite-api.jup.ag/tokens/v2/search?query=CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+  "captured": "2026-12-06",
+  "note": "Real response, untrimmed."
+ },
+ "response": [
+  {
+   "id": "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+   "name": "CASH",
+   "symbol": "CASH",
+   "icon": "https://static.datapi.jup.ag/token-icons/e07668d8a8ea5a081c4fc0c41f1dcb8e9151f3aa8d26b496f300030e50a97931.webp",
+   "decimals": 6,
+   "dev": "3etmwgxP4Lt2LLEyYpN2f9oKKi1onGy5XHRSP4BRq2vb",
+   "circSupply": 136225646.394211,
+   "totalSupply": 136225646.394211,
+   "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+   "mintAuthority": "HJT2TXrhbWta2ax7V86vcnmX7ZmAVzua4v2yrGwchXB7",
+   "freezeAuthority": "DtE4jDNfrKXmPs3ghBbdtZpP5CmYA5vaVDkZyZzgbr5f",
+   "holderCount": 819977,
+   "fdv": 136145748.84194604,
+   "mcap": 136145748.84194604,
+   "usdPrice": 0.999413491112872,
+   "priceBlockId": 478293430,
+   "liquidity": 3535158.281401254,
+   "stats5m": {
+    "priceChange": 0.002785253934131441,
+    "holderChange": 0.0007317331954422778,
+    "liquidityChange": 0.005318909569486616,
+    "volumeChange": 11.729565244164885,
+    "buyVolume": 13598.340479445382,
+    "sellVolume": 12843.819088556076,
+    "buyOrganicVolume": 1955.8303884233887,
+    "sellOrganicVolume": 6.383538105567526,
+    "numBuys": 210,
+    "numSells": 202,
+    "numTraders": 274,
+    "numOrganicBuyers": 13,
+    "numNetBuyers": 98
+   },
+   "stats1h": {
+    "priceChange": -0.011905498099103644,
+    "holderChange": 0.016100604382535723,
+    "liquidityChange": -0.005067770973378825,
+    "volumeChange": 38.32139029023093,
+    "buyVolume": 160226.2670503206,
+    "sellVolume": 218230.21813519078,
+    "buyOrganicVolume": 8497.820774665734,
+    "sellOrganicVolume": 1170.1601039429297,
+    "numBuys": 2304,
+    "numSells": 2408,
+    "numTraders": 2091,
+    "numOrganicBuyers": 65,
+    "numNetBuyers": 904
+   },
+   "stats6h": {
+    "priceChange": 0.0022348433811343973,
+    "holderChange": 0.08776234104518968,
+    "liquidityChange": 0.0634514782771341,
+    "volumeChange": 61.51049404426282,
+    "buyVolume": 1115877.2930046276,
+    "sellVolume": 980527.6651221217,
+    "buyOrganicVolume": 77807.903155316,
+    "sellOrganicVolume": 70731.47797095259,
+    "numBuys": 13610,
+    "numSells": 13847,
+    "numTraders": 8726,
+    "numOrganicBuyers": 279,
+    "numNetBuyers": 3988
+   },
+   "stats24h": {
+    "priceChange": 0.012826944234999773,
+    "holderChange": 0.2811620222141234,
+    "liquidityChange": -0.31055714688421854,
+    "volumeChange": -37.671042405390274,
+    "buyVolume": 3394690.749351121,
+    "sellVolume": 3419669.773313756,
+    "buyOrganicVolume": 374050.81321554305,
+    "sellOrganicVolume": 132159.7210147225,
+    "numBuys": 46825,
+    "numSells": 49466,
+    "numTraders": 23262,
+    "numOrganicBuyers": 721,
+    "numNetBuyers": 10545
+   },
+   "firstPool": {
+    "id": "3wijQvPKm6jHQrAkfPpok5o8WjCWPm1DGG17NmeW8q1w",
+    "createdAt": "2025-09-12T04:46:41Z"
+   },
+   "audit": {
+    "topHoldersPercentage": 78.81070903961323,
+    "devMints": 11
+   },
+   "organicScore": 94.85073951396515,
+   "organicScoreLabel": "high",
+   "isVerified": true,
+   "tags": [
+    "verified",
+    "stable",
+    "token-2022",
+    "community-assist"
+   ],
+   "createdAt": "2025-08-28T23:13:34Z",
+   "updatedAt": "2026-12-06T19:06:19.247096985Z"
+  }
+ ]
+}

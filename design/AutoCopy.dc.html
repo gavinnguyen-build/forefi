@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Auto-copy</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px">
+<a href="Profile.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Auto-copy</h1>
+</div>
+<div style="flex: 1; padding: 8px 20px 30px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 14px; padding: 8px 0">
+<span style="width: 56px; height: 56px; border-radius: 28px; background: #5CE1FF; color: #0C0A14; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 22px">M</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 22px">Copy maya</span><span style="font-size: 14px; color: #14F195; font-weight: 600">+$4.2k this month</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Per trade</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<span style="height: 44px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$5</span>
+<span style="height: 44px; border-radius: 12px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600">$10</span>
+<span style="height: 44px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">$25</span>
+<span style="height: 44px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center; font-weight: 600">Same %</span>
+</div>
+</div>
+<div style="background: #17142A; border-radius: 20px; padding: 4px 16px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #221D36"><span style="font-weight: 600; font-size: 15px">Max per day</span><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">$100</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #221D36"><span style="font-weight: 600; font-size: 15px">Stop if I'm down</span><span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px">$50</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0"><span style="font-weight: 600; font-size: 15px">Copy sells too</span><button type="button" role="switch" aria-checked="true" aria-label="Copy sells too" style="width: 50px; height: 30px; border: 0; border-radius: 15px; background: #14F195; display: flex; align-items: center; justify-content: flex-end; padding: 3px; cursor: pointer"><span style="width: 24px; height: 24px; border-radius: 12px; background: #0C0A14"></span></button></div>
+</div>
+<div style="font-size: 14px; color: #CAC5DE; text-align: center">You copy at the live price. It can differ from maya's.</div>
+<div style="flex: 1"></div>
+<button type="button" style="height: 58px; border: 0; border-radius: 18px; background: #9945FF; color: #FFFFFF; font-family: Inter, sans-serif; font-weight: 700; font-size: 17px; cursor: pointer">Start copying</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

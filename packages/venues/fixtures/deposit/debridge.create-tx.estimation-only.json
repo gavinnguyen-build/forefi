@@ -1,0 +1,82 @@
+{
+  "estimation": {
+    "srcChainTokenIn": {
+      "chainId": 8453,
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "name": "USD Coin",
+      "symbol": "USDC",
+      "decimals": 6,
+      "amount": "10548796",
+      "approximateOperatingExpense": "548796",
+      "mutatedWithOperatingExpense": true,
+      "approximateUsdValue": 10.548796,
+      "originApproximateUsdValue": 10
+    },
+    "dstChainTokenOut": {
+      "chainId": 7565164,
+      "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "name": "USD Coin",
+      "symbol": "USDC",
+      "decimals": 6,
+      "amount": "9992004",
+      "recommendedAmount": "9992004",
+      "maxTheoreticalAmount": "9992004",
+      "approximateUsdValue": 9.992004,
+      "recommendedApproximateUsdValue": 9.992004,
+      "maxTheoreticalApproximateUsdValue": 9.992004
+    },
+    "costsDetails": [
+      {
+        "chain": "8453",
+        "tokenIn": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "tokenOut": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+        "amountIn": "10548796",
+        "amountOut": "10544577",
+        "type": "DlnProtocolFee",
+        "payload": {
+          "feeAmount": "4219",
+          "feeBps": "4",
+          "feeApproximateUsdValue": "0.004219"
+        }
+      },
+      {
+        "chain": "7565164",
+        "tokenIn": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "tokenOut": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amountIn": "10544577",
+        "amountOut": "10540360",
+        "type": "TakerMargin",
+        "payload": {
+          "feeAmount": "4217",
+          "feeBps": "4"
+        }
+      },
+      {
+        "chain": "7565164",
+        "tokenIn": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "tokenOut": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amountIn": "10540360",
+        "amountOut": "9992004",
+        "type": "EstimatedOperatingExpenses",
+        "payload": {
+          "feeAmount": "548356"
+        }
+      }
+    ],
+    "recommendedSlippage": 0
+  },
+  "tx": {
+    "allowanceTarget": "0xeF4fB24aD0916217251F553c0596F8Edc630EB66",
+    "allowanceValue": "10548796"
+  },
+  "prependedOperatingExpenseCost": "548796",
+  "order": {
+    "approximateFulfillmentDelay": 1
+  },
+  "fixFee": "1000000000000000",
+  "protocolFee": "4219",
+  "userPoints": 145.09,
+  "integratorPoints": 36.27,
+  "protocolFeeApproximateUsdValue": 0.004219,
+  "usdPriceImpact": -0.07996000000000336
+}

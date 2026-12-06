@@ -1,0 +1,22 @@
+# Dev infra. Ports are offset so they don't collide with a local Postgres/Redis.
+name: forefi
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: forefi
+      POSTGRES_PASSWORD: forefi
+      POSTGRES_DB: forefi
+    ports: ["5442:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forefi"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ["6389:6379"]
+volumes:
+  pgdata:

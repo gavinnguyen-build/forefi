@@ -1,0 +1,377 @@
+{
+  "requestId": "0x1796584152af70db8b4f1a6c1bcb23f6999b98b6a45f417855e6000aeac609ce",
+  "steps": [
+    {
+      "id": "deposit",
+      "action": "Confirm transaction in your wallet",
+      "description": "Depositing funds to the relayer to execute the swap for USDC",
+      "kind": "transaction",
+      "items": [
+        {
+          "status": "incomplete",
+          "data": {
+            "parameter": {
+              "owner_address": "4174472e7d35395a6b5add427eecb7f4b62ad2b071",
+              "contract_address": "41a614f803b6fd780986a42c78ec9c7f77e6ded13c",
+              "data": "a9059cbb000000000000000000000000ede1a97d72cae0c4d45a9411cff31215b858ce880000000000000000000000000000000000000000000000000000000000989680"
+            },
+            "type": "TriggerSmartContract"
+          },
+          "check": {
+            "endpoint": "/intents/status/v3?requestId=0x1796584152af70db8b4f1a6c1bcb23f6999b98b6a45f417855e6000aeac609ce",
+            "method": "GET"
+          }
+        }
+      ],
+      "requestId": "0x1796584152af70db8b4f1a6c1bcb23f6999b98b6a45f417855e6000aeac609ce",
+      "depositAddress": "TXf1UoFsE8APeAdbepVnSjMbRYuz1r7i6j"
+    }
+  ],
+  "fees": {
+    "gas": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+        "symbol": "TRX",
+        "name": "TRX",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://assets.relay.link/icons/currencies/trx.png",
+          "verified": true
+        }
+      },
+      "amount": "3464840",
+      "amountFormatted": "3.46484",
+      "amountUsd": "0.910647",
+      "minimumAmount": "3464840"
+    },
+    "relayer": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "1758166",
+      "amountFormatted": "1.758166",
+      "amountUsd": "1.756619",
+      "minimumAmount": "1758166"
+    },
+    "relayerGas": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "1730153",
+      "amountFormatted": "1.730153",
+      "amountUsd": "1.728630",
+      "minimumAmount": "1730153"
+    },
+    "relayerService": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "28013",
+      "amountFormatted": "0.028013",
+      "amountUsd": "0.027988",
+      "minimumAmount": "28013"
+    },
+    "app": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "0",
+      "amountFormatted": "0.0",
+      "amountUsd": "0",
+      "minimumAmount": "0"
+    },
+    "subsidized": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "0",
+      "amountFormatted": "0.0",
+      "amountUsd": "0",
+      "minimumAmount": "0"
+    }
+  },
+  "details": {
+    "operation": "swap",
+    "sender": "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7",
+    "recipient": "1nc1nerator11111111111111111111111111111111",
+    "currencyIn": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "10000000",
+      "amountFormatted": "10.0",
+      "amountUsd": "9.991200",
+      "minimumAmount": "10000000"
+    },
+    "currencyOut": {
+      "currency": {
+        "chainId": 792703809,
+        "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+          "verified": true
+        }
+      },
+      "amount": "8235063",
+      "amountFormatted": "8.235063",
+      "amountUsd": "8.233696",
+      "minimumAmount": "8070362"
+    },
+    "refundCurrency": {
+      "currency": {
+        "chainId": 728126428,
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "symbol": "USDT",
+        "name": "Tether USD",
+        "decimals": 6,
+        "metadata": {
+          "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+          "verified": true
+        }
+      },
+      "amount": "10000000",
+      "amountFormatted": "10.0",
+      "amountUsd": "9.991200",
+      "minimumAmount": "10000000"
+    },
+    "totalImpact": {
+      "usd": "-1.757504",
+      "percent": "-17.59"
+    },
+    "swapImpact": {
+      "usd": "-0.000885",
+      "percent": "-0.01"
+    },
+    "expandedPriceImpact": {
+      "swap": {
+        "usd": "-0.007876"
+      },
+      "execution": {
+        "usd": "-1.74863"
+      },
+      "relay": {
+        "usd": "-0.000998"
+      },
+      "app": {
+        "usd": "0"
+      },
+      "sponsored": {
+        "usd": "0"
+      }
+    },
+    "rate": "0.8235063",
+    "slippageTolerance": {
+      "total": "200",
+      "origin": {
+        "usd": "0.000000",
+        "value": "0",
+        "percent": "0.00"
+      },
+      "destination": {
+        "usd": "0.163851",
+        "value": "164701",
+        "percent": "1.99"
+      }
+    },
+    "timeEstimate": 1,
+    "userBalance": "0",
+    "isFixedRate": false,
+    "route": {
+      "origin": {
+        "inputCurrency": {
+          "currency": {
+            "chainId": 728126428,
+            "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+            "symbol": "USDT",
+            "name": "Tether USD",
+            "decimals": 6,
+            "metadata": {
+              "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+              "verified": true
+            }
+          },
+          "amount": "10000000",
+          "amountFormatted": "10.0",
+          "amountUsd": "9.991200",
+          "minimumAmount": "10000000"
+        },
+        "outputCurrency": {
+          "currency": {
+            "chainId": 728126428,
+            "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+            "symbol": "USDT",
+            "name": "Tether USD",
+            "decimals": 6,
+            "metadata": {
+              "logoURI": "https://static.tronscan.org/production/logo/usdtlogo.png",
+              "verified": true
+            }
+          },
+          "amount": "10000000",
+          "amountFormatted": "10.0",
+          "amountUsd": "9.991200",
+          "minimumAmount": "10000000"
+        },
+        "router": "relay"
+      },
+      "destination": {
+        "inputCurrency": {
+          "currency": {
+            "chainId": 792703809,
+            "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "symbol": "USDC",
+            "name": "USD Coin",
+            "decimals": 6,
+            "metadata": {
+              "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+              "verified": true
+            }
+          },
+          "amount": "8235063",
+          "amountFormatted": "8.235063",
+          "amountUsd": "8.233696",
+          "minimumAmount": "8070362"
+        },
+        "outputCurrency": {
+          "currency": {
+            "chainId": 792703809,
+            "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "symbol": "USDC",
+            "name": "USD Coin",
+            "decimals": 6,
+            "metadata": {
+              "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+              "verified": true
+            }
+          },
+          "amount": "8235063",
+          "amountFormatted": "8.235063",
+          "amountUsd": "8.233696",
+          "minimumAmount": "8070362"
+        },
+        "router": "relay"
+      }
+    }
+  },
+  "protocol": {
+    "v2": {
+      "orderId": "0x8ed1769c791caa6956925a6e81010c1fdb28f790f54ad99a654818897c934eef",
+      "hubType": "onchain",
+      "orderData": {
+        "version": "v1",
+        "solverChainId": "base",
+        "solver": "0xf70da97812cb96acdf810712aa562db8dfa3dbef",
+        "salt": "0x1af71cdd452eb8ad37e08e608930a4a3ed2b6a477c350e86e236ff5018f1113a",
+        "inputs": [
+          {
+            "payment": {
+              "chainId": "tron",
+              "currency": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+              "amount": "10000000",
+              "weight": "1"
+            },
+            "refunds": [
+              {
+                "chainId": "tron",
+                "recipient": "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7",
+                "currency": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+                "minimumAmount": "0",
+                "deadline": 1812136152,
+                "extraData": "0x"
+              },
+              {
+                "chainId": "solana",
+                "recipient": "1nc1nerator11111111111111111111111111111111",
+                "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+                "minimumAmount": "0",
+                "deadline": 1812136152,
+                "extraData": "0x"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "chainId": "solana",
+          "payments": [
+            {
+              "recipient": "1nc1nerator11111111111111111111111111111111",
+              "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "minimumAmount": "8070362",
+              "expectedAmount": "8235063"
+            }
+          ],
+          "calls": [],
+          "deadline": 1812136152,
+          "extraData": "0x"
+        },
+        "fees": []
+      },
+      "paymentDetails": {
+        "chainId": "tron",
+        "depository": "TXtEs6t2oUWQsNos7m68gbHdE9Q5n6x2oN",
+        "currency": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "amount": "10000000"
+      }
+    }
+  },
+  "deprecation": {
+    "message": "POST /quote/v2 is deprecated. Migrate to POST /quote/v3 with an API key or access token. Relay reduces the POST /quote/v2 rate limit in stages from January 9, 2027. Relay retires POST /quote/v2 on February 23, 2027.",
+    "deprecatedAt": "2026-11-25T00:00:00Z",
+    "migrationGuide": "https://docs.relay.link/references/api/api_guides/migrating-to-quote-v3",
+    "throttledFrom": "2027-01-09T00:00:00Z",
+    "sunsetAt": "2027-02-23T00:00:00Z",
+    "successor": "https://api.relay.link/quote/v3"
+  }
+}

@@ -1,0 +1,471 @@
+/**
+ * Client ⇄ API contract (apps/mobile ⇄ apps/api). FastAPI mirrors these shapes
+ * 1:1 with camelCase JSON. Every money / share / price field is a decimal
+ * STRING of integer base units (see money.ts) — never a JSON number.
+ *
+ * Nothing here names a venue, chain, token or tx: the main UI must not be able
+ * to show them (CLAUDE.md #10). The only exception is `AdvancedInfo`.
+ */
+import type { Outcome, Side } from "./venue.js";
+
+export type MoneyStr = string; // USDC micros
+export type SharesStr = string; // share micros
+export type PriceStr = string; // micros per share
+export type ISODate = string;
+
+export type Category = "trending" | "sports" | "crypto" | "politics" | "economy" | "culture" | "weather" | "local" | "crew" | "other";
+
+// ───────────── users ─────────────
+export interface UserLite {
+  id: string;
+  handle: string;
+  avatarColor: string;
+  avatarUrl?: string | null;
+  /** "Tracked wallet" badge (SPEC §0.8). */
+  tracked: boolean;
+  sharp?: boolean;
+}
+
+export interface Me extends UserLite {
+  onboarded: boolean;
+  oneTap: { enabled: boolean; perTrade: MoneyStr; perDay: MoneyStr; expiresAt?: ISODate | null };
+  slippageBps: number;
+  positionsPublic: boolean;
+  notifications: "all" | "important" | "off";
+  region?: string | null;
+  followers: number;
+  following: number;
+  unreadNotifications: number;
+}
+
+export interface Balance {
+  /** Spendable now. */
+  available: MoneyStr;
+  /** Value of open positions at the price they could be sold for. */
+  inBets: MoneyStr;
+  /** Orders still running. */
+  inProgress: { count: number; amount: MoneyStr; orderId?: string };
+}
+
+// ───────────── markets ─────────────
+export interface MarketLite {
+  id: string;
+  /** Answer label for many-answer events; question for Yes/No. */
+  title: string;
+  /** Chance of YES, 0–100, already normalised across answers for display. */
+  chance: number;
+  yesPrice: PriceStr | null;
+  noPrice: PriceStr | null;
+  /** Change of yes price over 24h, in micros (signed). */
+  change24h: PriceStr;
+  status: "open" | "closed" | "resolved" | "cancelled";
+  result?: Outcome | null;
+  /** Series colour for multi charts. */
+  color?: string;
+}
+
+export interface EventCard {
+  id: string;
+  title: string;
+  category: Category;
+  imageUrl?: string | null;
+  closeTime?: ISODate | null;
+  status: "open" | "closed" | "resolved" | "cancelled";
+  isMulti: boolean;
+  /** Crew market (opened by a user). */
+  crew: boolean;
+  creator?: UserLite | null;
+  /** For Yes/No: the single market. For multi: leading answers (max 4), sorted by chance. */
+  markets: MarketLite[];
+  answerCount: number;
+  volume24h: MoneyStr;
+  sparkline?: number[]; // yes chance 0–100, oldest → newest
+  friendsIn?: { count: number; avatars: UserLite[]; outcome?: Outcome; answer?: string };
+}
+
+export interface EventDetail extends EventCard {
+  rules?: string | null;
+  resolutionSource?: string | null;
+  /** How many places we compared to get this price. Shown as "Best price · N markets". */
+  sources: number;
+  commentCount: number;
+  topComment?: Comment | null;
+  watching: boolean;
+  /** Present for crew markets. */
+  crewInfo?: CrewInfo | null;
+  /** The viewer's open positions in this event. */
+  myPositions: PositionRow[];
+}
+
+export interface CrewInfo {
+  marketId: string;
+  creator: UserLite;
+  pool: MoneyStr;
+  tradingStops: ISODate;
+  resultBy?: ISODate | null;
+  settledBy: string;
+  /** awaiting_result → creator must pick; proposed → dispute window open. */
+  phase: "trading" | "awaiting_result" | "proposed" | "disputed" | "resolved";
+  proposedOutcome?: Outcome | null;
+  disputeDeadline?: ISODate | null;
+  bond: MoneyStr;
+  canResolve: boolean;
+  canDispute: boolean;
+}
+
+export type ChartRange = "1H" | "1D" | "1W" | "1M" | "ALL";
+export interface Chart {
+  range: ChartRange;
+  series: { marketId: string; label: string; color: string; points: { t: number; c: number }[] }[];
+  /** e.g. +6 → "▲ 6% this week" */
+  changePct: number;
+}
+
+// ───────────── trading ─────────────
+export interface QuoteReq {
+  marketId: string;
+  outcome: Outcome;
+  side: Side;
+  /** buy */
+  usd?: MoneyStr;
+  /** sell */
+  shares?: SharesStr;
+}
+export interface Quote {
+  quoteId: string;
+  marketId: string;
+  outcome: Outcome;
+  side: Side;
+  usd: MoneyStr;
+  shares: SharesStr;
+  avgPrice: PriceStr;
+  /** buy: paid out if it wins ($1 per share). */
+  payout: MoneyStr;
+  /** sell: proceeds − cost basis. */
+  profit?: MoneyStr;
+  expiresAt: ISODate;
+  etaSeconds: number;
+  /** Hidden by default ("Advanced"). */
+  breakdown: { label: string; amount: MoneyStr }[];
+}
+
+export type OrderState = "placing" | "needs_signature" | "filled" | "partial" | "failed" | "refunded";
+export interface Order {
+  id: string;
+  marketId: string;
+  eventId: string;
+  eventTitle: string;
+  marketTitle: string;
+  imageUrl?: string | null;
+  category: Category;
+  outcome: Outcome;
+  side: Side;
+  usd: MoneyStr;
+  sharesEst: SharesStr;
+  sharesFilled: SharesStr;
+  avgPrice: PriceStr | null;
+  state: OrderState;
+  /** Three steps of screen 13. */
+  steps: { label: string; state: "done" | "active" | "todo" }[];
+  /** Set when state = needs_signature: sign on device, then POST /orders/{id}/signed. */
+  toSign?: { base64: string; label: string }[];
+  error?: ApiErrorBody | null;
+  copiedFrom?: UserLite | null;
+  createdAt: ISODate;
+}
+
+export interface PositionRow {
+  marketId: string;
+  eventId: string;
+  eventTitle: string;
+  marketTitle: string;
+  isMulti: boolean;
+  imageUrl?: string | null;
+  category: Category;
+  outcome: Outcome;
+  shares: SharesStr;
+  avgPrice: PriceStr;
+  /** What selling everything now would return. */
+  value: MoneyStr;
+  cost: MoneyStr;
+  pnlPct: number;
+  sellPrice: PriceStr | null;
+}
+
+export interface SettledRow {
+  id: string;
+  marketId: string;
+  eventId: string;
+  eventTitle: string;
+  marketTitle: string;
+  imageUrl?: string | null;
+  category: Category;
+  outcome: Outcome;
+  result: Outcome;
+  won: boolean;
+  shares: SharesStr;
+  paid: MoneyStr;
+  got: MoneyStr;
+  pnl: MoneyStr;
+  roiPct: number;
+  seen: boolean;
+  settledAt: ISODate;
+}
+
+export interface Portfolio {
+  value: MoneyStr;
+  pnl: MoneyStr;
+  /** Newest unseen win → the green banner. */
+  winBanner?: SettledRow | null;
+  open: PositionRow[];
+  pending: Order[];
+  settled: SettledRow[];
+  made: MadeRow[];
+}
+
+export interface MadeRow {
+  eventId: string;
+  marketId: string;
+  title: string;
+  imageUrl?: string | null;
+  chance: number;
+  traded: MoneyStr;
+  feesEarned: MoneyStr;
+  phase: CrewInfo["phase"];
+  closeTime: ISODate;
+}
+
+// ───────────── social ─────────────
+export type FeedTab = "following" | "foryou" | "live";
+export type FeedItem =
+  | { kind: "trade"; id: string; user: UserLite; outcome: Outcome; side: Side; usd: MoneyStr; price: PriceStr; event: EventCard; market: MarketLite; comments: number; at: ISODate }
+  | { kind: "market_created"; id: string; user: UserLite; event: EventCard; market: MarketLite; at: ISODate }
+  | { kind: "hot"; id: string; event: EventCard; market: MarketLite; at: ISODate };
+
+export interface Comment {
+  id: string;
+  user: UserLite;
+  body: string;
+  /** The author's stake in this event, shown as a chip ("YES $50"). */
+  stake?: { outcome: Outcome; usd: MoneyStr } | null;
+  mine: boolean;
+  at: ISODate;
+}
+
+export interface SharpPick extends UserLite {
+  /** "Macro · 71% wins" | "Tracked wallet · 62% wins" */
+  blurb: string;
+  following: boolean;
+}
+
+export interface Profile extends UserLite {
+  pnl30d: MoneyStr;
+  winRatePct: number;
+  followers: number;
+  following: number;
+  isFollowing: boolean;
+  isMe: boolean;
+  rank?: number | null;
+  autoCopy?: CopyRule | null;
+  positions: PositionRow[] | null; // null = hidden by the owner
+  made: MadeRow[];
+  creatorEarnings: MoneyStr;
+  activity: ActivityRow[];
+  copyingCount?: number;
+}
+
+export interface ActivityRow {
+  id: string;
+  kind: "won" | "lost" | "bought" | "sold" | "opened" | "added" | "withdrew" | "fees";
+  title: string;
+  sub: string;
+  amount: MoneyStr | null; // signed
+  outcome?: Outcome;
+  eventId?: string;
+  at: ISODate;
+}
+
+export interface CopyRule {
+  targetId: string;
+  /** "same_pct" copies the same share of balance. */
+  perTrade: MoneyStr | "same_pct";
+  perDay: MoneyStr;
+  stopLoss: MoneyStr;
+  copySells: boolean;
+  active: boolean;
+}
+
+export interface LeaderRow {
+  rank: number;
+  user: UserLite;
+  pnl: MoneyStr;
+  isMe: boolean;
+}
+export interface Leaderboard {
+  period: "day" | "week" | "season";
+  top: LeaderRow[];
+  me?: LeaderRow | null;
+}
+
+export interface Notification {
+  id: string;
+  kind: "won" | "lost" | "follow_trade" | "resolve_needed" | "price_move" | "copied" | "challenge" | "order" | "closing" | "dispute";
+  user?: UserLite | null;
+  title: string;
+  body?: string | null;
+  /** "+9¢" style delta for price_move. */
+  delta?: PriceStr | null;
+  outcome?: Outcome | null;
+  usd?: MoneyStr | null;
+  action?: "copy" | "view" | null;
+  eventId?: string | null;
+  marketId?: string | null;
+  settlementId?: string | null;
+  orderId?: string | null;
+  read: boolean;
+  at: ISODate;
+}
+
+// ───────────── create (crew markets on pm-AMM) ─────────────
+export interface CreateMarketReq {
+  question: string;
+  coverUrl?: string | null;
+  answers: "yes_no" | string[]; // 2–32 labels for multiple choice
+  category: Category;
+  yesIf: string;
+  settledBy: { kind: "source"; url: string } | { kind: "price_feed"; symbol: string; op: ">" | "<"; value: string };
+  tradingStops: ISODate;
+  resultBy: ISODate;
+  startingOddsPct: number; // 1–99
+  seed: MoneyStr;
+  bond: MoneyStr;
+  visibility: "everyone" | "crew" | "tagged";
+  tagged: string[]; // user ids
+}
+export interface CreateCheck {
+  ok: boolean;
+  reason?: string | null;
+  similar?: EventCard | null;
+  total: MoneyStr; // seed + bond
+  creatorFeePct: number;
+}
+export interface LiquidityQuote {
+  pool: MoneyStr;
+  poolAfter: MoneyStr;
+  feeSharePct: number;
+  paidBackUntil: ISODate;
+}
+
+// ───────────── money ─────────────
+export interface WalletHistoryRow extends ActivityRow {}
+export interface WalletView {
+  balance: Balance;
+  history: WalletHistoryRow[];
+}
+export type DepositMethod = "apple_pay" | "card" | "crypto";
+export interface DepositIntent {
+  id: string;
+  method: DepositMethod;
+  amount: MoneyStr;
+  /** apple_pay / card: open this URL. */
+  url?: string | null;
+  /** crypto: send any token to this address. */
+  address?: string | null;
+  network?: string | null;
+  expiresAt?: ISODate | null;
+  status: "pending" | "processing" | "done" | "failed" | "expired";
+}
+export interface WithdrawIntent {
+  id: string;
+  /** Sign on device (Face ID), then POST /withdraw/{id}/signed. */
+  toSign: { base64: string; label: string };
+}
+
+export interface CoverageView {
+  pct: number;
+  indexed: number;
+  total: number;
+  rows: { label: string; pct: number | null; note?: string | null }[];
+  updatedAt: ISODate;
+}
+
+/** Only ever rendered inside Settings → Advanced. */
+export interface AdvancedInfo {
+  address: string;
+  oneTapSignerId?: string | null;
+  orders: { id: string; venue: string; legs: { step: string; signature?: string }[] }[];
+}
+
+// ───────────── errors (screen 35) ─────────────
+export type ApiErrorCode =
+  | "insufficient_balance" // "Need $12 more"
+  | "price_moved" //          "Price moved to 66¢"
+  | "region_blocked" //       "Not open in your region"
+  | "market_closed"
+  | "limit_exceeded" //       over 1-tap limit → falls back to on-device signing
+  | "quote_expired"
+  | "not_found"
+  | "unauthorized"
+  | "invalid"
+  | "unavailable";
+export interface ApiErrorBody {
+  code: ApiErrorCode;
+  message: string;
+  need?: MoneyStr;
+  balance?: MoneyStr;
+  bet?: MoneyStr;
+  newPrice?: PriceStr;
+  newShares?: SharesStr;
+  oldShares?: SharesStr;
+  newQuoteId?: string;
+}
+
+/**
+ * Routes (all under /v1, Bearer = Privy access token):
+ *
+ *  POST /auth/session                         → Me            (upsert user + wallet from the Privy token)
+ *  GET  /me                                   → Me
+ *  PATCH /me {handle?, slippageBps?, positionsPublic?, notifications?, region?, topics?}
+ *  POST /me/one-tap {signerId, perTrade, perDay} → Me        DELETE /me/one-tap → Me
+ *  POST /me/onboarded                         → Me
+ *  GET  /me/balance                           → Balance
+ *  GET  /me/portfolio                         → Portfolio
+ *  GET  /me/wallet                            → WalletView
+ *  GET  /me/advanced                          → AdvancedInfo
+ *  GET  /me/notifications                     → Notification[]   POST /me/notifications/read
+ *  POST /me/push-token {token, platform}
+ *
+ *  GET  /events?category&sort&q&cursor&limit  → {items: EventCard[], next?: string, total: number}
+ *  GET  /events/{id}                          → EventDetail
+ *  GET  /events/{id}/chart?range              → Chart
+ *  GET  /events/{id}/comments                 → Comment[]        POST {body} → Comment
+ *  POST /events/{id}/watch   DELETE /events/{id}/watch
+ *  GET  /search?q                             → {markets: EventCard[], marketsTotal: number, people: SharpPick[]}
+ *
+ *  POST /quote QuoteReq                       → Quote | ApiErrorBody
+ *  POST /orders {quoteId, idempotencyKey, acceptPrice?: boolean, copiedFrom?: userId} → Order | ApiErrorBody
+ *  GET  /orders/{id}                          → Order
+ *  POST /orders/{id}/signed {signed: string[]} → Order
+ *  WS   /ws?token=…  server → {type:"order", order} | {type:"price", marketId, yesPrice, noPrice}
+ *                             | {type:"balance", balance} | {type:"notification", notification}
+ *
+ *  GET  /feed?tab&cursor                      → {items: FeedItem[], next?: string}
+ *  GET  /sharps                               → SharpPick[]
+ *  POST /follow {userId}   DELETE /follow/{userId}
+ *  GET  /users/{idOrHandle}                   → Profile
+ *  PUT  /copy-rules/{targetId} CopyRule       DELETE /copy-rules/{targetId}
+ *  GET  /leaderboard?period                   → Leaderboard
+ *  GET  /settlements/{id}                     → SettledRow      POST /settlements/{id}/seen
+ *
+ *  POST /crew/check   CreateMarketReq         → CreateCheck
+ *  POST /crew/markets CreateMarketReq + {idempotencyKey} → {eventId, order?: Order}
+ *  POST /crew/markets/{marketId}/resolve {outcome, proofUrl} → CrewInfo
+ *  POST /crew/markets/{marketId}/dispute {why, proofUrl?}    → CrewInfo
+ *  GET  /crew/markets/{marketId}/liquidity?usd → LiquidityQuote
+ *  POST /crew/markets/{marketId}/liquidity {usd, idempotencyKey} → Order
+ *
+ *  POST /deposit/intent {method, amount}      → DepositIntent   GET /deposit/{id} → DepositIntent
+ *  POST /withdraw {amount, toAddress}         → WithdrawIntent  POST /withdraw/{id}/signed {signed}
+ *  GET  /coverage                             → CoverageView    (public)
+ */
+export const API_VERSION = "v1";

@@ -1,0 +1,269 @@
+{
+ "data": [
+  {
+   "eventId": "POLY-1261999",
+   "isActive": true,
+   "isLive": false,
+   "category": "politics",
+   "subcategory": "election",
+   "tags": [
+    "politics",
+    "french-election",
+    "france",
+    "elections",
+    "french-elections",
+    "global-elections",
+    "international-election-props"
+   ],
+   "metadata": {
+    "slug": "french-presidential-election-candidate-with-most-signatures-from-elected-officials",
+    "title": "French Presidential Election: Candidate with most signatures from elected officials?",
+    "isLive": false,
+    "series": "polymarket",
+    "eventId": "POLY-1261999",
+    "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/france-presidential-election-2027-U5QY3acvfubZ.png",
+    "subtitle": "",
+    "closeTime": "2027-03-13T04:59:00Z"
+   },
+   "volumeUsd": "19213000000",
+   "volume24hr": "3971000000",
+   "beginAt": null,
+   "closeCondition": "This market will close and expire after a winner is declared.",
+   "rulesPdf": "",
+   "markets": [
+    {
+     "provider": "polymarket",
+     "marketId": "POLY-6267533",
+     "status": "open",
+     "result": null,
+     "marketResultPubkey": null,
+     "title": "David Lisnard",
+     "openTime": 1793050436,
+     "closeTime": 1804913940,
+     "isTeamMarket": false,
+     "rulesPrimary": "The next French presidential election is currently expected to be held in April 2027. To appear on the ballot, candidates must be presented by at least 500 eligible elected officials (“parrainages”), whose presentations are validated and published by the French Constitutional Council. The deadline for submitting presentations is currently expected to be March 12, 2027, at 6:00 PM local time.\n\nThis market will resolve according to the candidate who receives the greatest number of valid presentations (parrainages) from elected officials for the first round of the 2027 French presidential election, according to the final tally published by the French Constitutional Council.\n\nIn the event of a tie, this market will resolve to the tied candidate whose last name comes first alphabetically.\n\nIf no final tally of valid presentations is published by May 31, 2027, 11:59 PM ET, this market will resolve to “Other”.\n\nThe primary resolution source for this market will be official information published by the French Constitutional Council; however, a consensus of credible reporting may also be used.",
+     "rulesSecondary": "",
+     "resolveAt": null,
+     "pricing": {
+      "buyYesPriceUsd": 870000,
+      "sellYesPriceUsd": 790000,
+      "sellNoPriceUsd": 130000,
+      "buyNoPriceUsd": 210000,
+      "volume": 3412
+     },
+     "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/pf26f-david-lisnard-v2-e72dc40e9e.jpg",
+     "team": null,
+     "outcomes": [
+      "Yes",
+      "No"
+     ],
+     "clobTokenIds": [
+      "111033881376588783307913166512008181623789196641363174964559423578959778621703",
+      "77856502780597497180912584628128492948984777007089191891856996045628004775200"
+     ],
+     "conditionId": "0xa0be7d559f8ba5b1e52d47828567bd3090fb106db8b0614ba00e1db9710dff4b",
+     "comboStatus": "disabled",
+     "marketOptions": [
+      {
+       "label": "Yes",
+       "buyYes": true
+      },
+      {
+       "label": "No",
+       "buyYes": false
+      }
+     ],
+     "sportsMarketType": null,
+     "sportsLine": null,
+     "periodType": null,
+     "periodNumber": null,
+     "gameNumber": null
+    },
+    {
+     "provider": "polymarket",
+     "marketId": "POLY-6267536",
+     "status": "open",
+     "result": null,
+     "marketResultPubkey": null,
+     "title": "Raphaël Glucksmann",
+     "openTime": 1793050436,
+     "closeTime": 1804913940,
+     "isTeamMarket": false,
+     "rulesPrimary": "The next French presidential election is currently expected to be held in April 2027. To appear on the ballot, candidates must be presented by at least 500 eligible elected officials (“parrainages”), whose presentations are validated and published by the French Constitutional Council. The deadline for submitting presentations is currently expected to be March 12, 2027, at 6:00 PM local time.\n\nThis market will resolve according to the candidate who receives the greatest number of valid presentations (parrainages) from elected officials for the first round of the 2027 French presidential election, according to the final tally published by the French Constitutional Council.\n\nIn the event of a tie, this market will resolve to the tied candidate whose last name comes first alphabetically.\n\nIf no final tally of valid presentations is published by May 31, 2027, 11:59 PM ET, this market will resolve to “Other”.\n\nThe primary resolution source for this market will be official information published by the French Constitutional Council; however, a consensus of credible reporting may also be used.",
+     "rulesSecondary": "",
+     "resolveAt": null,
+     "pricing": {
+      "buyYesPriceUsd": 130000,
+      "sellYesPriceUsd": 50000,
+      "sellNoPriceUsd": 870000,
+      "buyNoPriceUsd": 950000,
+      "volume": 1649
+     },
+     "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/pf26r-raphael-glucksmann-q142-7c29e2c169.jpg",
+     "team": null,
+     "outcomes": [
+      "Yes",
+      "No"
+     ],
+     "clobTokenIds": [
+      "55478422443814041790869156403296349021764035964010425005506332683841190141356",
+      "32097396350116278234090830692933562451548882988997227602307296590949211510659"
+     ],
+     "conditionId": "0xa887c57a9227f51b6e19bf986d331fde2db71219935651bf31193e29ba3b77a7",
+     "comboStatus": "disabled",
+     "marketOptions": [
+      {
+       "label": "Yes",
+       "buyYes": true
+      },
+      {
+       "label": "No",
+       "buyYes": false
+      }
+     ],
+     "sportsMarketType": null,
+     "sportsLine": null,
+     "periodType": null,
+     "periodNumber": null,
+     "gameNumber": null
+    }
+   ],
+   "sportsMarketGroups": []
+  },
+  {
+   "eventId": "POLY-18576",
+   "isActive": true,
+   "isLive": false,
+   "category": "politics",
+   "subcategory": "election",
+   "tags": [
+    "world",
+    "ukraine",
+    "politics",
+    "geopolitics",
+    "foreign-policy",
+    "trump-zelenskyy"
+   ],
+   "metadata": {
+    "slug": "ukraine-election-held-in-2025",
+    "title": "Ukraine election held by...?",
+    "isLive": false,
+    "series": "polymarket",
+    "eventId": "POLY-18576",
+    "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/ukraine-election-held-in-2025-H6Udnejt6bIP.jpg",
+    "subtitle": "",
+    "closeTime": "2025-12-31T12:00:00Z"
+   },
+   "volumeUsd": "2509771000000",
+   "volume24hr": "142000000",
+   "beginAt": "1739491373.059",
+   "closeCondition": "This market will close and expire after a winner is declared.",
+   "rulesPdf": "",
+   "markets": [
+    {
+     "provider": "polymarket",
+     "marketId": "POLY-677358",
+     "status": "open",
+     "result": null,
+     "marketResultPubkey": null,
+     "title": "December 31, 2026",
+     "openTime": 1763050805,
+     "closeTime": 1798779540,
+     "isTeamMarket": false,
+     "rulesPrimary": "This market will resolve to \"Yes\" if national elections for the parliament and/or presidency of Ukraine are held between February 12, 2025, and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nThis market is based on whether national elections are actually held in Ukraine within the specified dates. Merely scheduling an election will not be sufficient to resolve this market to \"Yes\".\n\nIf elections are officially scheduled for a date outside this market's timeframe, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be official information from the government of Ukraine, however a consensus of credible reporting will also be used.",
+     "rulesSecondary": "",
+     "resolveAt": null,
+     "pricing": {
+      "buyYesPriceUsd": 17000,
+      "sellYesPriceUsd": 12000,
+      "sellNoPriceUsd": 983000,
+      "buyNoPriceUsd": 988000,
+      "volume": 248479
+     },
+     "imageUrl": null,
+     "team": null,
+     "outcomes": [
+      "Yes",
+      "No"
+     ],
+     "clobTokenIds": [
+      "109439459397675447272341488571573598040211823291452380402543262182060250075424",
+      "65651447697756505945607381171434271908621057725573696706081861343152172944468"
+     ],
+     "conditionId": "0xe29c8bf245ab35d14c722503922e6086da7dcfb08f357d1e8012331573d9e633",
+     "comboStatus": "disabled",
+     "marketOptions": [
+      {
+       "label": "Yes",
+       "buyYes": true
+      },
+      {
+       "label": "No",
+       "buyYes": false
+      }
+     ],
+     "sportsMarketType": null,
+     "sportsLine": null,
+     "periodType": null,
+     "periodNumber": null,
+     "gameNumber": null
+    },
+    {
+     "provider": "polymarket",
+     "marketId": "POLY-523420",
+     "status": "closed",
+     "result": "no",
+     "marketResultPubkey": "EaAGdLTxHXeJ45XQh9hbf7ju3EiJBHKxPtYH2z1PsiJC",
+     "title": "December 31, 2025",
+     "openTime": 1739491311,
+     "closeTime": 1767243540,
+     "isTeamMarket": false,
+     "rulesPrimary": "This market will resolve to \"Yes\" if national elections for the parliament and/or presidency of Ukraine are held between February 12 and December 31, 2025, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nThis market is based on whether national elections are actually held in Ukraine within the specified dates. Merely scheduling an election will not be sufficient to resolve this market to \"Yes\".\n\nIf elections are officially scheduled for a date outside of 2025, this market will immediately resolve to \"No\".\n\nThe primary resolution source for this market will be official information from the government of Ukraine, however a consensus of credible reporting will also be used.",
+     "rulesSecondary": "",
+     "resolveAt": "2026-01-01T09:37:43.000Z",
+     "pricing": {
+      "buyYesPriceUsd": 0,
+      "sellYesPriceUsd": 0,
+      "sellNoPriceUsd": 0,
+      "buyNoPriceUsd": 0,
+      "volume": 1589428
+     },
+     "imageUrl": null,
+     "team": null,
+     "outcomes": [
+      "Yes",
+      "No"
+     ],
+     "clobTokenIds": [
+      "110303218457795832861589414223072133732424840017074962598980991451216787898529",
+      "110513468504414111967623727967802735681305040958967125800368195228103949451183"
+     ],
+     "conditionId": "0x9388fd0115ced362ce81ba2d3433903f2ae5c78263355d7038ae74ac96c85ac1",
+     "comboStatus": "disabled",
+     "marketOptions": [
+      {
+       "label": "Yes",
+       "buyYes": true
+      },
+      {
+       "label": "No",
+       "buyYes": false
+      }
+     ],
+     "sportsMarketType": null,
+     "sportsLine": null,
+     "periodType": null,
+     "periodNumber": null,
+     "gameNumber": null
+    }
+   ],
+   "sportsMarketGroups": []
+  }
+ ],
+ "pagination": {
+  "start": 0,
+  "end": 10,
+  "total": 540,
+  "hasNext": true
+ }
+}

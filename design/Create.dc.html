@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open a market, step 1</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="Feed.dc.html" aria-label="Close" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+<h1 style="margin: 0; flex: 1; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Open a market</h1>
+<span style="font-size: 14px; font-weight: 600; color: #A6A1BD">1/3</span>
+</div>
+<div style="display: flex; gap: 6px; padding: 0 4px" aria-label="Step 1 of 3"><div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #2F2A4A"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #2F2A4A"></div></div>
+</div>
+<div style="flex: 1; padding: 18px 20px 30px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="q" style="font-size: 13px; font-weight: 600; color: #A6A1BD">Your question</label>
+<textarea id="q" rows="2" style="box-sizing: border-box; width: 100%; resize: none; border: 2px solid #9945FF; border-radius: 16px; background: #17142A; color: #F4F2EC; padding: 14px; font-family: Inter, sans-serif; font-size: 17px; font-weight: 600; line-height: 1.35">Does Sài Gòn get rain on New Year's Eve?</textarea>
+</div>
+<button type="button" style="height: 64px; border: 1px dashed #2F2A4A; border-radius: 16px; background: transparent; color: #CAC5DE; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 12px; padding: 0 12px; cursor: pointer"><span style="width: 44px; height: 44px; border-radius: 12px; background: #272240; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B98AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-8 8"></path></svg></span>Add a cover photo</button>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Answers</span>
+<div style="display: flex; background: #17142A; border-radius: 14px; padding: 4px">
+<button type="button" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: #9945FF; color: #FFFFFF; font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; cursor: pointer">Yes / No</button>
+<button type="button" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: transparent; color: #A6A1BD; font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; cursor: pointer">Multiple choice</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Category</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 600">
+<span style="padding: 9px 14px; border-radius: 12px; background: #17142A">Sports</span>
+<span style="padding: 9px 14px; border-radius: 12px; background: #17142A">Crypto</span>
+<span style="padding: 9px 14px; border-radius: 12px; background: #9945FF; color: #FFFFFF">Weather</span>
+<span style="padding: 9px 14px; border-radius: 12px; background: #17142A">Pop culture</span>
+<span style="padding: 9px 14px; border-radius: 12px; background: #17142A">Local</span>
+</div>
+</div>
+<a href="Market.dc.html" style="background: #2A1A4A; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; color: #F4F2EC">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B98AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h10v10M16 8H6v12h10z"></path></svg>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Similar market exists</span><span style="font-size: 13px; color: #CAC5DE">Rain in Sài Gòn Dec 31 · 31%</span></div>
+<span style="font-size: 14px; font-weight: 600; color: #B98AFF">Trade it</span>
+</a>
+<div style="flex: 1"></div>
+<a href="CreateRules.dc.html" style="height: 58px; border-radius: 18px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px">Next</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

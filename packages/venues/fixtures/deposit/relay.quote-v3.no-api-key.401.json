@@ -1,0 +1,4 @@
+{
+  "message": "Unauthorized: Check API Key or API session",
+  "errorCode": "UNAUTHORIZED_QUOTE"
+}

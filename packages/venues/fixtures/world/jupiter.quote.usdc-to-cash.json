@@ -1,0 +1,48 @@
+{
+ "_meta": {
+  "source": "https://lite-api.jup.ag/swap/v1/quote?inputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&outputMint=CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH&amount=100000000&slippageBps=50",
+  "captured": "2026-12-06",
+  "note": "Real response, untrimmed. 100 USDC -> CASH."
+ },
+ "response": {
+  "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "inAmount": "100000000",
+  "outputMint": "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+  "outAmount": "100027958",
+  "otherAmountThreshold": "99527819",
+  "swapMode": "ExactIn",
+  "slippageBps": 50,
+  "platformFee": null,
+  "priceImpactPct": "0",
+  "routePlan": [
+   {
+    "swapInfo": {
+     "ammKey": "E1XDrrALLZJuzicaw7xBfQeSsFCWsZ6tY3dthWuB7GiU",
+     "label": "Manifest",
+     "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "outputMint": "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+     "inAmount": "100000000",
+     "outAmount": "100027958",
+     "updateContextSlot": "478293429"
+    },
+    "percent": 100,
+    "bps": null
+   }
+  ],
+  "contextSlot": 478293454,
+  "timeTaken": 0.000548367,
+  "swapUsdValue": "99.969282799544900",
+  "mostReliableAmmsQuoteReport": {
+   "info": {
+    "3wijQvPKm6jHQrAkfPpok5o8WjCWPm1DGG17NmeW8q1w": "100014125",
+    "BZtgQEyS6eXUXicYPHecYQ7PybqodXQMvkjUbP4R8mUU": "100053589"
+   }
+  },
+  "longtailMarketQuoteReport": null,
+  "useIncurredSlippageForQuoting": null,
+  "useRewards": null,
+  "loadedLongtailToken": false,
+  "instructionVersion": null,
+  "transactionVersion": 0
+ }
+}

@@ -1,0 +1,544 @@
+{
+ "forecast_history": [
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 52.4,
+   "numerical_forecast": 52.4,
+   "formatted_forecast": "52.40%",
+   "end_period_ts": 1796564415,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 53.75,
+   "numerical_forecast": 53.75,
+   "formatted_forecast": "53.75%",
+   "end_period_ts": 1796564433,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 53.55,
+   "numerical_forecast": 53.55,
+   "formatted_forecast": "53.55%",
+   "end_period_ts": 1796564725,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 53.8,
+   "numerical_forecast": 53.8,
+   "formatted_forecast": "53.80%",
+   "end_period_ts": 1796565034,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 53.3,
+   "numerical_forecast": 53.3,
+   "formatted_forecast": "53.30%",
+   "end_period_ts": 1796565624,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 53.35,
+   "numerical_forecast": 53.35,
+   "formatted_forecast": "53.35%",
+   "end_period_ts": 1796565915,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 52.85,
+   "numerical_forecast": 52.85,
+   "formatted_forecast": "52.85%",
+   "end_period_ts": 1796566229,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 50.7,
+   "numerical_forecast": 50.7,
+   "formatted_forecast": "50.70%",
+   "end_period_ts": 1796566515,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.2,
+   "numerical_forecast": 51.2,
+   "formatted_forecast": "51.20%",
+   "end_period_ts": 1796566811,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.9,
+   "numerical_forecast": 51.9,
+   "formatted_forecast": "51.90%",
+   "end_period_ts": 1796567130,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 52.2,
+   "numerical_forecast": 52.2,
+   "formatted_forecast": "52.20%",
+   "end_period_ts": 1796567445,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.3,
+   "numerical_forecast": 48.3,
+   "formatted_forecast": "48.30%",
+   "end_period_ts": 1796567714,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 49.3,
+   "numerical_forecast": 49.3,
+   "formatted_forecast": "49.30%",
+   "end_period_ts": 1796568314,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 49.85,
+   "numerical_forecast": 49.85,
+   "formatted_forecast": "49.85%",
+   "end_period_ts": 1796568615,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 50.5,
+   "numerical_forecast": 50.5,
+   "formatted_forecast": "50.50%",
+   "end_period_ts": 1796568930,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 50.6,
+   "numerical_forecast": 50.6,
+   "formatted_forecast": "50.60%",
+   "end_period_ts": 1796569231,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 50.55,
+   "numerical_forecast": 50.55,
+   "formatted_forecast": "50.55%",
+   "end_period_ts": 1796569511,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.55,
+   "numerical_forecast": 51.55,
+   "formatted_forecast": "51.55%",
+   "end_period_ts": 1796569825,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.95,
+   "numerical_forecast": 48.95,
+   "formatted_forecast": "48.95%",
+   "end_period_ts": 1796570124,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.45,
+   "numerical_forecast": 48.45,
+   "formatted_forecast": "48.45%",
+   "end_period_ts": 1796570429,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 47.95,
+   "numerical_forecast": 47.95,
+   "formatted_forecast": "47.95%",
+   "end_period_ts": 1796570740,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 47.95,
+   "numerical_forecast": 47.95,
+   "formatted_forecast": "47.95%",
+   "end_period_ts": 1796571040,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 47.25,
+   "numerical_forecast": 47.25,
+   "formatted_forecast": "47.25%",
+   "end_period_ts": 1796571324,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.3,
+   "numerical_forecast": 45.3,
+   "formatted_forecast": "45.30%",
+   "end_period_ts": 1796571639,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.65,
+   "numerical_forecast": 45.65,
+   "formatted_forecast": "45.65%",
+   "end_period_ts": 1796571914,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.8,
+   "numerical_forecast": 45.8,
+   "formatted_forecast": "45.80%",
+   "end_period_ts": 1796572236,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.15,
+   "numerical_forecast": 46.15,
+   "formatted_forecast": "46.15%",
+   "end_period_ts": 1796572510,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.6,
+   "numerical_forecast": 46.6,
+   "formatted_forecast": "46.60%",
+   "end_period_ts": 1796572830,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.85,
+   "numerical_forecast": 46.85,
+   "formatted_forecast": "46.85%",
+   "end_period_ts": 1796573135,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.85,
+   "numerical_forecast": 46.85,
+   "formatted_forecast": "46.85%",
+   "end_period_ts": 1796573456,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.7,
+   "numerical_forecast": 46.7,
+   "formatted_forecast": "46.70%",
+   "end_period_ts": 1796573716,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.4,
+   "numerical_forecast": 46.4,
+   "formatted_forecast": "46.40%",
+   "end_period_ts": 1796574019,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.55,
+   "numerical_forecast": 45.55,
+   "formatted_forecast": "45.55%",
+   "end_period_ts": 1796574329,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.7,
+   "numerical_forecast": 45.7,
+   "formatted_forecast": "45.70%",
+   "end_period_ts": 1796574614,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.5,
+   "numerical_forecast": 45.5,
+   "formatted_forecast": "45.50%",
+   "end_period_ts": 1796574913,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.75,
+   "numerical_forecast": 45.75,
+   "formatted_forecast": "45.75%",
+   "end_period_ts": 1796575529,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.95,
+   "numerical_forecast": 45.95,
+   "formatted_forecast": "45.95%",
+   "end_period_ts": 1796575822,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.95,
+   "numerical_forecast": 45.95,
+   "formatted_forecast": "45.95%",
+   "end_period_ts": 1796576129,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.05,
+   "numerical_forecast": 46.05,
+   "formatted_forecast": "46.05%",
+   "end_period_ts": 1796576416,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.05,
+   "numerical_forecast": 46.05,
+   "formatted_forecast": "46.05%",
+   "end_period_ts": 1796576714,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 45.95,
+   "numerical_forecast": 45.95,
+   "formatted_forecast": "45.95%",
+   "end_period_ts": 1796577021,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46,
+   "numerical_forecast": 46,
+   "formatted_forecast": "46.00%",
+   "end_period_ts": 1796577330,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 46.55,
+   "numerical_forecast": 46.55,
+   "formatted_forecast": "46.55%",
+   "end_period_ts": 1796577614,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.2,
+   "numerical_forecast": 48.2,
+   "formatted_forecast": "48.20%",
+   "end_period_ts": 1796577926,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 47.5,
+   "numerical_forecast": 47.5,
+   "formatted_forecast": "47.50%",
+   "end_period_ts": 1796578246,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 47.35,
+   "numerical_forecast": 47.35,
+   "formatted_forecast": "47.35%",
+   "end_period_ts": 1796578528,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.15,
+   "numerical_forecast": 48.15,
+   "formatted_forecast": "48.15%",
+   "end_period_ts": 1796579112,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 49.05,
+   "numerical_forecast": 49.05,
+   "formatted_forecast": "49.05%",
+   "end_period_ts": 1796579420,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.35,
+   "numerical_forecast": 48.35,
+   "formatted_forecast": "48.35%",
+   "end_period_ts": 1796580036,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.7,
+   "numerical_forecast": 48.7,
+   "formatted_forecast": "48.70%",
+   "end_period_ts": 1796580641,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 48.45,
+   "numerical_forecast": 48.45,
+   "formatted_forecast": "48.45%",
+   "end_period_ts": 1796580912,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 49,
+   "numerical_forecast": 49,
+   "formatted_forecast": "49.00%",
+   "end_period_ts": 1796581213,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.8,
+   "numerical_forecast": 51.8,
+   "formatted_forecast": "51.80%",
+   "end_period_ts": 1796581550,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 52.05,
+   "numerical_forecast": 52.05,
+   "formatted_forecast": "52.05%",
+   "end_period_ts": 1796581802,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 52.05,
+   "numerical_forecast": 52.05,
+   "formatted_forecast": "52.05%",
+   "end_period_ts": 1796581845,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.85,
+   "numerical_forecast": 51.85,
+   "formatted_forecast": "51.85%",
+   "end_period_ts": 1796582118,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.85,
+   "numerical_forecast": 51.85,
+   "formatted_forecast": "51.85%",
+   "end_period_ts": 1796582426,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.85,
+   "numerical_forecast": 51.85,
+   "formatted_forecast": "51.85%",
+   "end_period_ts": 1796582728,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 51.95,
+   "numerical_forecast": 51.95,
+   "formatted_forecast": "51.95%",
+   "end_period_ts": 1796583030,
+   "period_interval": 5
+  },
+  {
+   "market_ticker": "POLY-1339768",
+   "event_ticker": "POLY-89502",
+   "raw_numerical_forecast": 52.7,
+   "numerical_forecast": 52.7,
+   "formatted_forecast": "52.70%",
+   "end_period_ts": 1796583613,
+   "period_interval": 5
+  }
+ ]
+}

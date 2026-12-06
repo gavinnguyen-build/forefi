@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Market chat</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px">
+<a href="Market.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Chat</h1>
+</div>
+<div style="margin: 4px 16px 0; padding: 12px 14px; border-radius: 16px; background: #17142A; display: flex; align-items: center; gap: 12px">
+<span style="flex: 1; font-weight: 600; font-size: 14px">BTC above $120k on Dec 31?</span>
+<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 20px; color: #14F195">64%</span>
+</div>
+<div style="flex: 1; overflow: hidden; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 10px">
+<span style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: #5CE1FF; color: #0C0A14; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">M</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 13px"><span style="font-weight: 600">maya</span> <span style="padding: 2px 6px; border-radius: 6px; background: #0E3326; color: #14F195; font-size: 11px; font-weight: 700">YES $50</span> <span style="color: #A6A1BD">2m</span></div><div style="font-size: 15px; line-height: 1.4">Easy YES.</div></div>
+</div>
+<div style="display: flex; gap: 10px">
+<span style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: #FF8CB8; color: #0C0A14; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">S</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 13px"><span style="font-weight: 600">sam</span> <span style="padding: 2px 6px; border-radius: 6px; background: #3A1230; color: #FF8CB8; font-size: 11px; font-weight: 700">NO $120</span> <span style="color: #A6A1BD">5m</span></div><div style="font-size: 15px; line-height: 1.4">Too early. Holidays are thin.</div></div>
+</div>
+<div style="display: flex; gap: 10px">
+<span style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: #14F195; color: #0C0A14; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">L</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-size: 13px"><span style="font-weight: 600">linh</span> <span style="padding: 2px 6px; border-radius: 6px; background: #0E3326; color: #14F195; font-size: 11px; font-weight: 700">YES $20</span> <span style="color: #A6A1BD">12m</span></div><div style="font-size: 15px; line-height: 1.4">Copied maya.</div></div>
+</div>
+<div style="align-self: flex-end; max-width: 260px; padding: 12px 14px; border-radius: 18px 18px 4px 18px; background: #9945FF; color: #FFFFFF; font-size: 15px; line-height: 1.4">I'm in at 62¢.</div>
+</div>
+<div style="padding: 10px 16px 30px; display: flex; gap: 10px; align-items: center">
+<label style="flex: 1; height: 48px; border-radius: 24px; background: #17142A; display: flex; align-items: center; padding: 0 16px"><input type="text" placeholder="Say something" aria-label="Message" style="flex: 1; border: 0; background: transparent; color: #F4F2EC; font-family: Inter, sans-serif; font-size: 15px; outline: none"></label>
+<button type="button" aria-label="Send" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: #9945FF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

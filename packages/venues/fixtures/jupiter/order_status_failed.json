@@ -1,0 +1,41 @@
+{
+ "orderPubkey": "4NJqSjU5quEFJWFgKJ3ii6WMMvaauCwXuN1L68425hXM",
+ "status": "failed",
+ "latestEventType": "order_closed",
+ "latestSignature": "5Ckpg3fB7YE83hKVDBerFMjZTDU6ArTsJkZJk3aw5X84YgJUG2DmwYZdcUvCSPE3Nk5reiEyB1dCxHbZhcVGSGyk",
+ "externalOrderId": "a0666159cfe24acaa1876203f215a493",
+ "clientOrderId": "a0666159cfe24acaa1876203f215a493",
+ "orderId": "",
+ "history": [
+  {
+   "eventType": "order_created",
+   "status": "created",
+   "rawStatus": "",
+   "timestamp": 1777901979,
+   "signature": "4XZG7XxQ2dZpnn6EHVWh1mWgksvp21jqfrnBKeg1acsx1tizdpQUYnSMjH5v39Ubd49v5QBo8Lh1mqixd5WAjBV8",
+   "externalOrderId": "a0666159cfe24acaa1876203f215a493",
+   "clientOrderId": "a0666159cfe24acaa1876203f215a493",
+   "orderId": ""
+  },
+  {
+   "eventType": "order_failed",
+   "status": "failed",
+   "rawStatus": "Failed",
+   "timestamp": 1777901986,
+   "signature": "2nhGwL8y2R2zeEakVsENXyA8K3otwPf8be3bo2ju3ZGGsPePkUDk5qcTEt9fMxBUH8YtcPZ4MYPRN4A8qNQFZuFL",
+   "externalOrderId": "",
+   "clientOrderId": "",
+   "orderId": ""
+  },
+  {
+   "eventType": "order_closed",
+   "status": "failed",
+   "rawStatus": "Failed",
+   "timestamp": 1777901989,
+   "signature": "5Ckpg3fB7YE83hKVDBerFMjZTDU6ArTsJkZJk3aw5X84YgJUG2DmwYZdcUvCSPE3Nk5reiEyB1dCxHbZhcVGSGyk",
+   "externalOrderId": "a0666159cfe24acaa1876203f215a493",
+   "clientOrderId": "a0666159cfe24acaa1876203f215a493",
+   "orderId": ""
+  }
+ ]
+}

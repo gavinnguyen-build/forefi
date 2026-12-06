@@ -1,0 +1,25 @@
+{
+  "_fixture": {
+    "capturedAt": "2026-12-06T19:11:36.779624Z",
+    "request": {
+      "method": "GET",
+      "url": "https://dev-quote-api.dflow.net/prediction-market-init?payer=11111111111111111111111111111111&outcomeMint=EahtAm7FJfTrGdEFvsQbztsadM6ohMqyPcLk1Q6YCRDx",
+      "body": null,
+      "auth": "none"
+    },
+    "httpStatus": 404,
+    "curlError": null,
+    "headers": {
+      "date": "Sun, 06 Dec 2026 19:11:36 GMT",
+      "content-type": "application/json",
+      "content-length": "58",
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "59"
+    },
+    "note": "Legacy pre-initialization endpoint no longer exists on the Trading API."
+  },
+  "body": {
+    "msg": "requested path does not exist",
+    "code": "not_found"
+  }
+}

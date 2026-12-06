@@ -1,0 +1,17 @@
+{
+  "name": "forefi",
+  "private": true,
+  "packageManager": "pnpm@12.5.1",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "test:live": "pnpm -r --if-present test:live",
+    "dev:infra": "docker compose -f infra/docker-compose.yml up -d",
+    "dev:executor": "pnpm --filter @forefi/executor dev",
+    "dev:indexer": "pnpm --filter @forefi/indexer dev",
+    "dev:mobile": "pnpm --filter @forefi/mobile start"
+  }
+}

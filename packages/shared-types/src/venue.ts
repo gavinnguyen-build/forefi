@@ -1,0 +1,195 @@
+import type { Micros, PriceMicros, Shares } from "./money.js";
+
+/** `pm_amm` = PREDICT pm-AMM (Solana). Never abbreviate to "predict" (CLAUDE.md #4). */
+export type VenueId = "jupiter" | "dflow" | "world" | "pm_amm";
+export type ChainId = "solana";
+export type Outcome = "yes" | "no";
+export type Side = "buy" | "sell";
+export type MarketStatus = "open" | "closed" | "resolved" | "cancelled";
+
+export interface TokenRef {
+  symbol: string;
+  mint: string;
+  decimals: number;
+}
+
+export interface NormalizedMarket {
+  venueMarketId: string;
+  /** Answer label inside a multi-outcome event ("Arsenal"); the question for a Yes/No event. */
+  title: string;
+  status: MarketStatus;
+  result?: Outcome;
+  closeTime?: string;
+  /** Price to BUY one share (ask). */
+  yesPrice?: PriceMicros;
+  noPrice?: PriceMicros;
+  /** Price received when SELLING one share (bid). */
+  yesBid?: PriceMicros;
+  noBid?: PriceMicros;
+  volume24h?: Micros;
+  volume?: Micros;
+  liquidity?: Micros;
+  resolutionRules?: string;
+  resolutionSource?: string;
+  /** Venue specifics the adapter needs later (mints, tickers, upstream provider…). */
+  meta: Record<string, unknown>;
+}
+
+/** An event has 1..n markets: one for Yes/No, many for "many answers". */
+export interface NormalizedEvent {
+  venue: VenueId;
+  venueEventId: string;
+  title: string;
+  category: string;
+  imageUrl?: string;
+  rules?: string;
+  resolutionSource?: string;
+  closeTime?: string;
+  status: MarketStatus;
+  isMulti: boolean;
+  volume24h?: Micros;
+  volume?: Micros;
+  markets: NormalizedMarket[];
+  meta: Record<string, unknown>;
+}
+
+export interface PriceUpdate {
+  venue: VenueId;
+  venueMarketId: string;
+  yesPrice?: PriceMicros;
+  noPrice?: PriceMicros;
+  yesBid?: PriceMicros;
+  noBid?: PriceMicros;
+  ts: number;
+}
+
+export interface PricePoint {
+  ts: number;
+  yesPrice: PriceMicros;
+}
+
+export type Liquidity =
+  | { kind: "orderbook"; levels: { price: PriceMicros; shares: Shares }[] }
+  | { kind: "amm"; reserves: Record<string, string>; params: Record<string, string> }
+  | { kind: "rfq" };
+
+/** What the adapter needs to know about a market; comes from `markets` + `meta`. */
+export interface MarketRef {
+  venueMarketId: string;
+  venueEventId?: string;
+  meta: Record<string, unknown>;
+}
+
+export interface QuoteRequest {
+  market: MarketRef;
+  outcome: Outcome;
+  side: Side;
+  /** buy: USDC the user spends (all-in). sell: omit and pass `shares`. */
+  usd?: Micros;
+  shares?: Shares;
+  slippageBps: number;
+  /** User wallet; some venues need it to quote. */
+  wallet?: string;
+}
+
+/** All-in quote in the user's home currency (USDC micros). */
+export interface VenueQuote {
+  venue: VenueId;
+  market: MarketRef;
+  outcome: Outcome;
+  side: Side;
+  /** buy: total USDC leaving the balance. sell: total USDC arriving. Fees included. */
+  usd: Micros;
+  shares: Shares;
+  avgPrice: PriceMicros;
+  /** Venue + swap fees already contained in `usd`. */
+  fee: Micros;
+  /** Worst acceptable: min shares (buy) / min USDC (sell). */
+  limit: bigint;
+  expiresAt: number;
+  /** Opaque, adapter-specific; passed back into build*(). */
+  payload: Record<string, unknown>;
+}
+
+/** A base64 Solana transaction for the user's wallet to sign. */
+export interface UnsignedTx {
+  base64: string;
+  /** Programs this tx invokes — checked against the session-signer allowlist before signing. */
+  programs?: string[];
+  /** true when the venue (not us) broadcasts after signing. */
+  submitVia?: "rpc" | "venue";
+  label: string;
+}
+
+export interface BuildResult {
+  txs: UnsignedTx[];
+  /** Venue-side handle to poll (order pubkey, request id…). */
+  venueOrderId?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface FillStatus {
+  state: "pending" | "filled" | "partial" | "failed";
+  sharesFilled: Shares;
+  usdFilled: Micros;
+  signature?: string;
+  error?: string;
+}
+
+export interface VenuePosition {
+  venueMarketId: string;
+  outcome: Outcome;
+  shares: Shares;
+  avgPrice?: PriceMicros;
+  /** Resolved and paid out / payable. */
+  claimable?: Micros;
+  meta?: Record<string, unknown>;
+}
+
+/** A public trade by some wallet — feeds the "Tracked wallet" social cards. */
+export interface PublicTrade {
+  venue: VenueId;
+  venueMarketId: string;
+  wallet: string;
+  outcome: Outcome;
+  side: Side;
+  usd: Micros;
+  price: PriceMicros;
+  ts: number;
+  ref: string;
+}
+
+export interface RegionRule {
+  /** ISO 3166-1 alpha-2, or "US-NY" style subdivisions. */
+  blocked: string[];
+  reason: string;
+}
+
+export interface VenueAdapter {
+  readonly id: VenueId;
+  readonly chain: ChainId;
+  readonly collateral: TokenRef;
+  /** Program ids this venue's transactions may invoke (session-signer allowlist). */
+  readonly programIds: string[];
+
+  listEvents(opts?: { cursor?: string; signal?: AbortSignal }): AsyncIterable<NormalizedEvent>;
+  /** Total active markets the venue itself reports, for coverage. */
+  countActive?(): Promise<{ markets: number; volume?: Micros }>;
+  getEvent(venueEventId: string): Promise<NormalizedEvent | null>;
+  streamPrices(markets: MarketRef[], signal?: AbortSignal): AsyncIterable<PriceUpdate>;
+  getPriceHistory(market: MarketRef, range: "1H" | "1D" | "1W" | "1M" | "ALL"): Promise<PricePoint[]>;
+  getLiquidity(market: MarketRef, outcome: Outcome, side: Side): Promise<Liquidity>;
+
+  quote(req: QuoteRequest): Promise<VenueQuote>;
+  buildBuy(q: VenueQuote, wallet: string): Promise<BuildResult>;
+  buildSell(q: VenueQuote, wallet: string): Promise<BuildResult>;
+  buildRedeem(market: MarketRef, outcome: Outcome, wallet: string): Promise<BuildResult | null>;
+  /** After signing: hand the signed tx to the venue if it broadcasts itself. */
+  submit?(signedBase64: string, built: BuildResult): Promise<{ signature?: string; venueOrderId?: string }>;
+  getFill(built: BuildResult, signature: string | undefined, wallet: string): Promise<FillStatus>;
+
+  getPositions(wallet: string): Promise<VenuePosition[]>;
+  /** Recent public trades, optionally for one wallet. */
+  listPublicTrades?(opts: { wallet?: string; since?: number; limit?: number }): Promise<PublicTrade[]>;
+  regionPolicy(): RegionRule[];
+}

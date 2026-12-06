@@ -1,0 +1,62 @@
+{
+ "_meta": {
+  "source": "https://api.mainnet-beta.solana.com",
+  "method": "getAccountInfo",
+  "params": [
+   "4QcPgq6bjN5kQcvDNSzpdPUepG8ZCyGZ6vM1W5NbmYFx",
+   {
+    "encoding": "base64"
+   }
+  ],
+  "captured": "2026-12-06",
+  "note": "Real response. `decoded` is NOT part of the RPC response: it is derived locally using the byte layout in docs.world.xyz/concepts/onchain-reference (320-byte Market account)."
+ },
+ "response": {
+  "jsonrpc": "2.0",
+  "result": {
+   "context": {
+    "apiVersion": "4.5.0-rc.1",
+    "slot": 478294092
+   },
+   "value": {
+    "data": [
+     "277VNwDjxpq1mrWlZrAzUh9KfsVVbZVY8REqEwaCWNRiN6CfNgSbU6XbYarxVp2nEjTMABwSMBLpgxFnhO+e2VjrUl8Z+oiW0CUN9w7TmS99bb0hZVoQeuTp1I1U/PJ2RMIWZFzLkzhMAdmSnTEqZAzXZgJfwUMfq9kch0JCr97VqPTb0DxoIq/hs+CJfiY9cMbseLZkztN277f/Uph++XJX8TdleGZjBIA3nv9bKHYAAAAAAAAAAAAA////AAAAO/Z8bgIAAAAsAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEABIfoBBJBJUboKohW6t2cSrlk8JHdYsPD6z7lLZ8f2xzAwAAAAAAAABGMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+     "base64"
+    ],
+    "executable": false,
+    "lamports": 3118080,
+    "owner": "prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM",
+    "rentEpoch": 18446744073709551615,
+    "space": 320
+   }
+  },
+  "id": 1
+ },
+ "decoded": {
+  "discriminator": [
+   219,
+   190,
+   213,
+   55,
+   0,
+   227,
+   198,
+   154
+  ],
+  "authority": "DDucv2DeUsTsg1rfAcWAnUSUVpqfdHEzxX66ARB2JYVg",
+  "settlement_mint": "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+  "yes_mint": "F1WaCShQTVrPFMK7Ya32Yac25vwX9oJ67jgJwsa3mnDD",
+  "no_mint": "67hd2L8Sdk4Wuv2xzbKQRXk7e9djLmRXrzrpsNQGf9C5",
+  "settlement_vault": "CqZxfLSHjS1g7RVYCPY3oWcEW9Wh81uR8P1cVDuTSTWa",
+  "market_id": 8514156248973148164,
+  "determined_at_slot": 0,
+  "yes_redemption_value": 0,
+  "yes_redemption_value_indicative": 65535,
+  "bump": 255,
+  "open_interest": 10443617851,
+  "dispute_window_seconds": 300,
+  "authority_fee_scale": 0,
+  "metadata_market_type": 4,
+  "metadata_hex": "0400121fa0104904951ba0aa215bab76712ae593c247758b0f0facfb94b67c7f6c730300000000000000463100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "ownerPubkey": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d",
+ "realizedPnlUsd": "77609182079",
+ "totalVolumeUsd": "61201646610",
+ "predictionsCount": "414",
+ "correctPredictions": "282",
+ "wrongPredictions": "132",
+ "trades": "414",
+ "wins": "282",
+ "totalActiveContracts": "0",
+ "totalActiveContractsMicro": "0",
+ "totalActiveContractsDecimal": "0",
+ "totalPositionsValueUsd": "0"
+}

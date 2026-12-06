@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open a market, step 2</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#B98AFF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0C0A14; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 52px 16px 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="Create.dc.html" aria-label="Back" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: #17142A; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; flex: 1; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">Open a market</h1>
+<span style="font-size: 14px; font-weight: 600; color: #A6A1BD">2/3</span>
+</div>
+<div style="display: flex; gap: 6px; padding: 0 4px" aria-label="Step 2 of 3"><div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #9945FF"></div><div style="flex: 1; height: 4px; border-radius: 2px; background: #2F2A4A"></div></div>
+</div>
+<div style="flex: 1; padding: 18px 20px 30px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="yes" style="font-size: 13px; font-weight: 600; color: #A6A1BD">YES if</label>
+<textarea id="yes" rows="3" style="box-sizing: border-box; width: 100%; resize: none; border: 0; border-radius: 16px; background: #17142A; color: #F4F2EC; padding: 14px; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4">Any rain (0.1 mm or more) at Tân Sơn Nhất station from 18:00 Dec 31 to 06:00 Jan 1.</textarea>
+<span style="font-size: 13px; color: #A6A1BD">Otherwise NO. No data means everyone is refunded.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: #A6A1BD">Settled by</span>
+<div style="border-radius: 16px; background: #17142A; border: 2px solid #9945FF; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="width: 18px; height: 18px; border-radius: 9px; border: 5px solid #9945FF; box-sizing: border-box"></span><span style="font-weight: 600; font-size: 15px">A public source</span></div>
+<input type="url" aria-label="Source link" value="nchmf.gov.vn/rainfall" style="height: 44px; box-sizing: border-box; border: 0; border-radius: 12px; background: #0C0A14; color: #F4F2EC; padding: 0 12px; font-family: Inter, sans-serif; font-size: 14px">
+</div>
+<div style="border-radius: 16px; background: #17142A; padding: 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 18px; height: 18px; border-radius: 9px; border: 2px solid #77708F; box-sizing: border-box"></span>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">A price feed</span><span style="font-size: 13px; color: #A6A1BD">Crypto, stocks, FX · settles itself</span></div>
+</div>
+</div>
+<div style="background: #17142A; border-radius: 16px; padding: 4px 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #221D36"><span style="font-weight: 600; font-size: 15px">Trading stops</span><span style="font-size: 15px; color: #CAC5DE">Dec 31, 17:00</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0"><span style="font-weight: 600; font-size: 15px">Result by</span><span style="font-size: 15px; color: #CAC5DE">Jan 1, 12:00</span></div>
+</div>
+<span style="font-size: 12px; color: #A6A1BD; text-align: center">Times in Sài Gòn (GMT+7)</span>
+<div style="flex: 1"></div>
+<a href="CreateMoney.dc.html" style="height: 58px; border-radius: 18px; background: #9945FF; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px">Next</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

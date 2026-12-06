@@ -1,0 +1,68 @@
+{
+ "_meta": {
+  "captured": "2026-12-06",
+  "note": "NOT an API payload: a record of what the World hosts returned without a valid x-api-key. All bodies were empty (content-length: 0), served via Cloudflare. Docs say 401 = missing key and 403 = invalid key; observed 403 for both. Whether geo-blocking also contributes could not be determined."
+ },
+ "probes": [
+  {
+   "request": "GET https://api.world.xyz/api/v1/events?status=active&limit=1",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://api.world.xyz/api/v1/categories",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://api.world.xyz/api/v1/categories",
+   "apiKey": "deliberately invalid",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://quote-api.world.xyz/venues",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://quote-api.world.xyz/venues",
+   "apiKey": "deliberately invalid",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://quote-api.world.xyz/tokens",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://quote-api.world.xyz/priority-fees",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "GET https://lander.world.xyz",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "WS upgrade https://api.world.xyz/api/v1/ws",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  },
+  {
+   "request": "WS upgrade https://quote-api.world.xyz/api/v1/ws",
+   "apiKey": "none",
+   "status": 403,
+   "body": ""
+  }
+ ]
+}

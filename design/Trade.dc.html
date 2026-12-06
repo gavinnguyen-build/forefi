@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade sheet</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,div,span,a,label{text-wrap:pretty}
+a{color:#9945FF;text-decoration:none}a:hover{color:#D4B8FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #08060F; color: #F4F2EC; font-family: Inter, sans-serif; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden">
+
+<div style="padding: 0 24px 16px; color: #77708F; font-size: 14px">Will BTC close above $120k on Dec 31?</div>
+
+<div style="background: #17142A; border-radius: 28px 28px 0 0; padding: 10px 20px 30px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #2F2A4A"></div>
+
+<sc-if value="{{ notDone }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; background: #0C0A14; border-radius: 14px; padding: 4px">
+<button type="button" onClick="{{ pickYes }}" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: {{ yesBg }}; color: {{ yesFg }}; font-family: Inter, sans-serif; font-weight: 700; font-size: 15px; cursor: pointer">YES 64¢</button>
+<button type="button" onClick="{{ pickNo }}" style="flex: 1; height: 40px; border: 0; border-radius: 11px; background: {{ noBg }}; color: {{ noFg }}; font-family: Inter, sans-serif; font-weight: 700; font-size: 15px; cursor: pointer">NO 37¢</button>
+</div>
+
+<div style="text-align: center; display: flex; flex-direction: column; gap: 4px; padding: 6px 0">
+<div style="font-family: Fredoka, sans-serif; font-weight: 800; font-size: 60px; letter-spacing: -2px; line-height: 1">${{ amount }}</div>
+<div style="font-size: 15px; color: #CAC5DE">You get <span style="font-weight: 700; color: #F4F2EC">{{ shares }} shares</span> · Win <span style="font-weight: 700; color: {{ sideColor }}">${{ win }}</span></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="4">
+<button type="button" onClick="{{ c.pick }}" style="height: 40px; border: 0; border-radius: 12px; background: #272240; color: #F4F2EC; font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; cursor: pointer">{{ c.label }}</button>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{ keys }}" as="k" hint-placeholder-count="12">
+<button type="button" onClick="{{ k.press }}" aria-label="{{ k.aria }}" style="height: 50px; border: 0; border-radius: 12px; background: transparent; color: #F4F2EC; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px; cursor: pointer">{{ k.label }}</button>
+</sc-for>
+</div>
+
+<button type="button" onClick="{{ confirm }}" style="height: 60px; border: 0; border-radius: 30px; background: {{ sideColor }}; color: #0C0A14; font-family: Inter, sans-serif; font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 12px; padding: 6px; cursor: pointer">
+<span style="width: 48px; height: 48px; border-radius: 24px; background: #0C0A14; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+<span style="flex: 1; text-align: center; padding-right: 48px">Slide to buy {{ sideLabel }}</span>
+</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 0 8px; text-align: center">
+<img src="./assets/9cb1c6aaeff1c75e305937493ac00f16.png" alt="Fi, the Forefi fox" style="width: 168px; height: auto; display: block">
+<div style="font-family: Fredoka, sans-serif; font-weight: 800; font-size: 30px">You're in!</div>
+<div style="font-size: 15px; color: #CAC5DE">{{ shares }} {{ sideLabel }} shares</div>
+<div style="display: flex; gap: 10px; width: 100%">
+<button type="button" style="flex: 1; height: 52px; border: 0; border-radius: 16px; background: #272240; color: #F4F2EC; font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; cursor: pointer">Share</button>
+<button type="button" onClick="{{ reset }}" style="flex: 1; height: 52px; border: 0; border-radius: 16px; background: #9945FF; color: #FFFFFF; font-family: Inter, sans-serif; font-weight: 600; font-size: 15px; cursor: pointer">Done</button>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { amount: '25', side: 'YES', done: false }; }
+  renderVals() {
+    const s = this.state;
+    const amt = parseFloat(s.amount || '0') || 0;
+    const price = s.side === 'YES' ? 0.64 : 0.37;
+    const shares = Math.floor(amt / price);
+    const yes = s.side === 'YES';
+    const press = (k) => () => {
+      let a = s.amount;
+      if (k === 'del') a = a.slice(0, -1);
+      else if (k === '.') { if (!a.includes('.')) a = (a || '0') + '.'; }
+      else a = (a === '0' ? '' : a) + k;
+      if (a.length > 7) return;
+      this.setState({ amount: a || '0' });
+    };
+    const keyList = ['1','2','3','4','5','6','7','8','9','.','0','del'];
+    return {
+      amount: s.amount || '0',
+      shares: shares,
+      win: shares.toLocaleString('en-US'),
+      sideLabel: s.side,
+      sideColor: yes ? '#14F195' : '#FF4D8D',
+      yesBg: yes ? '#14F195' : 'transparent', yesFg: yes ? '#0C0A14' : '#A6A1BD',
+      noBg: yes ? 'transparent' : '#FF4D8D', noFg: yes ? '#A6A1BD' : '#0C0A14',
+      pickYes: () => this.setState({ side: 'YES' }),
+      pickNo: () => this.setState({ side: 'NO' }),
+      chips: [['$10','10'],['$25','25'],['$100','100'],['Max','1284.50']].map(([l, v]) => ({ label: l, pick: () => this.setState({ amount: v }) })),
+      keys: keyList.map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Delete' : k, press: press(k) })),
+      notDone: !s.done, done: s.done,
+      confirm: () => this.setState({ done: true }),
+      reset: () => this.setState({ done: false, amount: '25' })
+    };
+  }
+}
+</script>
+</body>
+</html>
