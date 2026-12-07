@@ -1,6 +1,6 @@
 /** Test doubles + a throwaway Postgres database built from the real migration. */
-import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   bps,
@@ -32,6 +32,7 @@ import { DEFAULT_TIMING, JUPUSD_MINT, loadEnvFile, REPO_ROOT, type Timing, USDC_
 import { createPool, type OrderRow, type Pool } from "../src/db.js";
 import { MemoryBus } from "../src/realtime.js";
 import { LocalPicker } from "../src/router-client.js";
+import { type AuthoritySigner, PM_AMM_PROGRAM_ID } from "../src/signer/authority.js";
 import { parseTokenAccountData } from "../src/signer/guard.js";
 import { SYSTEM_PROGRAM, TOKEN_PROGRAM } from "../src/signer/inspect.js";
 import { type CanSign, type Signer, SignerSet } from "../src/signer/types.js";
@@ -58,7 +59,9 @@ export async function createTestDb(): Promise<TestDb> {
   const url = new URL(base);
   url.pathname = `/${name}`;
   const pool = createPool(url.toString(), 8);
-  await pool.query(readFileSync(resolve(REPO_ROOT, "infra/supabase/migrations/0001_init.sql"), "utf8"));
+  // Every migration, in order (0001_init.sql first).
+  const migrations = resolve(REPO_ROOT, "infra/supabase/migrations");
+  for (const f of readdirSync(migrations).filter((x) => x.endsWith(".sql")).sort()) await pool.query(readFileSync(resolve(migrations, f), "utf8"));
   return {
     pool,
     async drop() {
@@ -157,7 +160,7 @@ export class FakeChain implements Chain {
         } else if (e.op === "sol") {
           const lamports = (cur?.lamports ?? 0n) + BigInt(e.delta!);
           if (lamports <= 0n) state.delete(e.account);
-          else state.set(e.account, { lamports, owner: cur?.owner ?? e.owner ?? SYSTEM_PROGRAM, data: cur?.data ?? Buffer.alloc(0) });
+          else state.set(e.account, { lamports, owner: cur?.owner ?? e.owner ?? SYSTEM_PROGRAM, data: cur?.data ?? Buffer.alloc(e.space ?? 0) });
         }
       }
     }
@@ -176,6 +179,8 @@ export interface Effect {
   owner?: string;
   delegate?: string;
   closeAuthority?: string;
+  /** sol: data size of a new account (its rent is capped by it). */
+  space?: number;
 }
 
 export function tokenAccountData(t: { mint: string; owner: string; amount: bigint; delegate?: string; delegatedAmount?: bigint; closeAuthority?: string }): Buffer {
@@ -229,7 +234,8 @@ export class MockVenue implements VenueAdapter {
   readonly chain = "solana" as const;
   readonly collateral = { symbol: "USDC", mint: USDC_MINT, decimals: 6 };
   readonly program = Keypair.generate().publicKey;
-  readonly vault = Keypair.generate().publicKey;
+  /** The venue's custody: a program-derived (off-curve) address, like a real escrow/vault authority. */
+  readonly vault = PublicKey.findProgramAddressSync([Buffer.from("vault")], this.program)[0];
   readonly programIds: string[];
   /** Price to buy one share. */
   price = 500_000n;
@@ -324,26 +330,60 @@ export class MockVenue implements VenueAdapter {
   }
 }
 
-/** pm_amm mock with the crew interface. */
+/**
+ * A real pm-AMM-shaped transaction (real program id + Anchor discriminators, so the market-authority
+ * allowlist in signer/authority.ts sees what it would on chain). `ixs[i].signer` is account #0.
+ */
+export function pmAmmTx(payer: string, ixs: { name: string; signer: string; extra?: string[] }[], blockhash = Keypair.generate().publicKey.toBase58()): string {
+  const program = new PublicKey(PM_AMM_PROGRAM_ID);
+  const instructions = ixs.map(
+    (ix) =>
+      new TransactionInstruction({
+        programId: program,
+        keys: [{ pubkey: new PublicKey(ix.signer), isSigner: true, isWritable: true }, ...(ix.extra ?? []).map((a) => ({ pubkey: new PublicKey(a), isSigner: false, isWritable: true }))],
+        data: Buffer.concat([createHash("sha256").update(`global:${ix.name}`).digest().subarray(0, 8), Buffer.alloc(8)]),
+      }),
+  );
+  const msg = new TransactionMessage({ payerKey: new PublicKey(payer), recentBlockhash: blockhash, instructions }).compileToV0Message();
+  return Buffer.from(new VersionedTransaction(msg).serialize()).toString("base64");
+}
+
+/** pm_amm mock with the crew interface. With `p.authority`, it builds the two-signer create of docs/DECISIONS.md D1. */
 export class MockPmAmm extends MockVenue {
   readonly cluster = "mainnet" as const;
   crewBuilds = 0;
+  cancels = 0;
+  private createTx(creator: string, authority: string | undefined, market: string): string {
+    if (!authority) return venueTx(this.program, creator, this.vault);
+    return pmAmmTx(creator, [
+      { name: "initialize_market", signer: authority, extra: [market] },
+      { name: "deposit_liquidity", signer: creator, extra: [market] },
+    ]);
+  }
   readonly crew: PmAmmCrew = {
     buildCreateMarket: async (p) => {
       this.crewBuilds++;
-      return { txs: [{ base64: venueTx(this.program, p.creator, this.vault), label: "Open market" }], marketAddress: Keypair.generate().publicKey.toBase58() };
+      const marketAddress = Keypair.generate().publicKey.toBase58();
+      return { txs: [{ base64: this.createTx(p.creator, p.authority, marketAddress), label: "Open market" }], marketAddress };
     },
     buildCreateGroup: async (p) => {
       this.crewBuilds++;
-      return { txs: [{ base64: venueTx(this.program, p.creator, this.vault), label: "Open market" }], groupAddress: Keypair.generate().publicKey.toBase58(), marketAddresses: p.answers.map(() => Keypair.generate().publicKey.toBase58()) };
+      const marketAddresses = p.answers.map(() => Keypair.generate().publicKey.toBase58());
+      return { txs: [{ base64: this.createTx(p.creator, p.authority, marketAddresses[0]!), label: "Open market" }], groupAddress: Keypair.generate().publicKey.toBase58(), marketAddresses };
     },
-    buildResolve: async (_m, _o, authority) => ({ txs: [{ base64: venueTx(this.program, authority, this.vault), label: "Settle" }] }),
+    buildResolve: async (m, _o, authority) => ({ txs: [{ base64: pmAmmTx(authority, [{ name: "resolve_market", signer: authority, extra: [m.venueMarketId] }]), label: "Settle" }] }),
+    buildCancelGroup: async (m, authority) => {
+      if (!m.meta?.groupAddress) throw Object.assign(new Error("not a group"), { details: { reason: "not_group" } });
+      this.cancels++;
+      return { txs: [{ base64: pmAmmTx(authority, [{ name: "cancel_group_market", signer: authority, extra: [String(m.meta.groupAddress)] }]), label: "Cancel" }] };
+    },
     quoteLiquidity: async (_m, usd) => ({ pool: 100_000_000n, poolAfter: 100_000_000n + usd, shareBps: 2_500 }),
     buildAddLiquidity: async (_m, _usd, wallet) => ({ txs: [{ base64: venueTx(this.program, wallet, this.vault), label: "Add" }] }),
     buildAccrue: async () => null,
   };
   constructor() {
     super("pm_amm");
+    this.programIds.push(PM_AMM_PROGRAM_ID);
   }
 }
 
@@ -405,7 +445,8 @@ export interface World {
   restart(timing?: Partial<Timing>): Services;
 }
 
-export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timing> = {}): World {
+/** `signers` replaces the default MockSigner (e.g. the real Privy signer with a fake Privy client). */
+export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timing> = {}, opts: { signers?: Signer[]; authority?: AuthoritySigner } = {}): World {
   const chain = new FakeChain();
   const bus = new MemoryBus();
   const signer = new MockSigner();
@@ -416,7 +457,7 @@ export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timi
     createServices({
       pool,
       adapters,
-      signers: new SignerSet([signer], guard),
+      signers: new SignerSet(opts.signers ?? [signer], guard),
       chains: { mainnet: chain },
       picker: new LocalPicker(),
       publisher: bus,
@@ -428,6 +469,7 @@ export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timi
       defaultPerTradeMicros: 250_000_000n,
       defaultPerDayMicros: 1_000_000_000n,
       timing: { ...FAST, ...timing, ...t },
+      authority: opts.authority ?? null,
     });
   return { pool, chain, bus, signer, swap, adapters, services: make({}), restart: (t = {}) => make(t) };
 }

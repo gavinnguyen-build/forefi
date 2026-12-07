@@ -496,7 +496,8 @@ describe("withdraw", () => {
 
     // The real Privy signer path refuses this transaction before Privy is ever called, and audits it.
     let privyCalls = 0;
-    const privy = new PrivySigner(db.pool, { signTransaction: async () => (privyCalls++, "") }, async () => []);
+    // (even with one-tap real money on)
+    const privy = new PrivySigner(db.pool, { signTransaction: async () => (privyCalls++, "") }, async () => [], { realMoney: true });
     expect((await privy.canSign(user.id)).ok).toBe(true);
     await expect(privy.sign(user.id, user.wallet, intent.toSign.base64, [])).rejects.toBeInstanceOf(SignerRefused);
     expect(privyCalls).toBe(0);
@@ -691,5 +692,45 @@ describe("HTTP API", () => {
     } finally {
       await new Promise<void>((r) => app.close(() => r()));
     }
+  });
+});
+
+describe("market size bounds and all-in fee label", () => {
+  it("rejects buys outside markets.meta min/max with a clean invalid, before any venue call; create re-checks", async () => {
+    const { w, jupiter } = setup();
+    const user = await addUser(w, { usdc: 2_000n * USD, grant: GRANT });
+    const marketId = await addMarket(db.pool, "jupiter");
+    await db.pool.query(`update markets set meta = meta || '{"minUsdMicros":"5000000","maxUsdMicros":"1000000000"}'::jsonb where id = $1`, [marketId]);
+
+    const low = await expectApiError(w.services.quotes.quote({ userId: user.id, marketId, outcome: "yes", side: "buy", usd: 4_990_000n }), "invalid");
+    expect(low.body.message).toBe("Minimum is $5 for this market.");
+    const high = await expectApiError(w.services.quotes.quote({ userId: user.id, marketId, outcome: "yes", side: "buy", usd: 1_000_000_001n }), "invalid");
+    expect(high.body.message).toBe("Maximum is $1000 for this market.");
+    expect(jupiter.quoteCalls).toBe(0);
+
+    const ok = await w.services.quotes.quote({ userId: user.id, marketId, outcome: "yes", side: "buy", usd: 5n * USD });
+    expect(ok.row.usd_micros).toBe(5n * USD);
+    // The market's minimum rises after the quote: the order is refused, nothing is created.
+    await db.pool.query(`update markets set meta = meta || '{"minUsdMicros":"6000000"}'::jsonb where id = $1`, [marketId]);
+    await expectApiError(w.services.machine.create({ userId: user.id, quoteId: ok.row.id, idempotencyKey: `min-${Math.random()}` }), "invalid");
+    expect(await count("select count(*) as n from orders where quote_id = $1", [ok.row.id])).toBe(0);
+  });
+
+  it("labels the fee 'estimated' when the venue had to estimate it (no wallet)", async () => {
+    const { w, jupiter } = setup();
+    const user = await addUser(w, { usdc: 100n * USD });
+    const marketId = await addMarket(db.pool, "jupiter");
+    const real = jupiter.quote.bind(jupiter);
+    jupiter.quote = async (req) => {
+      const q = await real(req);
+      return { ...q, payload: { ...q.payload, feeEstimated: true } };
+    };
+    const est = await w.services.quotes.quote({ userId: user.id, marketId, outcome: "yes", side: "buy", usd: 10n * USD });
+    expect(est.breakdown[0]).toEqual({ label: "Trading fee (estimated)", amount: est.row.fee_micros });
+    expect(est.row.fee_micros).toBe(100_000n); // inside usd: shares = (10 − 0.10) / 0.50
+    expect(est.row.shares).toBe(19_800_000n);
+    jupiter.quote = real;
+    const firm = await w.services.quotes.quote({ userId: user.id, marketId, outcome: "yes", side: "buy", usd: 10n * USD });
+    expect(firm.breakdown[0]!.label).toBe("Trading fee");
   });
 });

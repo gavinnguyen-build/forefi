@@ -225,7 +225,7 @@ describe("with a database", () => {
     const { w, world } = setup();
     const u = await addUser(w, { grant: { perTrade: 250n * USD, perDay: 1000n * USD } });
     const calls: string[] = [];
-    const signer = new PrivySigner(db.pool, { signTransaction: async (walletId, tx) => (calls.push(walletId), signWith(u.keypair, tx)) }, noTables);
+    const signer = new PrivySigner(db.pool, { signTransaction: async (walletId, tx) => (calls.push(walletId), signWith(u.keypair, tx)) }, noTables, { realMoney: true });
     const tx = () => v0Tx(world.program, u.wallet);
     expect((await signer.canSign(u.id)).ok).toBe(true);
     await signer.sign(u.id, u.wallet, tx(), world.programIds);
@@ -316,8 +316,9 @@ describe("with a database", () => {
     rig(world, (wallet, q) => [
       tok(usdcAta, USDC_MINT, wallet, -q.usd),
       tok(escrow, USDC_MINT, world.vault.toBase58(), q.usd),
+      // order account of 397 bytes: rent capped at (128 + 397) × 6 960 = 3 654 000
       { op: "sol", account: wallet, delta: "-3005000" },
-      { op: "sol", account: orderAccount(), delta: "3000000", owner: world.program.toBase58() },
+      { op: "sol", account: orderAccount(), delta: "3000000", owner: world.program.toBase58(), space: 397 },
     ]);
     const ok = await trade(w, u, marketId, "buy", 10n * USD);
     expect(ok.state).toBe("RECONCILED");
@@ -444,11 +445,13 @@ describe("with a database", () => {
       const accounts = decodeTx(txBase64).message.staticAccountKeys.map((k) => k.toBase58());
       return checkSimulation({ chain, wallet, txBase64, accounts, signatures: 1, rule, dollarTokens: [{ mint: USDC_MINT, decimals: 6 }, { mint: JUPUSD_MINT, decimals: 6 }] });
     };
-    const spend = (n: bigint) => [tok(ataOf(wallet, USDC_MINT), USDC_MINT, wallet, -n), tok(escrow, USDC_MINT, thief, n)];
-    const seedOrder = { side: "buy" as const, usd_micros: 25n * USD, shares_est: 0n };
+    // the venue's custody is a program-derived address (paying an ordinary wallet is an unknown recipient, see fees.test.ts)
+    const custody = PublicKey.findProgramAddressSync([Buffer.from("custody")], program)[0].toBase58();
+    const spend = (n: bigint) => [tok(ataOf(wallet, USDC_MINT), USDC_MINT, wallet, -n), tok(escrow, USDC_MINT, custody, n)];
+    const seedOrder = { side: "buy" as const, usd_micros: 25n * USD, shares_est: 0n, venue_id: "pm_amm" as const };
     for (const kind of ["crew_create", "liquidity"] as const) {
       const rule = spendRule({ ...seedOrder, quote: { kind, venueMarketDbId: "", slippageBps: 0 } });
-      expect(rule).toEqual({ label: kind, maxDollarOut: 25n * USD });
+      expect(rule).toMatchObject({ label: kind, maxDollarOut: 25n * USD, maxToWallets: 0n });
       expect((await check(rule, spend(25n * USD))).ok).toBe(true);
       expect(await check(rule, spend(25n * USD + 1n))).toMatchObject({ ok: false, violation: true });
     }

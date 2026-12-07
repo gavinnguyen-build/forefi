@@ -12,6 +12,7 @@ import { QuoteService } from "./quote.js";
 import type { Cache, Publisher } from "./realtime.js";
 import { RedeemService } from "./redeem.js";
 import type { Picker } from "./router-client.js";
+import type { AuthoritySigner } from "./signer/authority.js";
 import type { SignerSet } from "./signer/types.js";
 import { type SwapProvider, SweepService } from "./sweep.js";
 import { WithdrawService } from "./withdraw.js";
@@ -31,6 +32,8 @@ export interface ServiceDeps {
   defaultPerTradeMicros: bigint;
   defaultPerDayMicros: bigint;
   timing: Timing;
+  /** Forefi's pm-AMM market authority (env PM_AMM_RESOLVER_KEY); null = not configured. */
+  authority?: AuthoritySigner | null;
 }
 
 export interface Services {
@@ -61,10 +64,11 @@ export function createServices(d: ServiceDeps): Services {
     defaultPerTradeMicros: d.defaultPerTradeMicros,
     defaultPerDayMicros: d.defaultPerDayMicros,
     timing: d.timing,
+    authority: d.authority ?? null,
   });
   const direct = new DirectExec({ pool: d.pool, signers: d.signers, timing: d.timing });
   const withdraw = new WithdrawService({ pool: d.pool, chain: d.chains.mainnet, balance, publisher: d.publisher, pollMs: d.timing.pollMs, confirmWaitMs: Math.min(d.timing.confirmTimeoutMs, 20_000) });
-  const crew = new CrewService({ pool: d.pool, adapters: d.adapters, balance, machine, direct, chains: d.chains, pmAmmCluster: d.pmAmmCluster });
+  const crew = new CrewService({ pool: d.pool, adapters: d.adapters, balance, machine, direct, chains: d.chains, pmAmmCluster: d.pmAmmCluster, authority: d.authority ?? null });
   const redeem = new RedeemService({ pool: d.pool, adapters: d.adapters, direct, chains: d.chains, balance, publisher: d.publisher, pmAmmCluster: d.pmAmmCluster });
   const sweep = new SweepService({ payoutTokens, pool: d.pool, balance, direct, swap: d.swap, chain: d.chains.mainnet, publisher: d.publisher });
   const chart = new ChartService(d.pool, d.adapters);

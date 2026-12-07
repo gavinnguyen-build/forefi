@@ -3,7 +3,7 @@ import { regionBlocked } from "../src/adapters.js";
 import { downsample, toChance } from "../src/chart.js";
 import { onchainName } from "../src/crew.js";
 import { encodeJson, parseMicros, reviveJson, rowToWire } from "../src/json.js";
-import { checkOneTapLimits } from "../src/limits.js";
+import { checkOneTapLimits, marketOrderBounds, orderSizeProblem } from "../src/limits.js";
 import { applyBuy, applySell, avgPrice, costBasisOf, EMPTY_POSITION } from "../src/positions.js";
 import { quoteExpiry } from "../src/quote.js";
 import { pickLocal, type PickCandidate } from "../src/router-client.js";
@@ -162,5 +162,22 @@ describe("helpers", () => {
     expect(quoteExpiry(now + 1, now).getTime()).toBe(now + 5_000);
     expect(quoteExpiry(now + 600_000, now).getTime()).toBe(now + 60_000);
     expect(quoteExpiry(now / 1000 + 30, now).getTime()).toBe(now + 30_000);
+  });
+});
+
+describe("market size bounds (markets.meta)", () => {
+  it("reads integer micros only", () => {
+    expect(marketOrderBounds({ minUsdMicros: "5000000", maxUsdMicros: "1000000000" })).toEqual({ min: 5n * USD, max: 1000n * USD });
+    expect(marketOrderBounds({ minUsdMicros: "5.5" })).toEqual({});
+    expect(marketOrderBounds(null)).toEqual({});
+  });
+  it("says what is wrong in plain words", () => {
+    const meta = { minUsdMicros: "5000000", maxUsdMicros: "1000000000" };
+    expect(orderSizeProblem(5n * USD, meta)).toBeNull();
+    expect(orderSizeProblem(1000n * USD, meta)).toBeNull();
+    expect(orderSizeProblem(5n * USD - 1n, meta)).toBe("Minimum is $5 for this market.");
+    expect(orderSizeProblem(1000n * USD + 1n, meta)).toBe("Maximum is $1000 for this market.");
+    expect(orderSizeProblem(2_500_000n, { minUsdMicros: "2510000" })).toBe("Minimum is $2.51 for this market.");
+    expect(orderSizeProblem(1n, {})).toBeNull();
   });
 });

@@ -31,16 +31,26 @@ export function createPrivySigning(cfg: { appId: string; appSecret: string; auth
   };
 }
 
-/** Signs through the signer the user added to their embedded wallet (one-tap trading). */
+export const ONE_TAP_OFF = "one-tap with real money is off (ONE_TAP_REAL_MONEY)";
+
+/**
+ * Signs through the signer the user added to their embedded wallet (one-tap trading).
+ * Does nothing unless `realMoney` is on (config ONE_TAP_REAL_MONEY, default off).
+ */
 export class PrivySigner implements Signer {
   readonly name = "privy";
+  private readonly realMoney: boolean;
   constructor(
     private readonly db: Queryable,
     private readonly privy: PrivySigning,
     private readonly lookup: LookupResolver,
-  ) {}
+    opts: { realMoney: boolean } = { realMoney: false },
+  ) {
+    this.realMoney = opts.realMoney === true;
+  }
 
   async canSign(userId: string): Promise<CanSign> {
+    if (!this.realMoney) return { ok: false, reason: ONE_TAP_OFF };
     const grant = await getActiveGrant(this.db, userId);
     if (!grant) return { ok: false, reason: "no active one-tap grant" };
     const wallet = await getWallet(this.db, userId);
@@ -49,6 +59,7 @@ export class PrivySigner implements Signer {
   }
 
   async sign(userId: string, wallet: string, txBase64: string, allowlist: readonly string[]): Promise<string> {
+    if (!this.realMoney) throw new SignerUnavailable(ONE_TAP_OFF);
     await guardTransaction(this.db, this.lookup, this.name, userId, wallet, txBase64, allowlist);
     // Checked again here, at signing time: a revoked or expired grant must never sign.
     if (!(await getActiveGrant(this.db, userId))) throw new SignerUnavailable("no active one-tap grant");

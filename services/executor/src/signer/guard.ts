@@ -11,13 +11,25 @@
  *    one mint, at most `rule.maxOtherOut` units);
  *  - no token account of the user may change owner, gain or widen a delegate,
  *    change its close authority, or be closed while it holds a balance;
- *  - the wallet's SOL may drop only by fees plus rent of accounts the transaction creates,
- *    and the wallet account itself must stay a plain system account.
+ *  - the wallet's SOL may drop only by the network fee (base fee per signature + the
+ *    priority fee the transaction itself sets) plus the rent of the accounts it
+ *    creates — each account's rent capped by its size, at most `maxNewAccounts`
+ *    accounts and `maxRentLamports` in total — and the wallet account itself must
+ *    stay a plain system account;
+ *  - unknown recipients: a token account of an ordinary wallet (an on-curve key that
+ *    is not the user) may receive dollars only up to `maxToWallets` (a known fee
+ *    recipient such as the pm-AMM market creator) and never any of the token that
+ *    leaves the user; an ordinary wallet's SOL account may receive nothing. This
+ *    holds however small the amount and however large the order's budget.
+ *    Program-owned custody (escrows, vaults, pool and fee PDAs: off-curve owners)
+ *    may receive funds within the budget.
  *
- * Anything else — including a simulation that fails or cannot run — refuses.
+ * The per-venue / per-kind fee bands live in fees.ts. Anything else — including a
+ * simulation that fails or cannot run — refuses.
  */
 import { PublicKey } from "@solana/web3.js";
 import type { AccountState, Chain } from "../chain.js";
+import { completeRule, LAMPORTS_PER_BYTE_CAP } from "./fees.js";
 import { MAX_PRIORITY_FEE_LAMPORTS, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "./inspect.js";
 
 export interface DollarToken {
@@ -33,14 +45,29 @@ export interface SpendRule {
   maxDollarOut: bigint;
   /** Most of ONE non-dollar token (the position being sold / redeemed) that may leave, in its base units. */
   maxOtherOut?: bigint;
+  /** Venue the transaction is for (fees.ts table). */
+  venue?: string;
+  /** Most dollars (micros) that may land in token accounts of ordinary wallets other than the user. Default 0. */
+  maxToWallets?: bigint;
+  /** Most accounts the transaction may create at the user's expense. Default from fees.ts. */
+  maxNewAccounts?: number;
+  /** Most rent (lamports) the user may fund for those accounts, in total. Default from fees.ts. */
+  maxRentLamports?: bigint;
 }
 
 export const NO_SPEND = (label: string): SpendRule => ({ label, maxDollarOut: 0n });
 
 /** Base fee per signature. */
-const LAMPORTS_PER_SIGNATURE = 5_000n;
-/** Rent counted for one account the transaction creates (≈ 2.8 KB); more than that is not rent. */
-const MAX_RENT_PER_ACCOUNT = 20_000_000n;
+export const LAMPORTS_PER_SIGNATURE = 5_000n;
+
+/** True for an ordinary key (a wallet someone holds the secret of); false for a program-derived address. */
+export function isWallet(address: string): boolean {
+  try {
+    return PublicKey.isOnCurve(new PublicKey(address).toBytes());
+  } catch {
+    return true; // unparseable → treat as a stranger
+  }
+}
 
 interface TokenAccount {
   mint: string;
@@ -76,6 +103,8 @@ export interface SimulationCheck {
   /** Every account of the transaction (Inspection.accounts). */
   accounts: string[];
   signatures: number;
+  /** Priority fee the transaction sets when the user pays the network fee (Inspection.priorityFeeLamports). Capped. */
+  priorityFeeLamports?: bigint;
   rule: SpendRule;
   dollarTokens: readonly DollarToken[];
 }
@@ -84,6 +113,7 @@ export type SimulationVerdict = { ok: true } | { ok: false; reason: string; /** 
 
 export async function checkSimulation(c: SimulationCheck): Promise<SimulationVerdict> {
   const bad = (reason: string): SimulationVerdict => ({ ok: false, reason, violation: true });
+  const rule = completeRule(c.rule);
   const accounts = [...new Set(c.accounts)];
   let before: (AccountState | null)[];
   let after: (AccountState | null)[];
@@ -96,6 +126,10 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
 
   const net = new Map<string, bigint>();
   let rent = 0n;
+  let newAccounts = 0;
+  /** What token accounts of other ordinary wallets received, by mint. */
+  const toWallets = new Map<string, bigint>();
+  let solToWallets: string | null = null;
   for (const [i, address] of accounts.entries()) {
     const pre = before[i] ?? null;
     const post = after[i] ?? null;
@@ -105,8 +139,15 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
       if (!pre && post && post.owner !== SYSTEM_PROGRAM) return bad("the wallet account itself is changed");
       continue;
     }
-    // Rent of accounts this transaction creates (token accounts, venue order accounts…). A new plain system account is a transfer, not rent.
-    if (!pre && post && post.owner !== SYSTEM_PROGRAM) rent += post.lamports < MAX_RENT_PER_ACCOUNT ? post.lamports : MAX_RENT_PER_ACCOUNT;
+    // Rent of accounts this transaction creates (token accounts, venue order accounts…), each capped by its size.
+    // Lamports above that cap are not rent. A new plain system account is a transfer, not rent.
+    if (!pre && post && post.owner !== SYSTEM_PROGRAM) {
+      const cap = (128n + BigInt(post.data.length)) * LAMPORTS_PER_BYTE_CAP;
+      rent += post.lamports < cap ? post.lamports : cap;
+      newAccounts++;
+    }
+    // SOL landing in an ordinary wallet other than the user's: a transfer to a stranger, never a fee.
+    if (post && post.owner === SYSTEM_PROGRAM && post.data.length === 0 && post.lamports > (pre?.lamports ?? 0n) && isWallet(address)) solToWallets ??= address;
 
     const p = parseTokenAccountData(pre);
     const q = parseTokenAccountData(post);
@@ -124,6 +165,10 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
       // Newly the user's: must come without strings attached.
       if (q.delegate || q.closeAuthority) return bad(`token account ${address} arrives with a delegate or close authority`);
       add(q.mint, q.amount);
+    } else if (q && isWallet(q.owner)) {
+      // Someone else's ordinary wallet: remember what it received.
+      const gained = q.amount - (p && p.mint === q.mint && p.owner === q.owner ? p.amount : 0n);
+      if (gained > 0n) toWallets.set(q.mint, (toWallets.get(q.mint) ?? 0n) + gained);
     }
   }
 
@@ -144,9 +189,9 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
       dollarOut -= delta < 0n ? -((-delta + unit - 1n) / unit) : delta / unit;
     }
   }
-  if (dollarOut > c.rule.maxDollarOut) return bad(`the user's dollar tokens shrink by ${dollarOut}, allowed ${c.rule.maxDollarOut}`);
+  if (dollarOut > rule.maxDollarOut) return bad(`the user's dollar tokens shrink by ${dollarOut}, allowed ${rule.maxDollarOut}`);
   if (others.length > 0) {
-    const allowed = c.rule.maxOtherOut ?? 0n;
+    const allowed = rule.maxOtherOut ?? 0n;
     if (others.length > 1 || allowed <= 0n || others[0]!.out > allowed) {
       return bad(`${others.map((o) => `${o.out} of token ${o.mint}`).join(" and ")} would leave the user's accounts, allowed ${allowed} of one token`);
     }
@@ -155,8 +200,26 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
   const w = accounts.indexOf(c.wallet);
   const solBefore = before[w]?.lamports ?? 0n;
   const solAfter = after[w]?.lamports ?? 0n;
-  const solAllowed = LAMPORTS_PER_SIGNATURE * BigInt(c.signatures) + MAX_PRIORITY_FEE_LAMPORTS + rent;
+  if (newAccounts > rule.maxNewAccounts) return bad(`the transaction creates ${newAccounts} accounts at the user's expense, allowed ${rule.maxNewAccounts}`);
+  if (rent > rule.maxRentLamports) rent = rule.maxRentLamports;
+  const priority = c.priorityFeeLamports ?? 0n;
+  const solAllowed = LAMPORTS_PER_SIGNATURE * BigInt(c.signatures) + (priority < MAX_PRIORITY_FEE_LAMPORTS ? priority : MAX_PRIORITY_FEE_LAMPORTS) + rent;
   if (solBefore - solAfter > solAllowed) return bad(`the wallet's SOL drops by ${solBefore - solAfter} lamports, allowed ${solAllowed}`);
+
+  // Unknown recipients — checked after the amounts, and refused whatever the size.
+  if (solToWallets) return bad(`SOL goes to ${solToWallets}, a wallet that is not the user's`);
+  let dollarsToWallets = 0n;
+  for (const [mint, gained] of toWallets) {
+    const decimals = dollars.get(mint);
+    if (decimals === undefined) {
+      if (others.some((o) => o.mint === mint)) return bad(`the user's token ${mint} goes to a wallet that is not the user's`);
+      continue; // a token the user never had (e.g. a venue minting to its own keeper)
+    }
+    dollarsToWallets += decimals >= 6 ? (gained + 10n ** BigInt(decimals - 6) - 1n) / 10n ** BigInt(decimals - 6) : gained * 10n ** BigInt(6 - decimals);
+  }
+  if (dollarsToWallets > rule.maxToWallets) {
+    return bad(`${dollarsToWallets} dollar micros go to a wallet that is not the user's (unknown recipient), allowed ${rule.maxToWallets}`);
+  }
 
   return { ok: true };
 }

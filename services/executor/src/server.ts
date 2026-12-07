@@ -151,7 +151,7 @@ export function createApp(d: AppDeps): Server {
     return { eventId: r.eventId, marketIds: r.marketIds, order: serializeOrder(r.order) };
   });
 
-  add("POST", `/internal/crew/markets/${ID}/resolve`, ({ params, body }) => d.crew.resolve(uuid(params[0], "marketId"), outcome(body.outcome)));
+  add("POST", `/internal/crew/markets/${ID}/resolve`, ({ params, body }) => d.crew.resolve(uuid(params[0], "marketId"), body.outcome === "cancel" ? "cancel" : outcome(body.outcome)));
 
   add("GET", `/internal/crew/markets/${ID}/liquidity`, ({ params, query }) => d.crew.liquidityQuote(uuid(params[0], "marketId"), micros(query.get("usd"), "usd")));
 

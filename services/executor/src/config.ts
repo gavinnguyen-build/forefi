@@ -72,6 +72,12 @@ export interface Config {
   solanaDevnetRpcUrl: string;
   pmAmmCluster: "devnet" | "mainnet";
   privy?: { appId: string; appSecret: string; authorizationPrivateKey: string };
+  /**
+   * ONE_TAP_REAL_MONEY (default off): only when on may the Privy session signer sign for users.
+   * Off → every user order goes to NEEDS_SIGNATURE (on-device). The dev keypair signer is unaffected.
+   * Stays off until every scripts/smoke step has passed (scripts/smoke/README.md).
+   */
+  oneTapRealMoney: boolean;
   devSignerKeypairPath?: string;
   jupiterApiKey?: string;
   defaultSlippageBps: number;
@@ -80,6 +86,11 @@ export interface Config {
   defaultPerTradeMicros: bigint;
   defaultPerDayMicros: bigint;
   timing: Timing;
+}
+
+/** Same truthy spellings as pydantic's bool (apps/api settings): 1, true, yes, on, t, y. Anything else is off. */
+export function envFlag(v: string | undefined): boolean {
+  return ["1", "true", "yes", "on", "t", "y"].includes((v ?? "").trim().toLowerCase());
 }
 
 function opt(v: string | undefined): string | undefined {
@@ -115,10 +126,11 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     routerUrl: opt(env.ROUTER_URL),
     solanaRpcUrl: opt(env.SOLANA_RPC_URL) ?? "https://api.mainnet-beta.solana.com",
     solanaDevnetRpcUrl: opt(env.SOLANA_DEVNET_RPC_URL) ?? "https://api.devnet.solana.com",
-    pmAmmCluster: opt(env.PM_AMM_CLUSTER) === "mainnet" ? "mainnet" : "devnet",
+    pmAmmCluster: opt(env.PM_AMM_CLUSTER) === "mainnet" || opt(env.PM_AMM_CLUSTER) === "mainnet-beta" ? "mainnet" : "devnet",
     privy: appId && appSecret && authKey ? { appId, appSecret, authorizationPrivateKey: authKey } : undefined,
+    oneTapRealMoney: envFlag(env.ONE_TAP_REAL_MONEY),
     devSignerKeypairPath: opt(env.FOREFI_DEV_SIGNER_KEYPAIR),
-    jupiterApiKey: opt(env.JUPITER_API_KEY),
+    jupiterApiKey: opt(env.JUP_API_KEY) ?? opt(env.JUPITER_API_KEY),
     defaultSlippageBps: Number(opt(env.DEFAULT_SLIPPAGE_BPS) ?? 200),
     forefiFeeBps: 0,
     defaultPerTradeMicros: 250_000_000n,

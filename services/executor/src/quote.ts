@@ -3,6 +3,7 @@ import { type Adapters, regionBlocked } from "./adapters.js";
 import { getMarket, getPosition, getUser, getVerifiedSiblings, getWallet, insertQuote, type MarketRow, marketRef, type Queryable, type QuoteRow } from "./db.js";
 import { ApiError, invalid, notFound } from "./errors.js";
 import { rowToWire } from "./json.js";
+import { orderSizeProblem } from "./limits.js";
 import { costBasisOf } from "./positions.js";
 import type { PickCandidate, Picker } from "./router-client.js";
 import { quoteErrorBody } from "./venue-errors.js";
@@ -39,7 +40,13 @@ export interface QuoteDeps {
 }
 
 /** Typical time until the shares show up, per venue (keeper-filled venues are slower). */
-const ETA_SECONDS: Record<VenueId, number> = { jupiter: 15, world: 5, pm_amm: 3, dflow: 10 };
+const ETA_SECONDS: Record<VenueId, number> = { jupiter: 15, world: 5, pm_amm: 3 };
+
+/** True when the venue could not quote with the user's wallet and estimated its fee instead. */
+function feeEstimated(row: QuoteRow): boolean {
+  const vq = row.payload.venueQuote as { payload?: { feeEstimated?: unknown } } | undefined;
+  return vq?.payload?.feeEstimated === true;
+}
 
 function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((ok, fail) => {
@@ -79,6 +86,11 @@ export class QuoteService {
     if (!user) throw notFound("User");
     if (!market) throw notFound("Market");
     if (!isMarketOpen(market)) throw new ApiError("market_closed", "This market is closed");
+    // The Buy sheet blocks outside the market's bounds first; this is the backstop (venues refuse too).
+    if (input.side === "buy") {
+      const problem = orderSizeProblem(input.usd!, market.meta);
+      if (problem) throw invalid(problem);
+    }
 
     // A held position pins the venue: sells always go back to it, and adding to
     // it stays there too so a position never spans two venues.
@@ -96,6 +108,7 @@ export class QuoteService {
     for (const m of [market, ...siblings]) {
       if (held && m.venue_id !== held.venue_id) continue;
       if (!m.venue_enabled || !isMarketOpen(m)) continue;
+      if (input.side === "buy" && orderSizeProblem(input.usd!, m.meta)) continue;
       const adapter = adapters[m.venue_id];
       if (!adapter) continue;
       if (candidates.some((c) => c.adapter.id === adapter.id)) continue;
@@ -181,8 +194,9 @@ export class QuoteService {
       payout: row.shares, // $1 per share, both 6 decimals
       etaSeconds: ETA_SECONDS[row.venue_id] ?? 10,
       // Plain words only — never a venue, chain or token name (CLAUDE.md #10).
+      // The fee is already inside `usd`/`shares` (all-in). Without a wallet the venue estimates it.
       breakdown: [
-        { label: "Trading fee", amount: row.fee_micros },
+        { label: feeEstimated(row) ? "Trading fee (estimated)" : "Trading fee", amount: row.fee_micros },
         { label: "Forefi fee", amount: bps(row.usd_micros, BigInt(this.d.forefiFeeBps)) },
       ],
     };

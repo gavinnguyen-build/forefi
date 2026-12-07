@@ -102,7 +102,7 @@ export class GuardedSigner {
     };
     const res = await inspectTransaction(req.txBase64, { wallet: req.wallet, allowlist: req.allowlist, lookup: this.g.lookup });
     if (!res.ok || !res.accounts) return refuse(res.reason ?? "not allowed", res.programs, false);
-    const sim = await checkSimulation({ chain: req.chain, wallet: req.wallet, txBase64: req.txBase64, accounts: res.accounts, signatures: res.signatures ?? 1, rule: req.rule, dollarTokens: this.g.dollarTokens });
+    const sim = await checkSimulation({ chain: req.chain, wallet: req.wallet, txBase64: req.txBase64, accounts: res.accounts, signatures: res.signatures ?? 1, priorityFeeLamports: res.priorityFeeLamports ?? 0n, rule: req.rule, dollarTokens: this.g.dollarTokens });
     if (!sim.ok) return refuse(sim.reason, res.programs, sim.violation);
     return this.inner.sign(req.userId, req.wallet, req.txBase64, req.allowlist);
   }

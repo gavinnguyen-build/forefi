@@ -3,13 +3,16 @@ import { type CreateMarketReq, formatUsd, type LiquidityQuote, type Outcome } fr
 import { type Adapters, crewOf } from "./adapters.js";
 import type { BalanceService } from "./balance.js";
 import { type Chains, chainForVenue } from "./chain.js";
-import { buildCrew } from "./crew-core.js";
+import { buildCrew, crewLegs } from "./crew-core.js";
 import { type CrewParams, getMarket, getOrderByKey, getPmAmmMarket, getUser, getWallet, insertOrder, marketRef, type OrderRow, type Pool, withTx } from "./db.js";
 import type { DirectExec } from "./direct.js";
 import { ApiError, invalid, notFound } from "./errors.js";
+import { PreflightError } from "./chain.js";
 import { parseMicros } from "./json.js";
 import type { OrderMachine } from "./orders.js";
+import { type AuthoritySigner, AuthorityRefused } from "./signer/authority.js";
 import { NO_SPEND } from "./signer/guard.js";
+import { signatureOrNull } from "./tx.js";
 import { isMarketOpen } from "./quote.js";
 
 export interface CrewDeps {
@@ -20,7 +23,12 @@ export interface CrewDeps {
   direct: DirectExec;
   chains: Chains;
   pmAmmCluster: "devnet" | "mainnet";
+  /** Forefi's pm-AMM market authority (docs/DECISIONS.md D1). null = legacy: the creator is the authority. */
+  authority?: AuthoritySigner | null;
 }
+
+/** What the keeper asks for: an outcome, or cancel (group → every leg NO; standalone → NO, as the rules say). */
+export type SettleAction = Outcome | "cancel";
 
 /** The on-chain name is at most 64 bytes; cut on a character boundary. */
 export function onchainName(question: string): string {
@@ -90,7 +98,7 @@ export class CrewService {
     // Built first: the rows below carry the addresses the venue derived.
     let build;
     try {
-      build = await buildCrew(crew, wallet.address, params);
+      build = await buildCrew(crew, wallet.address, params, this.d.authority?.publicKey);
     } catch (err) {
       console.error("[executor] crew build:", err instanceof Error ? err.message : err);
       throw new ApiError("unavailable", "Couldn't open this market. Try again.");
@@ -121,9 +129,9 @@ export class CrewService {
         const marketId = m.rows[0]!.id;
         marketIds.push(marketId);
         await db.query(
-          `insert into pm_amm_markets (market_id, creator_id, onchain_address, seed_micros, initial_price_bps, resolution_mode, resolution_detail, bond_micros, invited)
-           values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::uuid[])`,
-          [marketId, userId, address, perMarketSeed.toString(), initialPriceBps, req.settledBy?.kind === "price_feed" ? "oracle" : "source", JSON.stringify({ settledBy: req.settledBy ?? null, resultBy: req.resultBy ?? null, yesIf: req.yesIf ?? null }), bond.toString(), tagged],
+          `insert into pm_amm_markets (market_id, creator_id, onchain_address, seed_micros, initial_price_bps, resolution_mode, resolution_detail, bond_micros, invited, authority)
+           values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::uuid[], $10)`,
+          [marketId, userId, address, perMarketSeed.toString(), initialPriceBps, req.settledBy?.kind === "price_feed" ? "oracle" : "source", JSON.stringify({ settledBy: req.settledBy ?? null, resultBy: req.resultBy ?? null, yesIf: req.yesIf ?? null }), bond.toString(), tagged, this.d.authority?.publicKey ?? wallet.address],
         );
       }
       const crewParams: CrewParams = { ...params, marketIds };
@@ -138,7 +146,10 @@ export class CrewService {
         sharesEst: 0n,
         venueId: "pm_amm",
         meta: { kind: "crew_create", venueMarketDbId: marketIds[0]!, slippageBps: 0, crew: crewParams, built: { venueOrderId: build.built.venueOrderId, payload: build.built.payload } },
-        legs: build.built.txs.map((t) => ({ step: "create", label: t.label, tx: t.base64, submitVia: t.submitVia ?? "rpc", venue_order_id: build.built.venueOrderId, at: new Date().toISOString() })),
+        legs: crewLegs(
+          build.built.txs.map((t) => ({ step: "create", label: t.label, tx: t.base64, submitVia: t.submitVia ?? "rpc", venue_order_id: build.built.venueOrderId, at: new Date().toISOString() })),
+          this.d.authority?.publicKey,
+        ),
       });
       return row!;
     });
@@ -146,39 +157,105 @@ export class CrewService {
   }
 
   /**
-   * POST /internal/crew/markets/:marketId/resolve — keepers call this after the
-   * off-chain dispute window. Only the creator (market authority) can sign it.
+   * POST /internal/crew/markets/:marketId/resolve {outcome: "yes"|"no"|"cancel"} — called by the
+   * resolver keeper once it has decided (Pyth price, dispute window, expiry). Markets opened with
+   * Forefi's market authority are signed here with that key (the only place that holds it);
+   * older markets whose authority is the creator still go through the creator's one-tap signer.
    */
-  resolve(marketId: string, outcome: Outcome): Promise<{ tx: string }> {
+  resolve(marketId: string, action: SettleAction): Promise<{ tx: string }> {
     const running = this.resolving.get(marketId);
     if (running) return running;
-    const p = this.doResolve(marketId, outcome).finally(() => this.resolving.delete(marketId));
+    const p = this.doResolve(marketId, action).finally(() => this.resolving.delete(marketId));
     this.resolving.set(marketId, p);
     return p;
   }
 
-  private async doResolve(marketId: string, outcome: Outcome): Promise<{ tx: string }> {
+  private async doResolve(marketId: string, action: SettleAction): Promise<{ tx: string }> {
     const { pool } = this.d;
     const { crew, adapter } = this.crew();
     const [market, pm] = await Promise.all([getMarket(pool, marketId), getPmAmmMarket(pool, marketId)]);
     if (!market || !pm || market.venue_id !== "pm_amm") throw notFound("Market");
     if (pm.resolved_tx) return { tx: pm.resolved_tx };
     if (market.close_time && market.close_time.getTime() > Date.now()) throw new ApiError("invalid", "Trading hasn't stopped yet");
+    const chain = chainForVenue(this.d.chains, "pm_amm", this.d.pmAmmCluster);
+    const authority = this.d.authority;
+    if (authority && pm.authority === authority.publicKey) {
+      const tx = await this.settleWithAuthority(authority, marketId, marketRef(market), action, chain);
+      await pool.query("update pm_amm_markets set outcome = $2, resolved_tx = $3 where market_id = $1", [marketId, action === "cancel" ? "no" : action, tx]);
+      return { tx };
+    }
+    if (action === "cancel") throw new ApiError("invalid", "This market can only be resolved by its creator");
     const wallet = await getWallet(pool, pm.creator_id);
     if (!wallet) throw notFound("Wallet");
-    const built = await crew.buildResolve(marketRef(market), outcome, wallet.address);
+    const built = await crew.buildResolve(marketRef(market), action, wallet.address);
     const tx = await this.d.direct.run({
       userId: pm.creator_id,
       wallet: wallet.address,
       built,
       adapter,
-      chain: chainForVenue(this.d.chains, "pm_amm", this.d.pmAmmCluster),
+      chain,
       rule: NO_SPEND("resolve"),
       action: "crew_resolve_sent",
-      detail: { marketId, outcome },
+      detail: { marketId, outcome: action },
     });
-    await pool.query("update pm_amm_markets set outcome = $2, resolved_tx = $3 where market_id = $1", [marketId, outcome, tx]);
+    await pool.query("update pm_amm_markets set outcome = $2, resolved_tx = $3 where market_id = $1", [marketId, action, tx]);
     return { tx };
+  }
+
+  /**
+   * Builds, signs with the market authority (allowlist-checked in signer/authority.ts), records
+   * the signature, THEN broadcasts — one transaction at a time. Safe to call again after a crash:
+   * whatever already landed is skipped by the venue builder (it reads the chain), and a market the
+   * chain already shows as settled returns the last recorded signature.
+   */
+  private async settleWithAuthority(authority: AuthoritySigner, marketId: string, ref: ReturnType<typeof marketRef>, action: SettleAction, chain: ReturnType<typeof chainForVenue>): Promise<string> {
+    const { pool } = this.d;
+    const { crew } = this.crew();
+    let built;
+    try {
+      if (action === "cancel") {
+        built = crew.buildCancelGroup ? await crew.buildCancelGroup(ref, authority.publicKey).catch((e: unknown) => (reasonOf(e) === "not_group" ? null : Promise.reject(e))) : null;
+        // A standalone market has no cancel instruction: the market rules say it resolves NO.
+        built ??= await crew.buildResolve(ref, "no", authority.publicKey);
+      } else {
+        built = await crew.buildResolve(ref, action, authority.publicKey);
+      }
+    } catch (e) {
+      if (reasonOf(e) === "already_resolved") {
+        const r = await pool.query<{ sig: string | null }>("select settle_sigs[array_length(settle_sigs, 1)] as sig from pm_amm_markets where market_id = $1", [marketId]);
+        const last = r.rows[0]?.sig;
+        if (last) return last;
+        throw new ApiError("invalid", "This market is already settled");
+      }
+      throw e;
+    }
+    let last = "";
+    for (const t of built.txs) {
+      let signed: string;
+      try {
+        signed = authority.sign(t.base64, "settle");
+      } catch (e) {
+        if (e instanceof AuthorityRefused) {
+          await insertAuditSafe(pool, "authority_refused", { marketId, reason: e.reason, label: t.label });
+          throw new ApiError("unavailable", "This market can't be settled automatically");
+        }
+        throw e;
+      }
+      const sig = signatureOrNull(signed);
+      if (!sig) throw new ApiError("unavailable", "This market can't be settled automatically");
+      // Recorded before the broadcast (CLAUDE.md #6).
+      await pool.query("update pm_amm_markets set settle_sigs = array_append(settle_sigs, $2) where market_id = $1", [marketId, sig]);
+      await insertAuditSafe(pool, "crew_settle_sent", { marketId, action, signature: sig, label: t.label, authority: authority.publicKey });
+      try {
+        await chain.sendRaw(signed);
+      } catch (e) {
+        if (e instanceof PreflightError) throw new ApiError("unavailable", "The transaction didn't go through");
+        throw e;
+      }
+      await this.d.direct.confirm(chain, sig);
+      last = sig;
+    }
+    return last;
   }
 
   /** GET /internal/crew/markets/:marketId/liquidity?usd= */
@@ -231,4 +308,13 @@ export class CrewService {
     });
     return this.d.machine.kick(order);
   }
+}
+
+function reasonOf(e: unknown): string | undefined {
+  const d = (e as { details?: { reason?: unknown } } | null)?.details;
+  return typeof d?.reason === "string" ? d.reason : undefined;
+}
+
+async function insertAuditSafe(pool: Pool, action: string, detail: Record<string, unknown>): Promise<void> {
+  await pool.query("insert into audit_log (actor, action, detail) values ('executor', $1, $2::jsonb)", [action, JSON.stringify(detail)]);
 }

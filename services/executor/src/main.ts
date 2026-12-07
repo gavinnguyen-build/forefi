@@ -9,9 +9,8 @@ import { startWorker } from "./orders.js";
 import { connectRedis, MemoryBus, RedisBus } from "./realtime.js";
 import { RouterClient } from "./router-client.js";
 import { createApp } from "./server.js";
-import { createDevSigner } from "./signer/dev.js";
-import { createPrivySigning, PrivySigner } from "./signer/privy.js";
-import type { Signer } from "./signer/types.js";
+import { AuthoritySigner, loadAuthorityKeypair } from "./signer/authority.js";
+import { backendSigners } from "./signer/select.js";
 import { SignerSet } from "./signer/types.js";
 import { JupiterSwap } from "./sweep.js";
 
@@ -27,14 +26,20 @@ async function main(): Promise<void> {
   const { adapters, error: adapterError } = await loadAdapters();
   if (adapterError) console.warn(`[executor] venue adapters failed to load — trading routes will answer "unavailable": ${adapterError}`);
 
-  const signers: Signer[] = [];
-  const dev = createDevSigner(pool, lookup, config);
-  if (dev) {
-    signers.push(dev);
-    console.warn(`[executor] DEV signer enabled for wallet ${dev.publicKey} (never in production)`);
-  }
-  if (config.privy) signers.push(new PrivySigner(pool, createPrivySigning(config.privy), lookup));
+  const { signers, notes } = backendSigners(config, pool, lookup);
+  for (const n of notes) console.warn(`[executor] ${n}`);
   const signerSet = new SignerSet(signers, { db: pool, lookup, dollarTokens: dollarTokensOf(adapters) });
+
+  // Forefi's pm-AMM market authority (docs/DECISIONS.md D1). Read once, then removed from the
+  // environment so nothing later (child processes, error dumps) can see it. Never logged.
+  let authority: AuthoritySigner | null = null;
+  if (process.env.PM_AMM_RESOLVER_KEY?.trim()) {
+    authority = new AuthoritySigner(loadAuthorityKeypair(process.env.PM_AMM_RESOLVER_KEY));
+    delete process.env.PM_AMM_RESOLVER_KEY;
+    console.log(`[executor] pm-AMM market authority ${authority.publicKey} (${config.pmAmmCluster})`);
+  } else {
+    console.warn("[executor] PM_AMM_RESOLVER_KEY not set: new crew markets use the creator as authority (no keeper resolution)");
+  }
 
   const redis = config.redisUrl ? connectRedis(config.redisUrl) : null;
   const bus = redis ? new RedisBus(redis) : new MemoryBus();
@@ -55,6 +60,7 @@ async function main(): Promise<void> {
     defaultPerTradeMicros: config.defaultPerTradeMicros,
     defaultPerDayMicros: config.defaultPerDayMicros,
     timing: config.timing,
+    authority,
   });
 
   const app = createApp({
@@ -69,16 +75,22 @@ async function main(): Promise<void> {
         bus instanceof RedisBus ? bus.ping() : Promise.resolve(false),
         router.health(),
       ]);
+      // The worker ticks every few hundred ms; a pass older than a minute means it is stuck.
+      const last = worker.lastLoopAt();
+      const loopFresh = last === null ? process.uptime() < 60 : Date.now() - last.getTime() < 60_000;
       return {
-        ok: db,
+        ok: db && loopFresh,
         service: "executor",
+        lastLoopAt: last?.toISOString() ?? null,
         env: config.env,
         db,
         redis: redisOk,
         router: routerOk ? "up" : "local-fallback",
         adapters: Object.keys(adapters),
         signers: signerSet.names,
+        oneTapRealMoney: config.oneTapRealMoney,
         pmAmmCluster: config.pmAmmCluster,
+        pmAmmAuthority: authority?.publicKey ?? null,
       };
     },
   });

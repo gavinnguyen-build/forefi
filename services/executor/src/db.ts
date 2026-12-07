@@ -139,6 +139,11 @@ export interface Leg {
   /** The transaction is on chain: funds may have left the wallet. */
   landed?: boolean;
   venue_order_id?: string;
+  /**
+   * A second required signer the executor adds AFTER the user signed (never before):
+   * "pm_amm_authority" = Forefi's pm-AMM market authority (signer/authority.ts, docs/DECISIONS.md D1).
+   */
+  cosigner?: "pm_amm_authority";
   at: string;
 }
 export interface OrderRow {
@@ -191,6 +196,8 @@ export interface PmAmmMarketRow {
   outcome: Outcome | null;
   resolved_tx: string | null;
   create_tx: string | null;
+  /** On-chain market authority (migration 0004); null on rows written before it. */
+  authority: string | null;
 }
 
 function reviveOrder(row: OrderRow): OrderRow {
@@ -514,7 +521,7 @@ export async function pendingWithdrawals(db: Queryable, userId: string): Promise
 
 // ───────────── pm-AMM ─────────────
 export async function getPmAmmMarket(db: Queryable, marketId: string): Promise<PmAmmMarketRow | null> {
-  const r = await db.query<PmAmmMarketRow>("select market_id, creator_id, onchain_address, seed_micros, outcome, resolved_tx, create_tx from pm_amm_markets where market_id = $1", [marketId]);
+  const r = await db.query<PmAmmMarketRow>("select market_id, creator_id, onchain_address, seed_micros, outcome, resolved_tx, create_tx, authority from pm_amm_markets where market_id = $1", [marketId]);
   return r.rows[0] ?? null;
 }
 

@@ -17,6 +17,8 @@ import { ApiError, notFound } from "./errors.js";
 import type { Publisher } from "./realtime.js";
 
 export const JUPITER_AGGREGATOR_V6 = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
+/** Swap API `excludeRouters` values other than Metis [DOC: api-reference/swap/order]. */
+export const NON_METIS_ROUTERS = ["jupiterz", "dflow", "okx"] as const;
 
 export interface SwapOrder {
   txBase64: string;
@@ -52,8 +54,10 @@ export class JupiterSwap implements SwapProvider {
       amount: p.amount.toString(),
       taker: p.wallet,
       slippageBps: String(p.slippageBps),
-      // Keep to the aggregator route so the program allowlist stays static.
-      excludeRouters: "jupiterz,dflow,okx",
+      // Keep to the aggregator (Metis) route so the program allowlist stays static: every other
+      // router id the Swap API documents (`jupiterz`, `dflow` = a third-party spot router, `okx`)
+      // is excluded. Not related to any prediction venue.
+      excludeRouters: NON_METIS_ROUTERS.join(","),
     });
     const res = await fetch(`${this.baseUrl}/order?${qs}`, { headers: this.headers(), signal: AbortSignal.timeout(10_000) });
     const body = (await res.json().catch(() => ({}))) as { transaction?: string | null; requestId?: string; outAmount?: string; errorMessage?: string; error?: string; signatureFeePayer?: string | null };

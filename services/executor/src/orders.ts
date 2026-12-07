@@ -12,7 +12,7 @@ import { type Adapters, crewOf, regionBlocked } from "./adapters.js";
 import type { BalanceService } from "./balance.js";
 import { type Chain, type Chains, chainForVenue, PreflightError } from "./chain.js";
 import type { Timing } from "./config.js";
-import { crewOrderFailed, crewOrderFilled, liquidityOrderFilled, rebuildCrewCreate } from "./crew-core.js";
+import { crewLegs, crewOrderFailed, crewOrderFilled, liquidityOrderFilled, rebuildCrewCreate } from "./crew-core.js";
 import {
   applyFillToPosition,
   claimOrder,
@@ -42,9 +42,11 @@ import {
 } from "./db.js";
 import { ApiError, invalid, notFound } from "./errors.js";
 import { rowToWire } from "./json.js";
-import { checkOneTapLimits } from "./limits.js";
+import { checkOneTapLimits, orderSizeProblem } from "./limits.js";
 import { isMarketOpen, type QuoteService } from "./quote.js";
 import type { Publisher } from "./realtime.js";
+import { spendRuleFor } from "./signer/fees.js";
+import { AuthorityRefused, type AuthoritySigner } from "./signer/authority.js";
 import type { SpendRule } from "./signer/guard.js";
 import { type GuardedSigner, SignerRefused, type SignerSet, SignerUnavailable, SpendViolation } from "./signer/types.js";
 import { blockhashOf, SignedTxMismatch, signatureOrNull, verifySigned } from "./tx.js";
@@ -62,6 +64,8 @@ export interface MachineDeps {
   defaultPerTradeMicros: bigint;
   defaultPerDayMicros: bigint;
   timing: Timing;
+  /** Forefi's pm-AMM market authority: co-signs crew-create legs after the user (docs/DECISIONS.md D1). */
+  authority?: AuthoritySigner | null;
 }
 
 export interface CreateOrderInput {
@@ -115,13 +119,16 @@ function toLegs(step: string, built: BuildResult): Leg[] {
 const anyLanded = (o: OrderRow) => o.legs.some((l) => l.landed);
 
 /**
- * What one transaction of this order may take from the user (signer/guard.ts).
- * Buy / crew create / add liquidity: at most the dollars the user accepted. Sell: no dollars,
- * and at most the order's shares of one position token. Applied to every transaction of the order.
+ * What one transaction of this order may take from the user (signer/guard.ts), with the
+ * venue's known fee band (signer/fees.ts). Buy / crew create / add liquidity: at most the
+ * dollars the user accepted. Sell: no dollars beyond the venue's documented fee, and at most
+ * the order's shares of one position token. Applied to every transaction of the order.
  */
-export function spendRule(o: Pick<OrderRow, "side" | "usd_micros" | "shares_est" | "quote">): SpendRule {
-  if (o.quote.kind !== "trade") return { label: o.quote.kind, maxDollarOut: o.usd_micros };
-  return o.side === "buy" ? { label: "buy", maxDollarOut: o.usd_micros } : { label: "sell", maxDollarOut: 0n, maxOtherOut: o.shares_est };
+export function spendRule(o: Pick<OrderRow, "side" | "usd_micros" | "shares_est" | "quote" | "venue_id">): SpendRule {
+  if (o.quote.kind !== "trade") return spendRuleFor(o.venue_id, o.quote.kind, { spendMicros: o.usd_micros });
+  return o.side === "buy"
+    ? spendRuleFor(o.venue_id, "buy", { spendMicros: o.usd_micros })
+    : spendRuleFor(o.venue_id, "sell", { spendMicros: 0n, baseMicros: o.usd_micros, sharesOut: o.shares_est });
 }
 
 export class OrderMachine {
@@ -145,6 +152,11 @@ export class OrderMachine {
     const adapter = adapters[quote.venue_id];
     if (!adapter) throw new ApiError("unavailable", "This market can't be traded right now");
     if (regionBlocked(adapter.regionPolicy(), user.region)) throw new ApiError("region_blocked", "Not open in your region");
+    // Backstop for the market's size bounds (Jupiter: $5 min; Forecast: $5–$1,000). The app blocks first.
+    if (quote.side === "buy") {
+      const problem = orderSizeProblem(quote.usd_micros, venueMarket.meta) ?? orderSizeProblem(quote.usd_micros, market.meta);
+      if (problem) throw invalid(problem);
+    }
 
     const order = await withTx(pool, async (db) => {
       // One order at a time per user so two taps cannot both spend the same dollars.
@@ -198,11 +210,18 @@ export class OrderMachine {
       const s = signed[n++]!;
       try {
         // Only the exact transaction the executor built is accepted.
-        verifySigned(l.tx, s, wallet.address, l.submitVia === "venue");
+        verifySigned(l.tx, s, wallet.address, l.submitVia === "venue" || !!l.cosigner);
       } catch (err) {
         throw invalid(err instanceof SignedTxMismatch ? err.message : "Signed transaction is not valid");
       }
-      return { ...l, signedTx: s, signature: signatureOrNull(s) ?? undefined, signedAt: now };
+      let full: string;
+      try {
+        full = this.cosign(l, s, wallet.address);
+      } catch (err) {
+        if (err instanceof AuthorityRefused || err instanceof SignedTxMismatch) throw invalid("Signed transaction is not valid");
+        throw err;
+      }
+      return { ...l, signedTx: full, signature: signatureOrNull(full) ?? undefined, signedAt: now };
     });
     let row: OrderRow;
     try {
@@ -382,8 +401,9 @@ export class OrderMachine {
     const generic: ApiErrorBody = { code: "unavailable", message: "Couldn't place this order. Try again." };
     try {
       if (meta.kind === "crew_create") {
-        const built = await rebuildCrewCreate(this.d.pool, this.d.adapters, o, ctx.wallet);
-        return { ok: true, legs: toLegs("create", built), meta: { ...meta, built: { venueOrderId: built.venueOrderId, payload: built.payload } } };
+        const authority = this.d.authority?.publicKey;
+        const built = await rebuildCrewCreate(this.d.pool, this.d.adapters, o, ctx.wallet, authority);
+        return { ok: true, legs: crewLegs(toLegs("create", built), authority), meta: { ...meta, built: { venueOrderId: built.venueOrderId, payload: built.payload } } };
       }
       if (meta.kind === "liquidity") {
         const crew = crewOf(this.d.adapters);
@@ -467,8 +487,10 @@ export class OrderMachine {
         // Venue-built transactions are signed as given — never altered (they may be pre-co-signed).
         signed = await picked.signer.sign({ userId: o.user_id, wallet: ctx.wallet, txBase64: leg.tx, allowlist: ctx.adapter.programIds, chain: ctx.chain, rule: spendRule(o) });
         // A venue that lands the tx itself may add the last signature at submission → partial is fine there.
-        verifySigned(leg.tx, signed, ctx.wallet, leg.submitVia === "venue");
+        verifySigned(leg.tx, signed, ctx.wallet, leg.submitVia === "venue" || !!leg.cosigner);
+        signed = this.cosign(leg, signed, ctx.wallet);
       } catch (err) {
+        if (err instanceof AuthorityRefused) return this.fail(o, { code: "unavailable", message: "Couldn't place this order. Try again." }, { reason: err.message });
         // The simulation shows this transaction taking more than the order allows: it is not offered to the device either.
         if (err instanceof SpendViolation) return this.fail(o, { code: "unavailable", message: "Couldn't place this order. Try again." }, { reason: err.message });
         if (err instanceof SignerRefused || err instanceof SignerUnavailable || err instanceof SignedTxMismatch) return this.toDevice(o, err.message);
@@ -540,6 +562,18 @@ export class OrderMachine {
       throw err; // unknown outcome → retry path looks the signature up again
     }
     return { order: row, next: "wait", delayMs: timing.pollMs };
+  }
+
+  /**
+   * Adds the second signature a leg needs (Forefi's pm-AMM market authority) — only to bytes
+   * the user has already validly signed, and only after the authority's own allowlist check.
+   */
+  private cosign(leg: Leg, userSigned: string, wallet: string): string {
+    if (!leg.cosigner) return userSigned;
+    if (!this.d.authority) throw new AuthorityRefused("market authority is not configured");
+    const full = this.d.authority.sign(userSigned, "create");
+    verifySigned(leg.tx, full, wallet, leg.submitVia === "venue");
+    return full;
   }
 
   private builtOf(o: OrderRow): BuildResult {
@@ -704,13 +738,15 @@ export class OrderMachine {
 }
 
 /** Background loop. `stop()` waits for the pass in flight. */
-export function startWorker(machine: OrderMachine, tickMs: number, extra: (() => Promise<void>)[] = []): { stop(): Promise<void> } {
+export function startWorker(machine: OrderMachine, tickMs: number, extra: (() => Promise<void>)[] = []): { stop(): Promise<void>; lastLoopAt(): Date | null } {
   let running = true;
+  let last: Date | null = null;
   const loop = (async () => {
     while (running) {
       try {
         const n = await machine.tick();
         for (const fn of extra) await fn();
+        last = new Date();
         if (n === 0) await sleep(tickMs);
         else await sleep(Math.min(tickMs, 100));
       } catch (err) {
@@ -724,5 +760,7 @@ export function startWorker(machine: OrderMachine, tickMs: number, extra: (() =>
       running = false;
       await loop;
     },
+    /** End of the last complete worker pass (health endpoint). */
+    lastLoopAt: () => last,
   };
 }

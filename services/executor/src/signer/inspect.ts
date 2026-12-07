@@ -54,6 +54,8 @@ export interface Inspection {
   accounts?: string[];
   /** When ok: how many signatures the transaction needs. */
   signatures?: number;
+  /** When ok: priority fee (lamports) the user pays as fee payer; 0 when someone else pays the network fee. */
+  priorityFeeLamports?: bigint;
 }
 
 interface Ix {
@@ -264,10 +266,11 @@ export async function inspectTransaction(txBase64: string, opts: InspectOptions)
   }
 
   // Priority fee = price (micro-lamports per unit) × unit limit; it comes out of the fee payer's SOL.
+  let priorityFeeLamports = 0n;
   if (userPaysFee) {
-    const fee = (unitPrice * (unitLimit ?? MAX_COMPUTE_UNITS) + 999_999n) / 1_000_000n;
-    if (fee > MAX_PRIORITY_FEE_LAMPORTS) return refuse(`priority fee of ${fee} lamports is above the cap`, programs);
+    priorityFeeLamports = (unitPrice * (unitLimit ?? MAX_COMPUTE_UNITS) + 999_999n) / 1_000_000n;
+    if (priorityFeeLamports > MAX_PRIORITY_FEE_LAMPORTS) return refuse(`priority fee of ${priorityFeeLamports} lamports is above the cap`, programs);
   }
 
-  return { ok: true, programs, accounts: allKeys, signatures: signerCount };
+  return { ok: true, programs, accounts: allKeys, signatures: signerCount, priorityFeeLamports };
 }
