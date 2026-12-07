@@ -165,7 +165,7 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <MarketIcon imageUrl={event.imageUrl} category={event.category} size={60} scene={event.crew ? event.id : null} />
+          <MarketIcon imageUrl={event.imageUrl} category={event.category} size={60} scene={event.crew ? event.id : null} title={event.title} />
           <Txt w="display" s={24} lh={1.15} accessibilityRole="header" style={{ flex: 1, letterSpacing: -0.5 }}>
             {event.title}
           </Txt>

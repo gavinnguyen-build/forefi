@@ -60,7 +60,7 @@ export function EventRow({ event, sub, showDelta, last, iconR }: { event: EventC
       onPress={() => toEvent(event.id)}
       style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 }, last ? null : hair]}
     >
-      <MarketIcon imageUrl={event.imageUrl} category={event.category} size={44} r={iconR} scene={event.crew ? event.id : null} />
+      <MarketIcon imageUrl={event.imageUrl} category={event.category} size={44} r={iconR} scene={event.crew ? event.id : null} title={event.title} />
       {sub === undefined && !event.demo ? (
         <Txt s={15} w="semi" lh={1.35} style={{ flex: 1 }}>
           {event.title}

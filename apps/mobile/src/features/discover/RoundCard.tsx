@@ -42,7 +42,7 @@ export function RoundCard({ event, compact }: { event: EventCard; compact?: bool
   return (
     <View style={{ backgroundColor: C.card, borderRadius: compact ? 18 : 22, padding: compact ? 14 : 16, gap: 12 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${open ? `${countdown(left)} left` : "closed"}`} onPress={() => toEvent(event.id)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>
-        <MarketIcon imageUrl={event.imageUrl} category={event.category} size={40} />
+        <MarketIcon imageUrl={event.imageUrl} category={event.category} size={40} title={event.title} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt s={15} w="semi" numberOfLines={1}>
             {name}

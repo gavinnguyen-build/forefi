@@ -43,7 +43,7 @@ function CrewCard({ event, first }: { event: EventCard; first: boolean }) {
             {who}
           </Txt>
         </View>
-        <Cover imageUrl={event.imageUrl} h={96} seed={event.id} category={event.category} />
+        <Cover imageUrl={event.imageUrl} h={96} seed={event.id} category={event.category} title={event.title} />
         <Txt s={15} w="semi" lh={1.35}>
           {event.title}
         </Txt>

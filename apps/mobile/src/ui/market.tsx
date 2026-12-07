@@ -7,6 +7,7 @@ import { C, F, sideText, sideTint } from "./theme";
 import { Txt } from "./kit";
 import { cents } from "@/lib/format";
 import { CoverScene, SceneTile } from "./covers";
+import { coinFor, type Coin } from "./coin";
 
 /** Tile backgrounds per category, from the canvas. */
 const TILE: Record<string, string> = {
@@ -22,14 +23,14 @@ const TILE: Record<string, string> = {
   other: "#1F1538",
 };
 
-function Glyph({ category, size }: { category: string; size: number }) {
-  // The four glyphs drawn on the canvas (48×48 viewBox).
+function Glyph({ category, size, coin }: { category: string; size: number; coin: Coin }) {
+  // The four glyphs drawn on the canvas (48×48 viewBox). Crypto: the canvas ₿ coin, in the named asset's colours.
   if (category === "crypto")
     return (
       <Svg width={size} height={size} viewBox="0 0 48 48">
-        <Circle cx={24} cy={24} r={14} fill="#F7931A" />
+        <Circle cx={24} cy={24} r={14} fill={coin.color} />
         <SvgText x={24} y={30} textAnchor="middle" fontFamily={F.display} fontWeight="700" fontSize={17} fill="#FFFFFF">
-          ₿
+          {coin.symbol}
         </SvgText>
       </Svg>
     );
@@ -67,13 +68,15 @@ function Glyph({ category, size }: { category: string; size: number }) {
 }
 
 /** Square icon tile. Canvas sizes: 40 (r10) cards/portfolio, 44 (r12) lists, 60 (r16) market header; `r` for the two artboards that differ (08 Search r11, 10 Market · many answers r15).
- * `scene` (market id): draw the cover scene instead of the glyph when there is no photo — crew market headers. */
-export function MarketIcon({ imageUrl, category, size = 44, r: radius, scene }: { imageUrl?: string | null; category: Category | string; size?: number; r?: number; scene?: string | null }) {
+ * `scene` (market id): draw the cover scene instead of the glyph when there is no photo — crew market headers.
+ * `title`: the market/event title; a crypto market naming Solana/Ethereum gets that coin instead of ₿. */
+export function MarketIcon({ imageUrl, category, size = 44, r: radius, scene, title }: { imageUrl?: string | null; category: Category | string; size?: number; r?: number; scene?: string | null; title?: string | null }) {
   const r = radius ?? (size >= 60 ? 16 : size >= 44 ? 12 : 10);
   const [broken, setBroken] = React.useState(false);
+  const coin = React.useMemo(() => coinFor(title), [title]);
   return (
     <View style={{ width: size, height: size, borderRadius: r, backgroundColor: TILE[category] ?? TILE.other, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: size, height: size }} onError={() => setBroken(true)} /> : scene ? <SceneTile seed={scene} category={category} size={size} /> : <Glyph category={category} size={size} />}
+      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: size, height: size }} onError={() => setBroken(true)} /> : scene ? <SceneTile seed={scene} category={category} size={size} coin={coin} /> : <Glyph category={category} size={size} coin={coin} />}
     </View>
   );
 }
@@ -82,11 +85,12 @@ export function MarketIcon({ imageUrl, category, size = 44, r: radius, scene }: 
  * Cover photo block for crew markets (124 on feed, 96 on explore). Without a photo it draws one of the
  * hand-built category scenes, picked by `seed` (market id) — no seed = the canvas skyline.
  */
-export function Cover({ imageUrl, h = 124, seed, category }: { imageUrl?: string | null; h?: number; seed?: string | null; category?: Category | string | null }) {
+export function Cover({ imageUrl, h = 124, seed, category, title }: { imageUrl?: string | null; h?: number; seed?: string | null; category?: Category | string | null; title?: string | null }) {
   const [broken, setBroken] = React.useState(false);
+  const coin = React.useMemo(() => coinFor(title), [title]);
   return (
     <View style={{ height: h, borderRadius: 16, backgroundColor: "#13304A", overflow: "hidden" }}>
-      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: "100%", height: h }} resizeMode="cover" onError={() => setBroken(true)} /> : <CoverScene seed={seed} category={category ?? "crew"} h={h} />}
+      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: "100%", height: h }} resizeMode="cover" onError={() => setBroken(true)} /> : <CoverScene seed={seed} category={category ?? "crew"} h={h} coin={coin} />}
     </View>
   );
 }

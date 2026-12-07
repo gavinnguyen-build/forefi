@@ -18,7 +18,7 @@ function PositionCard({ row }: { row: PositionRow }) {
   const title = row.isMulti ? `${row.eventTitle} · ${row.marketTitle}` : row.eventTitle;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => go(`/event/${row.eventId}`)} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>
-      <MarketIcon imageUrl={row.imageUrl} category={row.category} size={40} />
+      <MarketIcon imageUrl={row.imageUrl} category={row.category} size={40} title={title} />
       <View style={{ flex: 1, gap: 6 }}>
         <Txt s={14} w="semi" lh={1.35} numberOfLines={2}>
           {title}

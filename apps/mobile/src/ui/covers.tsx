@@ -8,10 +8,12 @@ import React from "react";
 import Svg, { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { C, F } from "./theme";
 import { hashSeed } from "./avatarTraits";
+import { BTC_COIN, type Coin } from "./coin";
 
 const W = 318;
 const H = 124;
 const BTC = "#F7931A"; // canvas crypto glyph
+
 const DOME = "#CAD7F5"; // canvas politics glyph
 const CLOUD = "#CFEFFF"; // canvas skyline cloud
 const DEEP = "#0E2438"; // canvas skyline buildings
@@ -20,7 +22,7 @@ type Pool = "crypto" | "sports" | "civic" | "city" | "culture";
 interface Scene {
   bg: string;
   focus: number;
-  draw: () => React.ReactElement;
+  draw: (coin: Coin) => React.ReactElement;
 }
 
 const stars = (pts: [number, number, number?][], fill: string = C.text) => pts.map(([x, y, r = 1.4], i) => <Circle key={`s${i}`} cx={x} cy={y} r={r} fill={fill} opacity={0.7} />);
@@ -29,21 +31,21 @@ const stars = (pts: [number, number, number?][], fill: string = C.text) => pts.m
 const cryptoCoin: Scene = {
   bg: "#3A250C",
   focus: 210,
-  draw: () => (
+  draw: (coin) => (
     <G>
       {stars([[20, 18], [64, 30], [120, 12], [150, 40], [290, 20], [300, 90], [276, 104, 1]])}
       <Path d="M0 112 L40 96 L70 102 L110 76 L140 84 L180 52 L210 58 L300 26" stroke={C.yes} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <Path d="M0 112 L40 96 L70 102 L110 76 L140 84 L180 52 L210 58 L300 26 L300 124 L0 124 Z" fill={C.yes} opacity={0.12} />
-      <Circle cx={230} cy={58} r={36} fill={BTC} />
+      <Circle cx={230} cy={58} r={36} fill={coin.color} />
       <Circle cx={230} cy={58} r={28} fill="none" stroke={C.white} strokeWidth={3} opacity={0.35} />
       <SvgText x={230} y={71} textAnchor="middle" fontFamily={F.display} fontWeight="700" fontSize={38} fill={C.white}>
-        ₿
+        {coin.symbol}
       </SvgText>
       <Path d="M206 32 A36 36 0 0 1 248 26" stroke={C.white} strokeWidth={4} strokeLinecap="round" opacity={0.5} fill="none" />
       {[0, 1, 2, 3].map((i) => (
         <G key={i}>
-          <Rect x={52} y={112 - i * 9} width={40} height={9} fill={BTC} />
-          <Ellipse cx={72} cy={112 - i * 9} rx={20} ry={5} fill={BTC} />
+          <Rect x={52} y={112 - i * 9} width={40} height={9} fill={coin.color} />
+          <Ellipse cx={72} cy={112 - i * 9} rx={20} ry={5} fill={coin.color} />
           <Ellipse cx={72} cy={112 - i * 9} rx={20} ry={5} fill={C.white} opacity={0.3} />
         </G>
       ))}
@@ -54,13 +56,13 @@ const cryptoCoin: Scene = {
 const cryptoRocket: Scene = {
   bg: C.purpleTint,
   focus: 160,
-  draw: () => (
+  draw: (coin) => (
     <G>
       {stars([[16, 20], [44, 70], [90, 16], [128, 96], [210, 18], [250, 100], [300, 30], [282, 70, 1]])}
       <Circle cx={262} cy={46} r={22} fill={C.purpleText} />
       <Ellipse cx={262} cy={46} rx={38} ry={9} fill="none" stroke={C.noText} strokeWidth={3.5} transform="rotate(-18 262 46)" />
       <Circle cx={254} cy={40} r={5} fill={C.white} opacity={0.3} />
-      <Circle cx={48} cy={40} r={12} fill={BTC} />
+      <Circle cx={48} cy={40} r={12} fill={coin.color} />
       <G transform="rotate(35 160 62)">
         <Path d="M150 96 Q160 120 170 96 Z" fill={C.no} />
         <Path d="M154 96 Q160 110 166 96 Z" fill={C.noText} />
@@ -78,7 +80,7 @@ const cryptoRocket: Scene = {
 const cryptoCandles: Scene = {
   bg: "#3A250C",
   focus: 150,
-  draw: () => {
+  draw: (coin) => {
     const c: [number, number, number, boolean][] = [
       [30, 84, 18, true], [56, 76, 22, false], [82, 70, 24, true], [108, 56, 28, true], [134, 64, 18, false], [160, 46, 30, true], [186, 38, 26, true], [212, 44, 16, false], [238, 26, 30, true], [264, 18, 26, true],
     ];
@@ -92,9 +94,9 @@ const cryptoCandles: Scene = {
           </G>
         ))}
         <Path d="M20 110 Q120 96 170 70 T300 14" stroke={C.white} strokeWidth={2.5} strokeDasharray="6 7" strokeLinecap="round" fill="none" opacity={0.5} />
-        <Circle cx={296} cy={96} r={14} fill={BTC} />
+        <Circle cx={296} cy={96} r={14} fill={coin.color} />
         <SvgText x={296} y={102} textAnchor="middle" fontFamily={F.display} fontWeight="700" fontSize={16} fill={C.white}>
-          ₿
+          {coin.symbol}
         </SvgText>
       </G>
     );
@@ -425,9 +427,9 @@ export function pickScene(seed?: string | null, category?: string | null): Scene
 }
 
 /** Full-width cover scene (sliced to fill `h`). */
-export const CoverScene = React.memo(function CoverScene({ seed, category, h }: { seed?: string | null; category?: string | null; h: number }) {
+export const CoverScene = React.memo(function CoverScene({ seed, category, h, coin = BTC_COIN }: { seed?: string | null; category?: string | null; h: number; coin?: Coin }) {
   const s = pickScene(seed, category);
-  const body = React.useMemo(() => s.draw(), [s]);
+  const body = React.useMemo(() => s.draw(coin), [s, coin]);
   return (
     <Svg width="100%" height={h} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" style={{ backgroundColor: s.bg }}>
       <Rect width={W} height={H} fill={s.bg} />
@@ -437,9 +439,9 @@ export const CoverScene = React.memo(function CoverScene({ seed, category, h }: 
 });
 
 /** Square crop of the scene around its focus (market header tile). */
-export const SceneTile = React.memo(function SceneTile({ seed, category, size }: { seed?: string | null; category?: string | null; size: number }) {
+export const SceneTile = React.memo(function SceneTile({ seed, category, size, coin = BTC_COIN }: { seed?: string | null; category?: string | null; size: number; coin?: Coin }) {
   const s = pickScene(seed, category);
-  const body = React.useMemo(() => s.draw(), [s]);
+  const body = React.useMemo(() => s.draw(coin), [s, coin]);
   const x = Math.min(Math.max(s.focus - H / 2, 0), W - H);
   return (
     <Svg width={size} height={size} viewBox={`${x} 0 ${H} ${H}`}>

@@ -13,6 +13,7 @@ from .. import schemas as s
 from ..context import Ctx
 from ..db import Pool
 from ..errors import ApiError, invalid, not_found
+from ..settings import BASE58_KEY, get_settings
 
 EVENT_COLS = (
     "e.id, e.venue_id, e.title, e.category, e.image_url, e.rules, e.resolution_source, e.close_time, e.status, "
@@ -48,8 +49,9 @@ def visible_sql(viewer: str) -> str:
     markets on the same open program are never shown.
 
     `viewer` is a placeholder such as "$1" (uuid or null) — a code constant.
+    Crew markets in another collateral than the current one are hidden too (`collateral_event_sql`).
     """
-    return f"""(e.venue_id <> 'pm_amm'
+    return f"""({collateral_event_sql('e')} and (e.venue_id <> 'pm_amm'
       or e.creator_user_id = {viewer}::uuid
       or ((e.creator_user_id is not null
            or exists (select 1 from pm_amm_markets pr join markets mr on mr.id = pr.market_id
@@ -63,7 +65,29 @@ def visible_sql(viewer: str) -> str:
                               or (pv.resolution_detail->>'visibility' = 'crew'
                                   and exists (select 1 from follows fv
                                               where fv.follower_id = {viewer}::uuid
-                                                and fv.followee_id = pv.creator_id)))))))"""
+                                                and fv.followee_id = pv.creator_id))))))))"""
+
+
+def _collateral_literal() -> str:
+    """The current crew-market collateral mint as a SQL literal (a validated base58 key, never user input)."""
+    mint = get_settings().pm_amm_collateral_mint
+    if not BASE58_KEY.fullmatch(mint):
+        raise RuntimeError("pm-AMM collateral mint is not a base58 key")
+    return f"'{mint}'"
+
+
+def collateral_market_sql(m: str = "m") -> str:
+    """A pm_amm market is shown only in the collateral crew markets use now (e.g. devnet mUSDC): markets made on
+    an earlier devnet TEST mint (PM_AMM_DEVNET_COLLATERAL_MINT) stay in the DB but leave the app, because their
+    money is not part of the balance. Markets with no recorded collateral are kept. `m` is a code constant."""
+    return (f"({m}.venue_id <> 'pm_amm' or coalesce({m}.meta->>'collateralMint', {_collateral_literal()})"
+            f" = {_collateral_literal()})")
+
+
+def collateral_event_sql(e: str = "e") -> str:
+    """`collateral_market_sql` for an event: none of its pm_amm markets is in another collateral."""
+    return (f"not exists (select 1 from markets mcol where mcol.event_id = {e}.id and mcol.venue_id = 'pm_amm' "
+            f"and mcol.meta->>'collateralMint' <> {_collateral_literal()})")
 
 
 def like_escape(q: str) -> str:

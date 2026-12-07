@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+# Collateral of pm-AMM crew markets (packages/venues/src/pm_amm/constants.ts USDC_MINT): PREDICT's mUSDC on devnet.
+USDC_MINT = {
+    "devnet": "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
+    "mainnet": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+}
+BASE58_KEY = re.compile(r"[1-9A-HJ-NP-Za-km-z]{32,44}")
 
 
 class Settings(BaseSettings):
@@ -43,6 +51,9 @@ class Settings(BaseSettings):
     # and on devnet only a few of those are kept fresh (docs/venues/pyth.md), so the create flow offers only those.
     pyth_api_key: str = ""
     pm_amm_cluster: str = "mainnet"
+    # Devnet only, outside production: Forefi's own TEST collateral mint instead of PREDICT's mUSDC (same variable
+    # the pm_amm adapter, executor and positions read). Markets in another collateral are hidden in the app.
+    pm_amm_devnet_collateral_mint: str = ""
     open_meteo_api_key: str = ""  # empty → the free (non-commercial) hosts; set for production (docs/venues/weather.md)
     open_meteo_geocoding_url: str = ""
     open_meteo_archive_url: str = ""
@@ -77,6 +88,17 @@ class Settings(BaseSettings):
     def pyth_devnet_onchain(self) -> bool:
         """Price markets settle from Pyth accounts on Solana devnet (no Hermes key, pm-AMM on devnet)."""
         return not self.pyth_api_key.strip() and self.pm_amm_cluster.strip().lower() == "devnet"
+
+    @property
+    def pm_amm_collateral_mint(self) -> str:
+        """The dollar token crew markets use now (mirrors services/executor devnetUsdcMint and the pm_amm adapter)."""
+        cluster = self.pm_amm_cluster.strip().lower()
+        if cluster in ("mainnet", "mainnet-beta"):
+            return USDC_MINT["mainnet"]
+        test = self.pm_amm_devnet_collateral_mint.strip()
+        if test and not self.is_production and BASE58_KEY.fullmatch(test):
+            return test
+        return USDC_MINT["devnet"]
 
     @property
     def demo_short_markets(self) -> bool:

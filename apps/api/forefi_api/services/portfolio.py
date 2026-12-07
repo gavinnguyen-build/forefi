@@ -26,6 +26,12 @@ join events e on e.id = m.event_id
 where p.user_id = $1::uuid and p.shares > 0 and m.status in ('open', 'closed')
 """
 
+
+def position_sql() -> str:
+    """POSITION_SQL without crew markets in an earlier collateral (markets.collateral_market_sql)."""
+    return POSITION_SQL + f" and {markets.collateral_market_sql('m')}"
+
+
 SETTLED_SQL = """
 select st.id, st.user_id, st.market_id, st.outcome, st.shares, st.cost_micros, st.payout_micros, st.won,
        st.seen_at, st.created_at, m.title as market_title, m.event_id, m.result,
@@ -36,12 +42,17 @@ join events e on e.id = m.event_id
 """
 
 
+def settled_sql(where: str) -> str:
+    """SETTLED_SQL + `where` (no leading "where"), without crew markets in an earlier collateral."""
+    return SETTLED_SQL + f" where {markets.collateral_market_sql('m')} and {where}"
+
+
 async def open_positions(db: Pool, user_id: str, *, event_id: str | None = None) -> list[s.PositionRow]:
     if event_id is not None:
-        rows = await db.fetch(POSITION_SQL + " and m.event_id = $2::uuid order by p.updated_at desc",
+        rows = await db.fetch(position_sql() + " and m.event_id = $2::uuid order by p.updated_at desc",
                               user_id, event_id)
     else:
-        rows = await db.fetch(POSITION_SQL + " order by p.updated_at desc", user_id)
+        rows = await db.fetch(position_sql() + " order by p.updated_at desc", user_id)
     return [mapping.position_row(r) for r in rows]
 
 
@@ -98,13 +109,13 @@ async def balance(ctx: Ctx, user_id: str, *, available_micros: int | None = None
 
 
 async def settled(db: Pool, user_id: str, limit: int = 50) -> list[s.SettledRow]:
-    rows = await db.fetch(SETTLED_SQL + " where st.user_id = $1::uuid order by st.created_at desc limit $2",
+    rows = await db.fetch(settled_sql("st.user_id = $1::uuid order by st.created_at desc limit $2"),
                           user_id, limit)
     return [mapping.settled_row(r) for r in rows]
 
 
 async def settlement(db: Pool, settlement_id: str, user_id: str) -> s.SettledRow:
-    row = await db.fetchrow(SETTLED_SQL + " where st.id = $1::uuid and st.user_id = $2::uuid", settlement_id, user_id)
+    row = await db.fetchrow(settled_sql("st.id = $1::uuid and st.user_id = $2::uuid"), settlement_id, user_id)
     if row is None:
         raise not_found("That result")
     return mapping.settled_row(row)
@@ -114,8 +125,8 @@ async def portfolio(ctx: Ctx, user_id: str) -> s.Portfolio:
     db = ctx.db
     positions = await open_positions(db, user_id)
     banner = await db.fetchrow(
-        SETTLED_SQL + " where st.user_id = $1::uuid and st.won and st.seen_at is null "
-        "order by st.created_at desc limit 1", user_id)
+        settled_sql("st.user_id = $1::uuid and st.won and st.seen_at is null order by st.created_at desc limit 1"),
+        user_id)
     return s.Portfolio(
         value=sum(p.value for p in positions),
         pnl=sum(p.value - p.cost for p in positions),
@@ -163,6 +174,7 @@ async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened:
                from orders o join markets m on m.id = o.market_id join events e on e.id = m.event_id
                left join users cu on cu.id = o.copied_from_user_id
                where o.user_id = $1::uuid and o.state = any($2::text[]) and o.shares_filled > 0
+                 and """ + markets.collateral_market_sql("m") + """
                order by o.created_at desc limit $3""",
             user_id, list(mapping.DONE_STATES), limit,
         ):
@@ -176,7 +188,7 @@ async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened:
                          f"copied {r['copied_handle']}" if r["copied_handle"] else None),
                 amount=-usd if buy else usd, outcome=r["outcome"], event_id=str(r["event_id"]), at=r["created_at"]))
         for r in await db.fetch(
-            SETTLED_SQL + " where st.user_id = $1::uuid order by st.created_at desc limit $2", user_id, limit
+            settled_sql("st.user_id = $1::uuid order by st.created_at desc limit $2"), user_id, limit
         ):
             out.append(s.ActivityRow(
                 id=f"settled:{r['id']}", kind="won" if r["won"] else "lost", title=r["event_title"],
@@ -212,7 +224,8 @@ async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened:
             """select pm.market_id, pm.creator_fees_micros, pm.created_at, pm.last_accrue_at,
                       m.event_id, e.title as event_title, e.category, e.image_url
                from pm_amm_markets pm join markets m on m.id = pm.market_id join events e on e.id = m.event_id
-               where pm.creator_id = $1::uuid order by pm.created_at desc limit $2""",
+               where pm.creator_id = $1::uuid and """ + markets.collateral_market_sql("m") + """
+               order by pm.created_at desc limit $2""",
             user_id, limit,
         ):
             event_id = str(r["event_id"])

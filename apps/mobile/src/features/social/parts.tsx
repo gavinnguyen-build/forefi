@@ -144,7 +144,7 @@ export function ActivityItem({ row, last }: { row: ActivityRow; last?: boolean }
   const title = activityTitle(row);
   const inner = (
     <>
-      <MarketIcon imageUrl={row.imageUrl} category={row.category ?? "other"} size={40} />
+      <MarketIcon imageUrl={row.imageUrl} category={row.category ?? "other"} size={40} title={row.title} />
       <View style={{ flex: 1, gap: 3 }}>
         <Txt s={14} w="semi" numberOfLines={2}>
           {title}

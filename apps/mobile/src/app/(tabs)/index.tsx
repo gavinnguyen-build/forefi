@@ -63,7 +63,7 @@ function TradeCard({ item }: { item: TradeItem }) {
       </Who>
       <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${market.chance}%`} onPress={() => toEvent(event.id)} style={({ pressed }) => ({ backgroundColor: C.night, borderRadius: 16, padding: 14, gap: 10, opacity: pressed ? 0.8 : 1 })}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <MarketIcon imageUrl={event.imageUrl} category={event.category} size={40} />
+          <MarketIcon imageUrl={event.imageUrl} category={event.category} size={40} title={event.title} />
           <Txt s={15} w="semi" lh={1.35} style={{ flex: 1 }}>
             {title}
           </Txt>
@@ -108,7 +108,7 @@ function CreatedCard({ item }: { item: CreatedItem }) {
         </Txt>
       </Who>
       <Pressable accessibilityRole="button" accessibilityLabel={event.title} onPress={() => toEvent(event.id)} style={{ gap: 12 }}>
-        <Cover imageUrl={event.imageUrl} h={124} seed={event.id} category={event.category} />
+        <Cover imageUrl={event.imageUrl} h={124} seed={event.id} category={event.category} title={event.title} />
         <Txt s={17} w="semi" lh={1.35}>
           {event.title}
         </Txt>

@@ -556,6 +556,8 @@ describe("crew markets, redeem, sweep, chart", () => {
     expect(m.create_tx).toBe(w.chain.landed[0]);
     expect(m.onchain_address).toBe(m.meta.marketAddress);
     expect(m.meta.pending).toBeUndefined();
+    // The collateral is recorded from the start: the app hides crew markets in an earlier (devnet test) collateral.
+    expect(m.meta.collateralMint).toBe(USDC_MINT);
     expect(await getPosition(db.pool, user.id, r.marketIds[0]!, "yes")).toBeNull(); // a seed is liquidity, not a bet
 
     // liquidity quote + add

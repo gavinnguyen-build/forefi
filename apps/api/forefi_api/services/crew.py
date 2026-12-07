@@ -116,7 +116,9 @@ async def check(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateChe
 async def creator_earnings(db: Any, user_id: str) -> int:
     """Creator fees earned so far across every market the user opened (USDC micros)."""
     total = await db.fetchval(
-        "select coalesce(sum(creator_fees_micros), 0)::bigint from pm_amm_markets where creator_id = $1::uuid",
+        "select coalesce(sum(pm.creator_fees_micros), 0)::bigint from pm_amm_markets pm "
+        "join markets m on m.id = pm.market_id "
+        f"where pm.creator_id = $1::uuid and {markets.collateral_market_sql('m')}",
         user_id)
     return int(total or 0)
 
@@ -126,9 +128,19 @@ MIN_CREATOR_WITHDRAW_MICROS = 1_000_000  # $1
 
 async def creator_available(db: Any, user_id: str) -> int:
     """Earned creator fees Forefi still holds for the user (USDC micros): the `creator_ledger` view
-    (migration 0005) — earned on Forefi-authority markets minus every payout that has not failed."""
+    (migration 0005) — earned on Forefi-authority markets minus every payout that has not failed. Fees earned in
+    an earlier devnet TEST collateral are not dollars Forefi holds, so they are left out."""
     row = await db.fetchrow("select earned_micros, paid_micros from creator_ledger where user_id = $1::uuid", user_id)
-    return max(0, int(row["earned_micros"]) - int(row["paid_micros"])) if row else 0
+    if not row:
+        return 0
+    other = await db.fetchval(
+        "select coalesce(sum(pm.creator_fees_micros), 0)::bigint from pm_amm_markets pm "
+        "join markets m on m.id = pm.market_id "
+        "where pm.creator_id = $1::uuid and pm.authority is not null "
+        "and not exists (select 1 from wallets w where w.user_id = pm.creator_id and w.address = pm.authority) "
+        f"and not {markets.collateral_market_sql('m')}",
+        user_id)
+    return max(0, int(row["earned_micros"]) - int(other or 0) - int(row["paid_micros"]))
 
 
 def _payout(row: Any) -> s.CreatorPayout:

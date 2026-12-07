@@ -141,7 +141,7 @@ export class CrewService {
         const m = await db.query<{ id: string }>(
           `insert into markets (event_id, venue_id, venue_market_id, title, resolution_rules, resolution_source, close_time, status, yes_price_micros, no_price_micros, sort_order, meta)
            values ($1, 'pm_amm', $2, $3, $4, $5, $6, 'closed', $7, $8, $9, $10::jsonb) returning id`,
-          [eventId, address, title, req.yesIf ?? null, source, new Date(stops), yesPrice.toString(), (1_000_000n - yesPrice).toString(), i, JSON.stringify({ pending: true, marketAddress: address, cluster: adapter.cluster, ...(answers ? { groupAddress: build.eventAddress } : {}) })],
+          [eventId, address, title, req.yesIf ?? null, source, new Date(stops), yesPrice.toString(), (1_000_000n - yesPrice).toString(), i, JSON.stringify({ pending: true, marketAddress: address, cluster: adapter.cluster, ...(adapter.collateral?.mint ? { collateralMint: adapter.collateral.mint } : {}), ...(answers ? { groupAddress: build.eventAddress } : {}) })],
         );
         const marketId = m.rows[0]!.id;
         marketIds.push(marketId);

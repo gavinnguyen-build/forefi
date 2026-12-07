@@ -35,7 +35,7 @@ function Row({
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>
-      <MarketIcon imageUrl={imageUrl} category={category} size={40} />
+      <MarketIcon imageUrl={imageUrl} category={category} size={40} title={title} />
       <View style={{ flex: 1, gap: 6 }}>
         <Txt s={14} w="semi" lh={1.35}>
           {title}

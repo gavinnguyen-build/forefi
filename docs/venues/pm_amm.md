@@ -52,7 +52,9 @@ POST https://pm-amm-devnet.vercel.app/api/faucet   {"wallet":"<base58 pubkey>"}
 
 `initialize_market` accepts any SPL mint, so Forefi can run crew markets on its own test mint. One switch: `PM_AMM_DEVNET_COLLATERAL_MINT=<mint>` in `.env` (unset = mUSDC, the default). `pnpm devnet:test-mint [--dollars=N]` creates a 6-dp mint whose mint authority is the devnet authority keypair (first run, writes the variable) and mints N test dollars to the dev user.
 - Honoured only when `PM_AMM_CLUSTER=devnet`: the adapter ignores it on mainnet; the executor counts it as the user's dollars only on devnet outside production and **refuses to start** with it set in production; the script refuses unless devnet and non-production.
-- Test mint used on 2026-12-07: `7XtT1AzQCUsAQLftxHWBTSv3ePZHUSrGRbvK1q9D64QK`. Markets made on it are not visible in PREDICT's reference app (it filters on mUSDC). Remove the variable and re-run `pnpm devnet:fund` when the faucet reopens.
+- Test mint used on 2026-12-07: `7XtT1AzQCUsAQLftxHWBTSv3ePZHUSrGRbvK1q9D64QK`. Markets made on it are not visible in PREDICT's reference app (it filters on mUSDC). Remove the variable and re-run `pnpm devnet:fund` when the faucet reopens. **Switched back to mUSDC on 2026-12-08** (variable removed; both dev wallets funded with 1,000 mUSDC).
+- Every process reads the variable at start (adapter in executor, keepers, positions, indexer; API too): after changing it, restart the whole stack (`pnpm demo:run --replace`), never one service.
+- The executor records the collateral in `markets.meta.collateralMint` when it opens a crew market (the indexer also writes it). The API hides crew markets whose recorded collateral is not the current one (`markets.collateral_market_sql` / `collateral_event_sql`): portfolio, activity, made-by-me, feed, event pages, and creator earnings. They stay in the DB.
 - Devnet SOL otherwise: `solana airdrop 1 <pubkey> --url devnet` or https://faucet.solana.com (rate-limited per IP).
 - Reference app (devnet): https://pm-amm-devnet.vercel.app, market page `/market/<marketId>` (numeric id, not the PDA).
 

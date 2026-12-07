@@ -1175,3 +1175,47 @@ async def test_creator_withdraw_executor_down_or_failed(client: httpx.AsyncClien
     assert (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()["creatorAvailable"] == "4000000"
     assert (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
                               json={"idempotencyKey": " "})).status_code == 422
+
+
+# ───────────── crew markets in an earlier devnet test collateral ─────────────
+OLD_TEST_MINT = "7XtT1AzQCUsAQLftxHWBTSv3ePZHUSrGRbvK1q9D64QK"
+
+
+async def test_other_collateral_crew_markets_are_hidden(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    """Markets made on a devnet TEST mint stay in the DB but leave the app once crew markets use another
+    collateral (e.g. back on mUSDC): their money is not in the balance, so a "won · in your balance" would lie."""
+    from forefi_api.settings import get_settings
+
+    current = get_settings().pm_amm_collateral_mint
+    sam = await login(client, "sam")
+    eids: dict[str, str] = {}
+    for name, mint in (("old", OLD_TEST_MINT), ("now", current), ("unrecorded", None)):
+        eid, (mid,) = await seed_event(ctx.db, f"Solana above $60 {name}?", venue="pm_amm", creator=sam)
+        eids[name] = eid
+        if mint:
+            await ctx.db.execute("update markets set meta = jsonb_build_object('collateralMint', $2::text) "
+                                 "where id = $1::uuid", mid, mint)
+        await ctx.db.execute(
+            """insert into pm_amm_markets (market_id, creator_id, seed_micros, initial_price_bps, resolution_mode,
+                                           authority, creator_fees_micros)
+               values ($1::uuid, $2::uuid, 1, 5000, 'oracle', $3, 2000000)""", mid, sam, FOREFI_AUTHORITY)
+        await seed_position(ctx.db, sam, mid, "yes", 4_000_000, 2_000_000, venue="pm_amm")
+        await ctx.db.execute(
+            "insert into settlements (user_id, market_id, outcome, shares, cost_micros, payout_micros, won) "
+            "values ($1::uuid, $2::uuid, 'no', 1000000, 500000, 1000000, true)", sam, mid)
+
+    shown = {eids["now"], eids["unrecorded"]}
+    pf = (await client.get("/v1/me/portfolio", headers=auth("sam"))).json()
+    assert {p["eventId"] for p in pf["open"]} == shown
+    assert {r["eventId"] for r in pf["settled"]} == shown
+    assert pf["winBanner"]["eventId"] in shown
+    assert {r["eventId"] for r in pf["made"]} == shown
+    wallet = (await client.get("/v1/me/wallet", headers=auth("sam"))).json()
+    assert eids["old"] not in {r.get("eventId") for r in wallet["history"]}
+    assert (await client.get(f"/v1/events/{eids['old']}", headers=auth("sam"))).status_code == 404
+    assert (await client.get(f"/v1/events/{eids['now']}", headers=auth("sam"))).status_code == 200
+    # Creator fees earned in the old collateral are not dollars Forefi holds.
+    me = (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()
+    assert {r.get("eventId") for r in me["activity"]} == shown
+    assert {r["eventId"] for r in me["made"]} == shown
+    assert me["creatorEarnings"] == "4000000" and me["creatorAvailable"] == "4000000"
