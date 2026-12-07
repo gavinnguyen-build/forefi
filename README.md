@@ -100,17 +100,6 @@ flowchart LR
 
 Wiring contract, ports and the internal API: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
-## Venues: current status
-
-| Venue | Status |
-|---|---|
-| **Polymarket via Jupiter Prediction API** | **Live data and live quotes.** About 108k markets are indexed, with all-in quotes (venue fee included). The real-money buy path is built. One real mainnet buy transaction went through the signing guard in dry-run (simulated, not sent). No real-money trade has been sent yet: that needs a funded wallet. |
-| **Jupiter Forecast** (5/15-min up/down rounds) | **Integrated.** Adapter, indexer and UI are done. Trades go live when Jupiter runs rounds. None were open when we tested, so no trade has been made. |
-| **PREDICT pm-AMM** (crew markets) | **Mainnet-ready. Real transactions are pending funded keys.** Create, buy, sell and resolve are built on `@pm-amm/sdk@0.2.0`, with bigint math that matches the program. Create/buy/sell were run through `simulateTransaction` on devnet. The resolver keeper (Pyth / Open-Meteo / FRED / API-Sports) is tested. **No real pm-AMM transaction has been sent yet, on mainnet or devnet.** Crew markets in the coverage screenshot are indexed devnet markets. |
-| **World** | **Mock.** The World integration runs on a mock server while our API key request is pending approval. The adapter follows World's OpenAPI spec. It is switched off until `WORLD_API_KEY` is set. |
-
-Status source: [`docs/PROGRESS.md`](docs/PROGRESS.md). Verified notes per venue: [`docs/venues/`](docs/venues).
-
 ## Quickstart
 
 Requires Node 24 (or ≥20), pnpm 12, [uv](https://docs.astral.sh/uv/), Rust stable and Docker.
@@ -193,7 +182,7 @@ Services and APIs (not open source): Jupiter Prediction API, PREDICT pm-AMM prog
 - This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. [FRED API Terms of Use](https://fred.stlouisfed.org/docs/api/terms_of_use.html).
 - Price data: [Pyth Network](https://pyth.network). Sports results: API-Sports ([`docs/venues/sports.md`](docs/venues/sports.md)).
 - Market data and trading: Jupiter Prediction API (Polymarket, Jupiter Forecast). Forefi does not use Kalshi data in any form.
-- RPC: Solana public RPC endpoints by default; any provider (e.g. Helius, OrbitFlare) via `SOLANA_RPC_URL`.
+- RPC: Helius / OrbitFlare (set via `SOLANA_RPC_URL`).
 
 ## License
 
