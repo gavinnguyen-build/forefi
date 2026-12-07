@@ -1,40 +1,44 @@
-/** The market being opened (24–27). One draft shared by the four screens; maps to `CreateMarketReq`. */
+/** The market being opened (24–27). One draft shared by the four screens; maps to `CreateMarketReq`.
+ *  Crew markets settle only from data (docs/DECISIONS.md D6): step 1 picks the data, the API turns it into the
+ *  fixed rule + times + a suggested question (`DataPreview`), step 2 lets the creator reword the question. */
 import { create } from "zustand";
-import type { Category, CreateMarketReq, MoneyStr, UserLite } from "@forefi/shared-types";
+import type { CreateMarketReq, CrewSettledBy, DataOp, DataPreview, EconChoice, FixtureChoice, MoneyStr, PriceChoice, SportsPick, UserLite, WeatherMetric, WeatherPlace } from "@forefi/shared-types";
 
-export type CreateCategory = Extract<Category, "sports" | "crypto" | "weather" | "culture" | "local">;
-export const CATEGORIES: { key: CreateCategory; label: string }[] = [
-  { key: "sports", label: "Sports" },
-  { key: "crypto", label: "Crypto" },
+export type DataKind = "price" | "weather" | "econ" | "sports";
+export const DATA_TABS: { key: DataKind; label: string }[] = [
+  { key: "price", label: "Price" },
   { key: "weather", label: "Weather" },
-  { key: "culture", label: "Pop culture" },
-  { key: "local", label: "Local" },
+  { key: "econ", label: "Economy" },
+  { key: "sports", label: "Sports" },
 ];
 
 export const SEEDS: MoneyStr[] = ["25000000", "50000000", "100000000", "250000000"];
 /** Honesty bond drawn on 26. The contract has no endpoint that quotes it. */
 export const BOND: MoneyStr = "20000000";
-export const MIN_ANSWERS = 2;
-export const MAX_ANSWERS = 32;
 
-export interface DraftSettledBy {
-  kind: "source" | "price_feed";
-  url: string;
-  symbol: string;
-  op: ">" | "<";
+export interface DataDraft {
+  kind: DataKind;
+  price: PriceChoice | null;
+  priceAt: string | null;
+  weatherPlace: WeatherPlace | null;
+  weatherMetric: WeatherMetric;
+  weatherDate: string | null;
+  econ: EconChoice | null;
+  econPeriod: string | null;
+  fixture: FixtureChoice | null;
+  pick: SportsPick | null;
+  op: DataOp;
   value: string;
 }
 
-export interface Draft {
+export interface Draft extends DataDraft {
+  /** What the server made of the data choice (step 1 → 2). */
+  preview: DataPreview | null;
+  /** The settledBy the preview was made for (to notice a changed choice). */
+  previewFor: string | null;
   question: string;
   /** Local file uri, preview only — never sent. */
   coverUrl: string | null;
-  answers: "yes_no" | string[];
-  category: CreateCategory | null;
-  yesIf: string;
-  settledBy: DraftSettledBy;
-  tradingStops: string | null;
-  resultBy: string | null;
   startingOddsPct: number;
   seed: MoneyStr;
   bond: MoneyStr;
@@ -43,14 +47,22 @@ export interface Draft {
 }
 
 const empty = (): Draft => ({
+  kind: "price",
+  price: null,
+  priceAt: null,
+  weatherPlace: null,
+  weatherMetric: "temp_max",
+  weatherDate: null,
+  econ: null,
+  econPeriod: null,
+  fixture: null,
+  pick: null,
+  op: ">",
+  value: "",
+  preview: null,
+  previewFor: null,
   question: "",
   coverUrl: null,
-  answers: "yes_no",
-  category: null,
-  yesIf: "",
-  settledBy: { kind: "source", url: "", symbol: "", op: ">", value: "" },
-  tradingStops: null,
-  resultBy: null,
   startingOddsPct: 50,
   seed: "100000000",
   bond: BOND,
@@ -60,7 +72,8 @@ const empty = (): Draft => ({
 
 interface Store extends Draft {
   set: (p: Partial<Draft>) => void;
-  setSettledBy: (p: Partial<DraftSettledBy>) => void;
+  /** Takes a fresh preview; the question follows it unless the creator already reworded it. */
+  setPreview: (p: DataPreview, forKey: string) => void;
   toggleTag: (u: UserLite) => void;
   reset: () => void;
 }
@@ -68,66 +81,77 @@ interface Store extends Draft {
 export const useDraft = create<Store>((set) => ({
   ...empty(),
   set: (p) => set(p),
-  setSettledBy: (p) => set((s) => ({ settledBy: { ...s.settledBy, ...p } })),
+  setPreview: (p, forKey) =>
+    set((s) => ({
+      preview: p,
+      previewFor: forKey,
+      question: !s.question.trim() || s.question.trim() === s.preview?.question || s.previewFor !== forKey ? p.question : s.question,
+    })),
   toggleTag: (u) => set((s) => ({ tagged: s.tagged.some((t) => t.id === u.id) ? s.tagged.filter((t) => t.id !== u.id) : [...s.tagged, u] })),
   reset: () => set(empty()),
 }));
 
-const labelsOf = (d: Draft) => (d.answers === "yes_no" ? [] : d.answers.map((a) => a.trim()).filter(Boolean));
+const isNumber = (s: string, signed = false) => (signed ? /^-?\d+(\.\d+)?$/ : /^\d+(\.\d+)?$/).test(s.trim());
 
-export function questionValid(d: Draft): boolean {
-  if (d.question.trim().length < 5 || !d.category) return false;
-  if (d.answers === "yes_no") return true;
-  const l = labelsOf(d);
-  return l.length === d.answers.length && l.length >= MIN_ANSWERS && l.length <= MAX_ANSWERS && new Set(l.map((x) => x.toLowerCase())).size === l.length;
+/** The data choice as the API wants it, or null while incomplete. */
+export function settledBy(d: DataDraft): CrewSettledBy | null {
+  const value = d.value.trim();
+  switch (d.kind) {
+    case "price":
+      return d.price && d.priceAt && isNumber(value) ? { kind: "price_feed", symbol: d.price.symbol, feedId: d.price.feedId, op: d.op, value, at: d.priceAt } : null;
+    case "weather":
+      if (!d.weatherPlace || !d.weatherDate) return null;
+      if (d.weatherMetric === "rain") return { kind: "weather", place: d.weatherPlace, metric: "rain", date: d.weatherDate };
+      return isNumber(value, d.weatherMetric === "temp_max") ? { kind: "weather", place: d.weatherPlace, metric: d.weatherMetric, op: d.op, value, date: d.weatherDate } : null;
+    case "econ":
+      return d.econ && d.econPeriod && isNumber(value) ? { kind: "econ", seriesId: d.econ.seriesId, period: d.econPeriod, op: d.op, value } : null;
+    case "sports": {
+      const f = d.fixture;
+      return f && d.pick ? { kind: "sports", sport: f.sport, fixtureId: f.fixtureId, league: f.league, home: f.home, away: f.away, kickoff: f.kickoff, pick: d.pick } : null;
+    }
+  }
 }
 
-const isNumber = (s: string) => /^\d+(\.\d+)?$/.test(s.trim());
-export const cleanUrl = (s: string) => {
-  const t = s.trim();
-  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+export const dataKey = (d: DataDraft): string | null => {
+  const sb = settledBy(d);
+  return sb ? JSON.stringify(sb) : null;
 };
-const looksLikeLink = (s: string) => /^(https?:\/\/)?[^\s./]+\.[^\s]{2,}$/i.test(s.trim());
 
-export function timesValid(d: Draft, now = Date.now()): boolean {
-  if (!d.tradingStops || !d.resultBy) return false;
-  const a = new Date(d.tradingStops).getTime();
-  return a > now && new Date(d.resultBy).getTime() > a;
+export function dataValid(d: Draft): boolean {
+  return settledBy(d) !== null;
 }
 
+/** Step 2 can go on: a preview for the current choice and a question of 10–140 characters. */
+export function questionValid(d: Draft): boolean {
+  const q = d.question.trim();
+  return !!d.preview?.ok && d.previewFor === dataKey(d) && q.length >= 10 && q.length <= 140;
+}
+
+/** Kept for the review screen: everything about the rules is now fixed by the preview. */
 export function rulesValid(d: Draft): boolean {
-  if (d.yesIf.trim().length < 5) return false;
-  const s = d.settledBy;
-  const by = s.kind === "source" ? looksLikeLink(s.url) : s.symbol.trim().length > 0 && isNumber(s.value);
-  return by && timesValid(d);
+  return questionValid(d) && new Date(d.preview!.tradingStops).getTime() > Date.now();
 }
 
 export function moneyValid(d: Draft): boolean {
-  return d.startingOddsPct >= 1 && d.startingOddsPct <= 99 && BigInt(d.seed) > 0n && (d.visibility !== "tagged" || d.tagged.length > 0);
+  const multi = d.preview?.answers !== undefined && d.preview.answers !== "yes_no";
+  return (multi || (d.startingOddsPct >= 1 && d.startingOddsPct <= 99)) && BigInt(d.seed) > 0n && (d.visibility !== "tagged" || d.tagged.length > 0);
 }
 
-/** `provisional` fills times that are not chosen yet (the step-1 "similar market" check). */
-export function toReq(d: Draft, provisional = false): CreateMarketReq | null {
-  let stops = d.tradingStops;
-  let by = d.resultBy;
-  if (!stops || !by) {
-    if (!provisional) return null;
-    const base = stops ? new Date(stops).getTime() : Date.now() + 7 * 86_400_000;
-    stops = new Date(base).toISOString();
-    by = new Date(base + 86_400_000).toISOString();
-  }
-  if (!d.category) return null;
-  const s = d.settledBy;
+/** `CreateMarketReq` from the draft; the rule, answers and times are the server's (the server re-derives them anyway). */
+export function toReq(d: Draft): CreateMarketReq | null {
+  const sb = settledBy(d);
+  const p = d.preview;
+  if (!sb || !p) return null;
   return {
     question: d.question.trim(),
     // Uploading a picked photo is not in the API contract: the draft's cover is a local preview and is never sent.
     coverUrl: null,
-    answers: d.answers === "yes_no" ? "yes_no" : labelsOf(d),
-    category: d.category,
-    yesIf: d.yesIf.trim(),
-    settledBy: s.kind === "source" ? { kind: "source", url: s.url.trim() ? cleanUrl(s.url) : "" } : { kind: "price_feed", symbol: s.symbol.trim().toUpperCase(), op: s.op, value: s.value.trim() },
-    tradingStops: stops,
-    resultBy: by,
+    answers: p.answers,
+    category: p.category,
+    yesIf: p.yesIf,
+    settledBy: sb,
+    tradingStops: p.tradingStops,
+    resultBy: p.resultBy,
     startingOddsPct: Math.round(d.startingOddsPct),
     seed: d.seed,
     bond: d.bond,
@@ -136,12 +160,11 @@ export function toReq(d: Draft, provisional = false): CreateMarketReq | null {
   };
 }
 
-/** "nchmf.gov.vn" for a source, "BTC above 120000" for a price feed. */
-export function settledByLabel(d: Draft): string {
-  const s = d.settledBy;
-  if (s.kind === "price_feed") return `${s.symbol.trim().toUpperCase()} ${s.op === ">" ? "above" : "below"} ${s.value.trim()}`;
-  return s.url.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0] ?? "";
-}
+/** Proof links on the legacy Resolve / Dispute screens (markets made before D6). */
+export const cleanUrl = (s: string) => {
+  const t = s.trim();
+  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+};
 
 /** "Sài Gòn (GMT+7)" from the device. */
 export function localZone(): string {

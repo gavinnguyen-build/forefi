@@ -305,6 +305,13 @@ def settled_by_label(mode: str, detail: Mapping[str, Any]) -> str:
     sb = detail.get("settledBy") if isinstance(detail.get("settledBy"), Mapping) else None
     if sb and sb.get("kind") == "price_feed":
         return f"{sb.get('symbol', '')} {sb.get('op', '')} {sb.get('value', '')}".strip()
+    if sb and sb.get("kind") == "weather":
+        place = sb.get("place") if isinstance(sb.get("place"), Mapping) else {}
+        return f"Open-Meteo · {place.get('name', '')}".strip(" ·")
+    if sb and sb.get("kind") == "econ":
+        return f"FRED · {sb.get('seriesId', '')}".strip(" ·")
+    if sb and sb.get("kind") == "sports":
+        return f"{sb.get('home', '')} v {sb.get('away', '')}"
     if sb and sb.get("kind") == "source" and sb.get("url"):
         url = str(sb["url"])
         host = url.split("//", 1)[-1].split("/", 1)[0]

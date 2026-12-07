@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -10,6 +11,9 @@ from .. import schemas as s
 from ..deps import CtxDep, UserId
 from ..errors import ApiError, invalid
 from ..services import crew, markets, orders
+from ..services.crew_data import econ, prices, weather
+from ..services.crew_data.http import DataUnavailable
+from ..services.crew_data.sports import SportsUnavailable
 
 router = APIRouter(prefix="/crew")
 
@@ -54,3 +58,42 @@ async def liquidity_add(ctx: CtxDep, user_id: UserId, market_id: UUID, body: s.L
     res = await ctx.executor.liquidity_add(str(market_id), user_id=user_id, usd=body.usd,
                                            idempotency_key=body.idempotency_key)
     return await orders.from_executor(ctx.db, res, user_id)
+
+
+# ───────────── data choices for the create flow (docs/DECISIONS.md D6) ─────────────
+@router.get("/data/prices", response_model=s.PriceChoices)
+async def data_prices(user_id: UserId, q: str = "") -> s.PriceChoices:
+    return s.PriceChoices(items=prices.search(q))
+
+
+@router.get("/data/weather/cities", response_model=s.WeatherPlaces)
+async def data_cities(ctx: CtxDep, user_id: UserId, q: str = "") -> s.WeatherPlaces:
+    try:
+        return s.WeatherPlaces(items=await weather.search_cities(ctx.data.http, ctx.settings, q))
+    except DataUnavailable as exc:
+        raise ApiError("unavailable", "We can't search cities right now. Try again.") from exc
+
+
+@router.get("/data/econ/series", response_model=s.EconChoices)
+async def data_econ(ctx: CtxDep, user_id: UserId) -> s.EconChoices:
+    now = datetime.now(UTC)
+    items = [s.EconChoice(series_id=x.series_id, name=x.name, unit=x.unit, decimals=x.decimals, periods=per,
+                          latest=await econ.latest(ctx.data.http, ctx.settings, x))
+             for x, per in econ.choices(now) if per]
+    return s.EconChoices(items=items)
+
+
+@router.get("/data/sports/fixtures", response_model=s.FixtureChoices)
+async def data_fixtures(ctx: CtxDep, user_id: UserId, q: str = "") -> s.FixtureChoices:
+    if not ctx.data.sports.available:
+        raise ApiError("unavailable", "Sports aren't available right now.")
+    try:
+        games = await ctx.data.sports.search(q, datetime.now(UTC))
+    except (DataUnavailable, SportsUnavailable) as exc:
+        raise ApiError("unavailable", "We can't load matches right now. Try again.") from exc
+    return s.FixtureChoices(items=[g.choice() for g in games])
+
+
+@router.post("/data/preview", response_model=s.DataPreview)
+async def data_preview(ctx: CtxDep, user_id: UserId, body: s.DataPreviewReq) -> s.DataPreview:
+    return await crew.preview(ctx, body.settled_by)

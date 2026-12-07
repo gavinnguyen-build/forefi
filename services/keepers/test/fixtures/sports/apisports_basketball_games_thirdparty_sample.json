@@ -1,0 +1,186 @@
+{
+  "get": "games",
+  "parameters": {
+    "league": "12",
+    "season": "2024-2025"
+  },
+  "errors": [],
+  "results": 3,
+  "response": [
+    {
+      "id": 425068,
+      "date": "2024-10-04T16:00:00+00:00",
+      "time": "16:00",
+      "timestamp": 1728057600,
+      "timezone": "UTC",
+      "stage": null,
+      "week": null,
+      "venue": "TD Garden",
+      "status": {
+        "long": "Game Finished",
+        "short": "FT",
+        "timer": null
+      },
+      "league": {
+        "id": 12,
+        "name": "NBA",
+        "type": "League",
+        "season": "2024-2025",
+        "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+      },
+      "country": {
+        "id": 5,
+        "name": "USA",
+        "code": "US",
+        "flag": "https://media.api-sports.io/flags/us.svg"
+      },
+      "teams": {
+        "home": {
+          "id": 139,
+          "name": "Denver Nuggets",
+          "logo": "https://media.api-sports.io/basketball/teams/139.png"
+        },
+        "away": {
+          "id": 133,
+          "name": "Boston Celtics",
+          "logo": "https://media.api-sports.io/basketball/teams/133.png"
+        }
+      },
+      "scores": {
+        "home": {
+          "quarter_1": 32,
+          "quarter_2": 31,
+          "quarter_3": 17,
+          "quarter_4": 23,
+          "over_time": null,
+          "total": 103
+        },
+        "away": {
+          "quarter_1": 25,
+          "quarter_2": 31,
+          "quarter_3": 23,
+          "quarter_4": 28,
+          "over_time": null,
+          "total": 107
+        }
+      }
+    },
+    {
+      "id": 425087,
+      "date": "2024-10-10T00:00:00+00:00",
+      "time": "00:00",
+      "timestamp": 1728518400,
+      "timezone": "UTC",
+      "stage": null,
+      "week": null,
+      "venue": "Toyota Center",
+      "status": {
+        "long": "After Over Time",
+        "short": "AOT",
+        "timer": null
+      },
+      "league": {
+        "id": 12,
+        "name": "NBA",
+        "type": "League",
+        "season": "2024-2025",
+        "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+      },
+      "country": {
+        "id": 5,
+        "name": "USA",
+        "code": "US",
+        "flag": "https://media.api-sports.io/flags/us.svg"
+      },
+      "teams": {
+        "home": {
+          "id": 152,
+          "name": "Oklahoma City Thunder",
+          "logo": "https://media.api-sports.io/basketball/teams/152.png"
+        },
+        "away": {
+          "id": 142,
+          "name": "Houston Rockets",
+          "logo": "https://media.api-sports.io/basketball/teams/142.png"
+        }
+      },
+      "scores": {
+        "home": {
+          "quarter_1": 29,
+          "quarter_2": 31,
+          "quarter_3": 20,
+          "quarter_4": 26,
+          "over_time": 7,
+          "total": 113
+        },
+        "away": {
+          "quarter_1": 20,
+          "quarter_2": 27,
+          "quarter_3": 32,
+          "quarter_4": 27,
+          "over_time": 16,
+          "total": 122
+        }
+      }
+    },
+    {
+      "id": 425095,
+      "date": "2024-10-11T23:00:00+00:00",
+      "time": "23:00",
+      "timestamp": 1728687600,
+      "timezone": "UTC",
+      "stage": null,
+      "week": null,
+      "venue": "Smoothie King Center",
+      "status": {
+        "long": "Game Cancelled",
+        "short": "CANC",
+        "timer": null
+      },
+      "league": {
+        "id": 12,
+        "name": "NBA",
+        "type": "League",
+        "season": "2024-2025",
+        "logo": "https://media.api-sports.io/basketball/leagues/12.png"
+      },
+      "country": {
+        "id": 5,
+        "name": "USA",
+        "code": "US",
+        "flag": "https://media.api-sports.io/flags/us.svg"
+      },
+      "teams": {
+        "home": {
+          "id": 153,
+          "name": "Orlando Magic",
+          "logo": "https://media.api-sports.io/basketball/teams/153.png"
+        },
+        "away": {
+          "id": 150,
+          "name": "New Orleans Pelicans",
+          "logo": "https://media.api-sports.io/basketball/teams/150.png"
+        }
+      },
+      "scores": {
+        "home": {
+          "quarter_1": null,
+          "quarter_2": null,
+          "quarter_3": null,
+          "quarter_4": null,
+          "over_time": null,
+          "total": null
+        },
+        "away": {
+          "quarter_1": null,
+          "quarter_2": null,
+          "quarter_3": null,
+          "quarter_4": null,
+          "over_time": null,
+          "total": null
+        }
+      }
+    }
+  ],
+  "_note": "TRIMMED third-party capture (github.com/fabricatorsltd/api-sports api-specs); one game per status kept. Not a live call by us."
+}

@@ -23,7 +23,54 @@ MIGRATIONS = [
     REPO_ROOT / "infra" / "supabase" / "migrations" / "0001_init.sql",
     REPO_ROOT / "apps" / "api" / "migrations" / "0002_api_prefs.sql",
     REPO_ROOT / "infra" / "supabase" / "migrations" / "0003_sources_rounds.sql",
+    REPO_ROOT / "infra" / "supabase" / "migrations" / "0004_forefi_crew.sql",
+    REPO_ROOT / "infra" / "supabase" / "migrations" / "0005_creator_payouts.sql",
+    REPO_ROOT / "infra" / "supabase" / "migrations" / "0006_crew_data_markets.sql",
 ]
+FIXTURES = REPO_ROOT / "apps" / "api" / "tests" / "fixtures"
+KEEPER_FIXTURES = REPO_ROOT / "services" / "keepers" / "test" / "fixtures"
+
+
+class FakeData:
+    """Stands in for the crew-market data providers (Pyth metadata, Open-Meteo geocoding, FRED, API-Sports).
+    Answers come from the recorded fixtures; sports games are set per test in `games`."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.games: dict[str, dict[str, Any]] = {}
+        self.down = False
+
+    def reset(self) -> None:
+        self.calls, self.games, self.down = [], {}, False
+
+    async def handle(self, request: httpx.Request) -> httpx.Response:
+        url = request.url
+        self.calls.append(f"{url.host}{url.path}")
+        if self.down:
+            return httpx.Response(503, text="down")
+        if url.host == "hermes.pyth.network" and url.path == "/v2/price_feeds":
+            name = {"equity": "pf_equity_AAPL", "metal": "pf_metal_XAU", "fx": "pf_fx_EUR"}.get(
+                url.params.get("asset_type", ""))
+            body = (FIXTURES / "pyth" / f"{name}.json").read_text() if name else "[]"
+            return httpx.Response(200, text=body)
+        if url.host.endswith("geocoding-api.open-meteo.com"):
+            q = url.params.get("name", "").lower()
+            f = KEEPER_FIXTURES / "weather" / ("geocoding_hanoi.json" if "hanoi" in q else "geocoding_no_results.json")
+            return httpx.Response(200, text=f.read_text())
+        if url.host.endswith("api-sports.io"):
+            if request.headers.get("x-apisports-key") != "sports-test-key":
+                return httpx.Response(200, json={"errors": {"token": "Missing application key"}, "response": []})
+            if url.path == "/teams":
+                return httpx.Response(200, json={"errors": [], "response": [{"team": {"id": 42, "name": "Arsenal"}}]})
+            if url.path in ("/fixtures", "/games") and "id" in url.params:
+                g = self.games.get(url.params["id"])
+                return httpx.Response(200, json={"errors": [], "response": [g] if g else []})
+            if url.path == "/fixtures":
+                return httpx.Response(200, json={"errors": [], "response": list(self.games.values())})
+            return httpx.Response(200, json={"errors": [], "response": []})
+        if url.host == "api.stlouisfed.org":
+            return httpx.Response(400, text=(KEEPER_FIXTURES / "fred" / "error_no_api_key.json").read_text())
+        return httpx.Response(404, text="no fake for this host")
 
 
 class FakeExecutor:
@@ -36,9 +83,11 @@ class FakeExecutor:
         self.down = False
         self.order_state = "ACCEPTED"
         self.calls: list[tuple[str, str, Any]] = []
+        self.payout_state = "sent"
 
     def reset(self) -> None:
         self.balances, self.fail, self.down, self.order_state, self.calls = {}, {}, False, "ACCEPTED", []
+        self.payout_state = "sent"
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
         if self.down:
@@ -70,6 +119,15 @@ class FakeExecutor:
             return httpx.Response(200, json={"id": str(wid), "toSign": {"base64": "AAEC", "label": "Send money"}})
         if path.startswith("/internal/withdraw/"):
             return httpx.Response(200, json={"status": "sent", "tx": "5igSECRETtx"})
+        if path.startswith("/internal/creator-payouts/") and path.endswith("/send"):
+            pid = path.split("/")[3]
+            row = await self.db.fetchrow(
+                "update creator_payouts set state = $2 where id = $1::uuid and state in ('requested', 'sending') "
+                "returning id, amount_micros, state", pid, self.payout_state)
+            row = row or await self.db.fetchrow(
+                "select id, amount_micros, state from creator_payouts where id = $1::uuid", pid)
+            return httpx.Response(200, json={"id": str(row["id"]), "amount": str(row["amount_micros"]),
+                                             "state": row["state"], "signature": None})
         if path == "/internal/crew/markets":
             return await self._crew(body)
         if path.endswith("/liquidity") and request.method == "GET":
@@ -185,15 +243,23 @@ async def push() -> PushSink:
 
 
 @pytest_asyncio.fixture(scope="session")
-async def ctx(database_url: str, fake_executor: FakeExecutor, push: PushSink) -> AsyncIterator[Ctx]:
+async def fake_data() -> FakeData:
+    return FakeData()
+
+
+@pytest_asyncio.fixture(scope="session")
+async def ctx(database_url: str, fake_executor: FakeExecutor, push: PushSink, fake_data: FakeData
+              ) -> AsyncIterator[Ctx]:
     settings = Settings(
         _env_file=None,
         env="test", database_url=database_url, internal_key="test-key", forefi_dev_auth="1",
         forefi_dev_wallet="DevWa11et1111111111111111111111111111111111", background_tasks=False,
         privy_app_id="", privy_app_secret="", relay_api_key="",
+        sports_api_key="sports-test-key", fred_api_key="", open_meteo_api_key="",
     )
     c = await build_ctx(settings, executor_transport=httpx.MockTransport(fake_executor.handle),
-                        push_transport=httpx.MockTransport(push.handle))
+                        push_transport=httpx.MockTransport(push.handle),
+                        data_transport=httpx.MockTransport(fake_data.handle))
     fake_executor.db = c.db
     assert c.caps.user_prefs and c.caps.copy_opts
     yield c
@@ -201,13 +267,15 @@ async def ctx(database_url: str, fake_executor: FakeExecutor, push: PushSink) ->
 
 
 @pytest_asyncio.fixture(autouse=True)
-async def clean(ctx: Ctx, fake_executor: FakeExecutor, push: PushSink) -> AsyncIterator[None]:
+async def clean(ctx: Ctx, fake_executor: FakeExecutor, push: PushSink, fake_data: FakeData) -> AsyncIterator[None]:
     yield
     await ctx.notifier.drain()
     await ctx.db.execute(
         """truncate users, events, market_groups, coverage_snapshots, audit_log, quotes, orders, posts,
                     notifications, deposits, withdrawals, disputes restart identity cascade""")
     fake_executor.reset()
+    fake_data.reset()
+    ctx.data.http._cache.clear()
     push.messages.clear()
     push.fail = False
 

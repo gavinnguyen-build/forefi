@@ -11,7 +11,14 @@ import type {
   CoverageView,
   CreateCheck,
   CreateMarketReq,
+  CreatorPayout,
   CrewInfo,
+  CrewSettledBy,
+  DataPreview,
+  EconChoice,
+  FixtureChoice,
+  PriceChoice,
+  WeatherPlace,
   DepositIntent,
   DepositMethod,
   EventCard,
@@ -143,11 +150,18 @@ export const api = {
 
   // crew markets
   crewCheck: (req: CreateMarketReq) => call<CreateCheck>("POST", "/crew/check", req),
+  // what settles a crew market (docs/DECISIONS.md D6)
+  crewPrices: (q: string) => call<{ items: PriceChoice[] }>("GET", `/crew/data/prices${qs({ q })}`),
+  crewCities: (q: string) => call<{ items: WeatherPlace[] }>("GET", `/crew/data/weather/cities${qs({ q })}`),
+  crewEcon: () => call<{ items: EconChoice[] }>("GET", "/crew/data/econ/series"),
+  crewFixtures: (q: string) => call<{ items: FixtureChoice[] }>("GET", `/crew/data/sports/fixtures${qs({ q })}`),
+  crewPreview: (settledBy: CrewSettledBy) => call<DataPreview>("POST", "/crew/data/preview", { settledBy }),
   crewCreate: (req: CreateMarketReq, idempotencyKey: string) => call<{ eventId: string; order?: Order | null }>("POST", "/crew/markets", { ...req, idempotencyKey }),
   crewResolve: (marketId: string, outcome: "yes" | "no", proofUrl: string) => call<CrewInfo>("POST", `/crew/markets/${marketId}/resolve`, { outcome, proofUrl }),
   crewDispute: (marketId: string, why: string, proofUrl?: string) => call<CrewInfo>("POST", `/crew/markets/${marketId}/dispute`, { why, proofUrl }),
   liquidityQuote: (marketId: string, usd: string) => call<LiquidityQuote>("GET", `/crew/markets/${marketId}/liquidity${qs({ usd })}`),
   addLiquidity: (marketId: string, usd: string, idempotencyKey: string) => call<Order>("POST", `/crew/markets/${marketId}/liquidity`, { usd, idempotencyKey }),
+  creatorWithdraw: (idempotencyKey: string) => call<CreatorPayout>("POST", "/me/creator-earnings/withdraw", { idempotencyKey }),
 
   // money
   depositIntent: (method: DepositMethod, amount: string) => call<DepositIntent>("POST", "/deposit/intent", { method, amount }),

@@ -388,6 +388,7 @@ async def profile(ctx: Ctx, viewer_id: str, id_or_handle: str) -> s.Profile:
         positions=await portfolio.open_positions(db, user_id) if visible else None,
         made=await markets.made_rows(db, user_id, viewer_id),
         creator_earnings=await crew.creator_earnings(db, user_id),
+        creator_available=await crew.creator_available(db, user_id) if is_me else None,
         activity=await portfolio.activity(db, user_id, trades=visible, money=False, opened=True, limit=30),
         copying=await _copying(db, user_id) if is_me else None,
     )

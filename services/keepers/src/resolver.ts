@@ -1,9 +1,13 @@
-import type { Outcome } from "@forefi/shared-types";
+import type { CrewSettledBy, Outcome, SettledByEcon, SettledBySports, SettledByWeather } from "@forefi/shared-types";
 import { type Db, type Tx, toJson, withTx } from "./db.js";
 import { Backoff, type ExecutorClient, type SettleAction } from "./executor.js";
 import { errMsg, type Logger, silentLogger } from "./log.js";
 import { notifyOnce, publishNotification, type Publisher, withAdvisoryLock } from "./notify.js";
 import { decideThreshold, formatPythPrice, MAX_PRICE_SKEW_SECS, type PriceSource } from "./pyth.js";
+import { decideEcon, type EconSource } from "./data/fred.js";
+import { decideSports, type SportsSource } from "./data/sports.js";
+import type { DataDecision } from "./data/types.js";
+import { decideWeather, type WeatherSource } from "./data/weather.js";
 
 /** Default time after `resultBy` (else trading close) before a market nobody settled is cancelled. */
 export const DEFAULT_GRACE_MS = 24 * 3_600_000;
@@ -19,6 +23,10 @@ export interface ResolverDeps {
   prices?: PriceSource | null;
   /** Grace after resultBy before expiry → cancel. */
   graceMs?: number;
+  /** Data sources of D6 markets. null/undefined = those markets wait (and expire after the grace). */
+  weather?: WeatherSource | null;
+  econ?: EconSource | null;
+  sports?: SportsSource | null;
 }
 
 // ───────────────────────── decision (pure) ─────────────────────────
@@ -168,8 +176,10 @@ export async function resolveDue(deps: ResolverDeps): Promise<{ resolved: number
 interface SettledByFeed {
   kind: "price_feed";
   symbol: string;
+  feedId?: string | null;
   op: ">" | "<";
   value: string;
+  at?: string | null;
 }
 
 /**
@@ -189,6 +199,7 @@ export async function resolveOracleDue(deps: ResolverDeps): Promise<{ resolved: 
     `select pm.market_id, m.close_time, pm.resolution_detail as detail
        from pm_amm_markets pm join markets m on m.id = pm.market_id
       where pm.resolution_mode = 'oracle' and pm.outcome is null and pm.proposed_outcome is null
+        and coalesce(pm.resolution_detail->'settledBy'->>'kind', 'price_feed') = 'price_feed'
         and m.status in ('open','closed') and m.close_time is not null and m.close_time <= $1
       order by m.close_time limit 100`,
     [now],
@@ -203,11 +214,12 @@ export async function resolveOracleDue(deps: ResolverDeps): Promise<{ resolved: 
     );
     if (action.kind !== "oracle" || !sb || sb.kind !== "price_feed") continue; // expiry is handled by expireDue
     await withAdvisoryLock(deps.db, `resolve:${row.market_id}`, async () => {
-      const t = Math.floor(row.close_time.getTime() / 1000);
+      // New markets declare the read time (`at`, = trading stops); older ones were read at close.
+      const t = Math.floor((sb.at ? new Date(sb.at) : row.close_time).getTime() / 1000);
       let feedId: string | null;
       let price;
       try {
-        feedId = await deps.prices!.feedId(sb.symbol);
+        feedId = sb.feedId ? sb.feedId.replace(/^0x/, "") : await deps.prices!.feedId(sb.symbol);
         price = feedId ? await deps.prices!.priceAt(feedId, t) : null;
       } catch (e) {
         backoff.fail(row.market_id, now.getTime());
@@ -238,6 +250,122 @@ export async function resolveOracleDue(deps: ResolverDeps): Promise<{ resolved: 
       const ok = await settle(deps, backoff, log, now, row.market_id, outcome, "resolved", detail);
       if (ok) out.resolved++;
       else out.failed++;
+    });
+  }
+  return out;
+}
+
+// ───────────────────────── weather / economy / sports (D6) ─────────────────────────
+
+/** Earliest moment a source can have the final value: before it, the keeper does not ask. */
+export function readyAt(sb: CrewSettledBy, closeTime: Date, resultBy: Date | null): Date {
+  switch (sb.kind) {
+    case "weather":
+      return resultBy ?? closeTime; // 3 local days after the day (apps/api crew_data/weather.py)
+    case "econ":
+      // DFEDTARU for D+1 appears on D+1 (read from 12:00 UTC); monthly series as soon as the month is over.
+      return sb.seriesId === "DFEDTARU" ? new Date(`${sb.period}T12:00:00Z`) : closeTime;
+    case "sports":
+      return new Date(new Date(sb.kickoff).getTime() + 100 * 60_000);
+    default:
+      return closeTime;
+  }
+}
+
+async function readData(deps: ResolverDeps, sb: CrewSettledBy, now: Date): Promise<DataDecision | null> {
+  const fetchedAt = now.toISOString();
+  if (sb.kind === "weather") {
+    if (!deps.weather) return null;
+    const r = await deps.weather.daily(sb as SettledByWeather, now);
+    return decideWeather(sb as SettledByWeather, r.reading, r.expectedOffset);
+  }
+  if (sb.kind === "econ") {
+    if (!deps.econ) return null;
+    const r = await deps.econ.observations(sb as SettledByEcon, now);
+    return decideEcon(sb as SettledByEcon, r.obs, { url: r.url, fetchedAt });
+  }
+  if (sb.kind === "sports") {
+    if (!deps.sports) return null;
+    const r = await deps.sports.game(sb as SettledBySports);
+    return decideSports(sb as SettledBySports, r.game, { url: r.url, fetchedAt });
+  }
+  return null;
+}
+
+/**
+ * Weather, economy and sports markets: once trading stopped and the source can have the value, read it and settle
+ * exactly as the generated rule says. A group (sports "who wins") settles once: the winning answer YES, the rest NO;
+ * a postponed / cancelled match cancels (group: every answer NO; Yes/No: NO). No value yet → back off and retry; the
+ * expiry path cancels at resultBy + grace.
+ */
+export async function resolveDataDue(deps: ResolverDeps): Promise<{ resolved: number; cancelled: number; failed: number; waiting: number }> {
+  const now = (deps.now ?? (() => new Date()))();
+  const log = deps.log ?? silentLogger;
+  const backoff = deps.backoff ?? new Backoff();
+  const graceMs = deps.graceMs ?? DEFAULT_GRACE_MS;
+  const out = { resolved: 0, cancelled: 0, failed: 0, waiting: 0 };
+  const r = await deps.db.query<{ market_id: string; event_id: string; close_time: Date; sort_order: number; grp: string | null; detail: { settledBy?: CrewSettledBy; resultBy?: string | null } }>(
+    `select pm.market_id, m.event_id, m.close_time, m.sort_order, m.meta->>'groupAddress' as grp, pm.resolution_detail as detail
+       from pm_amm_markets pm join markets m on m.id = pm.market_id
+      where pm.resolution_mode = 'oracle' and pm.outcome is null and pm.proposed_outcome is null
+        and pm.resolution_detail->'settledBy'->>'kind' in ('weather','econ','sports')
+        and m.status in ('open','closed') and m.close_time is not null and m.close_time <= $1
+      order by m.close_time, m.sort_order limit 200`,
+    [now],
+  );
+  const seen = new Set<string>();
+  for (const row of r.rows) {
+    const key = row.grp ?? row.market_id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const sb = row.detail?.settledBy;
+    if (!sb) continue;
+    const resultBy = row.detail?.resultBy ? new Date(row.detail.resultBy) : null;
+    const action = decideCrew({ mode: "oracle", closeTime: row.close_time, resultBy, proposed: null, disputeDeadline: null, openDisputes: 0, outcome: null }, now, graceMs);
+    if (action.kind !== "oracle") continue; // expiry is handled by expireDue
+    if (readyAt(sb, row.close_time, resultBy).getTime() > now.getTime() || !backoff.ready(key, now.getTime())) continue;
+    await withAdvisoryLock(deps.db, `resolve:${row.market_id}`, async () => {
+      let d: DataDecision | null;
+      try {
+        d = await readData(deps, sb, now);
+      } catch (e) {
+        backoff.fail(key, now.getTime());
+        out.failed++;
+        log.warn("data read failed; will retry", { marketId: row.market_id, kind: sb.kind, error: errMsg(e) });
+        return;
+      }
+      if (!d || d.kind === "wait") {
+        backoff.fail(key, now.getTime());
+        out.waiting++;
+        return;
+      }
+      const still = await deps.db.query("select 1 from pm_amm_markets where market_id = $1 and outcome is null and proposed_outcome is null", [row.market_id]);
+      if (!still.rowCount) return;
+      if (d.kind === "cancel") {
+        const ok = await settle(deps, backoff, log, now, row.market_id, "cancel", "cancelled", { ...d.evidence, reason: d.why });
+        if (ok) out.cancelled++;
+        else out.failed++;
+        return;
+      }
+      let target = row.market_id;
+      let outcome = d.outcome;
+      if (d.winner !== undefined) {
+        // Group: resolve the winning answer YES; markSettled makes every other answer NO.
+        const leg = await deps.db.query<{ id: string }>("select id from markets where event_id = $1 and sort_order = $2 limit 1", [row.event_id, d.winner]);
+        if (!leg.rows[0]) {
+          log.warn("winning answer not found; will retry", { marketId: row.market_id, winner: d.winner });
+          backoff.fail(key, now.getTime());
+          out.failed++;
+          return;
+        }
+        target = leg.rows[0].id;
+        outcome = "yes";
+      }
+      const ok = await settle(deps, backoff, log, now, target, outcome, "resolved", d.evidence);
+      if (ok) {
+        backoff.clear(key);
+        out.resolved++;
+      } else out.failed++;
     });
   }
   return out;
@@ -337,7 +465,8 @@ export async function nudgeCreators(deps: Pick<ResolverDeps, "db" | "pub" | "now
 export async function runResolver(deps: ResolverDeps): Promise<{ resolved: number; failed: number; notified: number; oracle: number; cancelled: number }> {
   const a = await resolveDue(deps);
   const o = await resolveOracleDue(deps);
+  const dd = await resolveDataDue(deps);
   const x = await expireDue(deps);
   const b = await nudgeCreators(deps);
-  return { resolved: a.resolved, failed: a.failed + o.failed + x.failed, notified: b.notified, oracle: o.resolved, cancelled: x.cancelled };
+  return { resolved: a.resolved, failed: a.failed + o.failed + dd.failed + x.failed, notified: b.notified, oracle: o.resolved + dd.resolved, cancelled: x.cancelled + dd.cancelled };
 }

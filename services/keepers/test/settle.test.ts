@@ -113,9 +113,22 @@ describe("featured planning", () => {
       expect(p.spec.rules.length).toBeGreaterThan(40);
       if (p.spec.settledBy.kind === "price_feed") expect(PYTH_FEEDS[p.spec.settledBy.symbol]).toBeDefined();
     }
-    const fed = plan.find((p) => p.spec.key === "fomc-2026-12-decision")!;
-    expect(fed).toMatchObject({ legs: 3, seedPerLeg: 1_666_666n, seedTotal: 4_999_998n, initialPriceBps: 3333 });
-    expect(fed.ids.groupId).not.toBeNull();
+    // D6: everything settles from data — no "source" markets left.
+    expect(plan.every((p) => ["price_feed", "weather", "econ", "sports"].includes(p.spec.settledBy.kind))).toBe(true);
+    const match = plan.find((p) => p.spec.key === "ucl-ars-rma-2026-12-09")!;
+    expect(match).toMatchObject({ legs: 3, seedPerLeg: 1_666_666n, seedTotal: 4_999_998n, initialPriceBps: 3333 });
+    expect(match.ids.groupId).not.toBeNull();
+    expect(match.spec.settledBy).toMatchObject({ kind: "sports", pick: "match" });
+    expect(match.spec.tradingStops).toBe((match.spec.settledBy as { kickoff: string }).kickoff);
+    const fed = plan.find((p) => p.spec.key === "fed-cut-2026-12-09")!;
+    expect(fed.spec.settledBy).toEqual({ kind: "econ", seriesId: "DFEDTARU", period: "2026-12-10", op: "<", value: "4" });
+    expect(fed.spec.rules).toContain("strictly below 4%");
+    expect(Date.parse(fed.spec.tradingStops)).toBeLessThan(Date.parse("2026-12-09T19:00:00Z")); // before the 14:00 ET statement
+    const rain = plan.find((p) => p.spec.key === "rain-hcmc-2026-12-31")!;
+    // Same formula as apps/api crew_data/weather.py: stops at local 00:00, read from 3 local days after the day ends.
+    expect(rain.spec.tradingStops).toBe("2026-12-30T17:00:00Z");
+    expect(Date.parse(rain.spec.resultBy) - Date.parse(rain.spec.tradingStops)).toBe(4 * 86_400_000);
+    expect(rain.spec.rules).toContain("read from January 3, 2027 at 17:00 UTC");
     expect(new Set(plan.flatMap((p) => p.ids.marketIds.map(String))).size).toBe(plan.reduce((n, p) => n + p.legs, 0));
   });
 
@@ -132,8 +145,8 @@ describe("featured planning", () => {
   it("skips what can no longer be opened or is under-seeded", () => {
     const late = planFeatured(FEATURED, { now: at("2026-12-11T19:50:00Z"), seedMicros: 5_000_000n, existing: new Map() });
     expect(late.find((p) => p.spec.key === "btc-above-45k-2026-12-11")).toMatchObject({ action: "skip", reason: "trading would stop too soon" });
-    const poor = planFeatured(FEATURED, { now, seedMicros: 3_000_000n, existing: new Map() });
-    expect(poor.find((p) => p.spec.key === "epl-leader-2027-01-01")!.action).toBe("skip"); // 0.75 USDC per answer
+    const poor = planFeatured(FEATURED, { now, seedMicros: 2_000_000n, existing: new Map() });
+    expect(poor.find((p) => p.spec.key === "ucl-ars-rma-2026-12-09")!.action).toBe("skip"); // 0.67 USDC per answer, below the 1 USDC floor
     expect(poor.find((p) => p.spec.key === "btc-above-50k-2026-close")!.action).toBe("create");
     const long = planFeatured([{ ...FEATURED[0]!, key: "long", question: "x".repeat(65) }], { now, seedMicros: 5_000_000n, existing: new Map() });
     expect(long[0]!.reason).toBe("question longer than 64 bytes");
@@ -209,6 +222,18 @@ describe("resolver: price feed (Pyth)", () => {
     const equal = new FakePrices({ [PYTH_FEEDS.BTC!]: btc(4_500_000_000_000n, T - 3) });
     await resolveOracleDue({ db: t.db, executor, prices: equal, now: () => at("2026-12-11T23:00:00Z") });
     expect(executor.calls).toEqual([{ op: "resolve", marketId: a.marketId, outcome: "no" }]);
+  });
+
+  it("D6 specs: reads at the declared `at` with the declared feed id", async () => {
+    const creator = await addUser(t.db, "maker");
+    const AT = "2026-12-11T19:00:00Z";
+    const sb = { kind: "price_feed", symbol: "BTC", feedId: `0x${PYTH_FEEDS.BTC}`, op: "<", value: "45000", at: AT };
+    await forefiMarket(creator, { closeTime: CLOSE, mode: "oracle", detail: { settledBy: sb, resultBy: "2026-12-11T20:05:00Z" } });
+    const executor = new FakeExecutor();
+    const prices = new FakePrices({ [PYTH_FEEDS.BTC!]: btc(4_400_000_000_000n, Date.parse(AT) / 1000) });
+    await resolveOracleDue({ db: t.db, executor, prices, now: () => at("2026-12-11T20:00:30Z") });
+    expect(prices.calls).toEqual([{ feedId: PYTH_FEEDS.BTC, t: Date.parse(AT) / 1000 }]);
+    expect(executor.calls[0]?.outcome).toBe("yes");
   });
 
   it("no Pyth answer until resultBy + grace → expiry cancels (Yes/No resolves NO)", async () => {

@@ -17,6 +17,8 @@
  *   PM_AMM_AUTHORITY_PUBKEY / PM_AMM_FEATURED_CREATORS  public keys, used by --dry-run when the
  *                         secrets are absent.
  *   DATABASE_URL          rows are written BEFORE each send (CLAUDE.md #6); optional for --dry-run.
+ *   SPORTS_API_KEY        API-Sports key: a sports market is opened only after its fixture id is checked
+ *                         (teams + kick-off) against API-Sports; without the key it is skipped.
  *
  * Idempotent: on-chain ids are derived from each market's key (same key → same PDAs), and a market
  * whose accounts exist is never created twice; DB rows are upserted by `featured_key`.
@@ -29,7 +31,8 @@ import { marketPda, groupPda } from "../packages/venues/src/pm_amm/accounts.js";
 import { PM_AMM_PROGRAM_ID, USDC_MINT } from "../packages/venues/src/pm_amm/constants.js";
 import { web3 } from "../packages/venues/src/pm_amm/deps.js";
 import { createPool, type Db, withTx } from "../services/keepers/src/db.js";
-import { FEATURED, onchainName, type PlanItem, planFeatured } from "../services/keepers/src/featured.js";
+import { FEATURED, type FeaturedSettle, type FeaturedSpec, onchainName, type PlanItem, planFeatured } from "../services/keepers/src/featured.js";
+import { parseGame, SPORTS_HOSTS } from "../services/keepers/src/data/sports.js";
 import { AuthoritySigner, loadAuthorityKeypair } from "../services/executor/src/signer/authority.js";
 import { signatureOf } from "../services/executor/src/tx.js";
 
@@ -48,6 +51,48 @@ const usdc = new web3.PublicKey(USDC_MINT[cluster]);
 /** Rent the authority pays per account set, measured with getMinimumBalanceForRentExemption on mainnet (docs/DECISIONS.md). */
 const RENT_PER_MARKET_LAMPORTS = 14_500_000n;
 const RENT_PER_GROUP_LAMPORTS = 9_200_000n;
+
+/** `resolution_source` text, same wording as the executor's (services/executor/src/crew.ts settledBySource). */
+function settleLabel(sb: FeaturedSettle): string {
+  switch (sb.kind) {
+    case "price_feed":
+      return `Pyth ${sb.symbol} ${sb.op} ${sb.value}`;
+    case "weather":
+      return `Open-Meteo ${sb.place.name} ${sb.metric} ${sb.date}`;
+    case "econ":
+      return `FRED ${sb.seriesId} ${sb.period}`;
+    case "sports":
+      return `API-Sports ${sb.sport} ${sb.fixtureId}`;
+  }
+}
+
+/** Sports fixtures are checked against API-Sports before anything is sent: same teams, same kick-off, not started. */
+async function checkData(specs: readonly FeaturedSpec[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const spec of specs) {
+    const sb = spec.settledBy;
+    if (sb.kind !== "sports") continue;
+    if (!env.SPORTS_API_KEY) {
+      out.set(spec.key, "SPORTS_API_KEY not set: can't verify the fixture id");
+      continue;
+    }
+    try {
+      const path = sb.sport === "football" ? "/fixtures" : "/games";
+      const res = await fetch(`${SPORTS_HOSTS[sb.sport]}${path}?id=${sb.fixtureId}`, { headers: { "x-apisports-key": env.SPORTS_API_KEY }, signal: AbortSignal.timeout(15_000) });
+      const body = (await res.json()) as { response?: any[] };
+      const r = body.response?.[0];
+      const g = parseGame(sb.sport, r);
+      const home = r?.teams?.home?.name;
+      const away = r?.teams?.away?.name;
+      if (!g || home !== sb.home || away !== sb.away || g.kickoff?.toISOString() !== new Date(sb.kickoff).toISOString() || g.status !== "NS") {
+        out.set(spec.key, `fixture ${sb.fixtureId} doesn't match (${home ?? "?"} v ${away ?? "?"}, ${g?.kickoff?.toISOString() ?? "?"}, ${g?.status ?? "?"})`);
+      }
+    } catch (e) {
+      out.set(spec.key, `couldn't check the fixture: ${(e as Error).message}`);
+    }
+  }
+  return out;
+}
 
 function fail(msg: string): never {
   console.error(`seed-featured: ${msg}`);
@@ -102,7 +147,10 @@ async function main(): Promise<void> {
     for (const row of r.rows) existing.set(row.featured_key, row.status === "open" ? "open" : row.status === "resolved" ? "resolved" : row.status === "cancelled" ? "cancelled" : "pending");
   }
 
-  const plan = planFeatured(FEATURED, { now: new Date(), seedMicros, existing });
+  const blocked = await checkData(FEATURED);
+  const plan = planFeatured(FEATURED, { now: new Date(), seedMicros, existing }).map((p) =>
+    p.action !== "skip" && blocked.has(p.spec.key) ? { ...p, action: "skip" as const, reason: blocked.get(p.spec.key)! } : p,
+  );
   const [sol, usdcBal] = await Promise.all([
     connection.getBalance(new web3.PublicKey(seedPub)).catch(() => null),
     connection.getParsedTokenAccountsByOwner(new web3.PublicKey(seedPub), { mint: usdc }).then((r) => r.value.reduce((a, x) => a + BigInt(x.account.data.parsed.info.tokenAmount.amount as string), 0n)).catch(() => null),
@@ -119,7 +167,7 @@ async function main(): Promise<void> {
 
   for (const p of plan) {
     const kind = p.spec.answers === "yes_no" ? "yes/no" : `${p.legs} answers`;
-    const settle = p.spec.settledBy.kind === "price_feed" ? `Pyth ${p.spec.settledBy.symbol} ${p.spec.settledBy.op} ${p.spec.settledBy.value}` : p.spec.settledBy.url;
+    const settle = settleLabel(p.spec.settledBy);
     console.log(`• [${p.action}] ${p.spec.key} — "${p.spec.question}" (${kind}, stops ${p.spec.tradingStops}, ${settle}) — ${p.reason}`);
     if (p.action === "skip") continue;
     const addrs = addressesOf(p);
@@ -190,7 +238,7 @@ async function upsertRows(p: PlanItem, c: Ctx): Promise<string[]> {
     await tx.query(`insert into wallets (user_id, address, kind) values ($1, $2, 'embedded') on conflict do nothing`, [userId, c.seedPub]);
     const eventAddr = c.addrs.group ?? c.addrs.markets[0]!;
     const close = new Date(p.spec.tradingStops);
-    const source = p.spec.settledBy.kind === "source" ? p.spec.settledBy.url : `Pyth ${p.spec.settledBy.symbol}/USD ${p.spec.settledBy.op} ${p.spec.settledBy.value}`;
+    const source = settleLabel(p.spec.settledBy);
     const meta = { pending: true, crew: true, featured: true, featuredKey: p.spec.key, visibility: "everyone", resultBy: p.spec.resultBy, cluster };
     const ev = await tx.query<{ id: string }>(
       `insert into events (venue_id, venue_event_id, title, category, rules, resolution_source, close_time, status, is_multi, creator_user_id, provider, meta)
@@ -216,7 +264,7 @@ async function upsertRows(p: PlanItem, c: Ctx): Promise<string[]> {
         `insert into pm_amm_markets (market_id, creator_id, onchain_address, seed_micros, initial_price_bps, resolution_mode, resolution_detail, authority, featured_key)
          values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)
          on conflict (market_id) do nothing`,
-        [marketId, userId, addr, p.seedPerLeg.toString(), p.initialPriceBps, p.spec.settledBy.kind === "price_feed" ? "oracle" : "source",
+        [marketId, userId, addr, p.seedPerLeg.toString(), p.initialPriceBps, "oracle",
          JSON.stringify({ settledBy: p.spec.settledBy, resultBy: p.spec.resultBy, yesIf: p.spec.rules, featured: true }), c.authPub, i === 0 ? p.spec.key : `${p.spec.key}#${i}`],
       );
     }

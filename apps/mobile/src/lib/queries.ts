@@ -88,6 +88,11 @@ export const useLeaderboard = (p: Leaderboard["period"]) => useQuery({ queryKey:
 /** Live Quick rounds, soonest close first. Rounds last minutes, so this refreshes on its own. */
 export const useRounds = () => useQuery({ queryKey: K.rounds, queryFn: () => api.rounds(), refetchInterval: 15_000 });
 export const useCoverage = () => useQuery({ queryKey: K.coverage, queryFn: api.coverage, staleTime: 60_000 });
+/** Create flow (D6): what can settle a crew market. Lists change slowly; searches wait for 2–3 letters. */
+export const useCrewPrices = (q: string) => useQuery({ queryKey: ["crew-data", "prices", q.trim()], queryFn: () => api.crewPrices(q.trim()), staleTime: 3_600_000 });
+export const useCrewCities = (q: string) => useQuery({ queryKey: ["crew-data", "cities", q.trim()], queryFn: () => api.crewCities(q.trim()), enabled: q.trim().length >= 2, staleTime: 3_600_000 });
+export const useCrewEcon = () => useQuery({ queryKey: ["crew-data", "econ"], queryFn: api.crewEcon, staleTime: 600_000 });
+export const useCrewFixtures = (q: string) => useQuery({ queryKey: ["crew-data", "fixtures", q.trim()], queryFn: () => api.crewFixtures(q.trim()), enabled: q.trim().length >= 3, staleTime: 300_000, retry: false });
 export const useSettlement = (id: string | undefined) => useQuery({ queryKey: K.settlement(id ?? ""), queryFn: () => api.settlement(id!), enabled: !!id });
 
 const RUNNING = new Set<Order["state"]>(["placing", "needs_signature"]);

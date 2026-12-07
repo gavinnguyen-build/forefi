@@ -35,6 +35,17 @@ class Settings(BaseSettings):
     crew_min_bond_micros: int = 5_000_000
     crew_dispute_bond_micros: int = 5_000_000
     crew_dispute_window_hours: int = 24
+    # Same variable the resolver keeper reads: after resultBy, how long before an unsettled market → NO / cancel.
+    crew_result_grace_hours: int = 24
+
+    # Data sources for crew markets (docs/DECISIONS.md D6). Keys are never logged or sent to the client.
+    pyth_hermes_url: str = "https://hermes.pyth.network"
+    open_meteo_api_key: str = ""  # empty → the free (non-commercial) hosts; set for production (docs/venues/weather.md)
+    open_meteo_geocoding_url: str = ""
+    open_meteo_archive_url: str = ""
+    fred_api_key: str = ""
+    fred_api_url: str = "https://api.stlouisfed.org"
+    sports_api_key: str = ""
 
     one_tap_days: int = 30
     # 1-tap (server-side signing within the user's limits) with real money. Off by default: every trade is

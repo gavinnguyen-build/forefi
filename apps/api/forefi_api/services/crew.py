@@ -9,8 +9,9 @@ from typing import Any
 from .. import mapping
 from .. import schemas as s
 from ..context import Ctx
-from ..errors import forbidden, invalid
+from ..errors import ApiError, forbidden, invalid
 from . import markets, orders, users
+from .crew_data import spec
 
 CREATOR_FEE_PCT = 1  # 2% fee on the pool, half of it to the creator (SPEC §11)
 MIN_LEAD = timedelta(minutes=5)
@@ -40,17 +41,9 @@ def validate(req: s.CreateMarketReq, ctx: Ctx, now: datetime | None = None) -> s
             return "Each answer needs 1–40 characters."
         if len({a.lower() for a in labels}) != len(labels):
             return "Two answers are the same."
-    if not 1 <= len(req.yes_if.strip()) <= 500:
-        return "Say what counts as YES (up to 500 characters)."
-    sb = req.settled_by
-    if isinstance(sb, s.SettledBySource):
-        if not re.fullmatch(r"https?://[^\s/]+\.[^\s]+", sb.url.strip()):
-            return "Add a link people can check the result on."
-    else:
-        if not re.fullmatch(r"[A-Za-z0-9/_.-]{1,20}", sb.symbol.strip()):
-            return "Pick what price to follow."
-        if not re.fullmatch(r"\d{1,15}(\.\d{1,8})?", sb.value.strip()):
-            return "Enter the price level as a number."
+    # The rule text is generated from the data choice (crew_data.spec), never typed by the creator.
+    if not 1 <= len(req.yes_if.strip()) <= 1200:
+        return "Pick what settles this market."
     stops, by = _aware(req.trading_stops), _aware(req.result_by)
     if stops < now + MIN_LEAD:
         return "Trading has to stop in the future."
@@ -80,8 +73,30 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+async def derive(ctx: Ctx, req: s.CreateMarketReq) -> tuple[s.CreateMarketReq, str | None]:
+    """Re-derives rule, answers, category and times from the data choice (docs/DECISIONS.md D6). Returns the
+    request as it will be stored and a user-facing reason when the data choice can't make a market."""
+    try:
+        d = await spec.derive(req.settled_by, http=ctx.data.http, sports=ctx.data.sports, st=ctx.settings)
+    except spec.Invalid as exc:
+        return req, str(exc)
+    p = d.preview
+    return req.model_copy(update={
+        "settled_by": d.settled_by, "yes_if": p.yes_if, "answers": p.answers, "category": p.category,
+        "trading_stops": p.trading_stops, "result_by": p.result_by}), None
+
+
+async def preview(ctx: Ctx, sb: s.SettledByFeed | s.SettledByWeather | s.SettledByEcon | s.SettledBySports
+                  ) -> s.DataPreview:
+    try:
+        return (await spec.derive(sb, http=ctx.data.http, sports=ctx.data.sports, st=ctx.settings)).preview
+    except spec.Invalid as exc:
+        return spec.failed(str(exc))
+
+
 async def check(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateCheck:
-    reason = validate(req, ctx)
+    req, reason = await derive(ctx, req)
+    reason = reason or validate(req, ctx)
     similar: s.EventCard | None = None
     if len(req.question.strip()) >= 3:
         # OR the words together so a near-duplicate with different phrasing is still found.
@@ -108,8 +123,55 @@ async def creator_earnings(db: Any, user_id: str) -> int:
     return int(total or 0)
 
 
+MIN_CREATOR_WITHDRAW_MICROS = 1_000_000  # $1
+
+
+async def creator_available(db: Any, user_id: str) -> int:
+    """Earned creator fees Forefi still holds for the user (USDC micros): the `creator_ledger` view
+    (migration 0005) — earned on Forefi-authority markets minus every payout that has not failed."""
+    row = await db.fetchrow("select earned_micros, paid_micros from creator_ledger where user_id = $1::uuid", user_id)
+    return max(0, int(row["earned_micros"]) - int(row["paid_micros"])) if row else 0
+
+
+def _payout(row: Any) -> s.CreatorPayout:
+    return s.CreatorPayout(id=str(row["id"]), amount=int(row["amount_micros"]), state=row["state"])
+
+
+async def withdraw_earnings(ctx: Ctx, user_id: str, idempotency_key: str) -> s.CreatorPayout:
+    """POST /me/creator-earnings/withdraw (docs/DECISIONS.md D5): book the full available amount as a
+    payout, then ask the executor to send it from Forefi's wallet to the user's own wallet.
+    A per-user advisory lock makes the check-and-insert atomic, so double taps can't over-withdraw;
+    the same idempotency key always returns the same payout."""
+    key = idempotency_key.strip()
+    if not key:
+        raise invalid("Check “idempotencyKey” and try again.")
+    async with ctx.db.acquire() as conn, conn.transaction():
+        await conn.execute("select pg_advisory_xact_lock(hashtext('creator_payout:' || $1))", user_id)
+        row = await conn.fetchrow(
+            "select id, amount_micros, state from creator_payouts where user_id = $1::uuid and idempotency_key = $2",
+            user_id, key)
+        if row is None:
+            available = await creator_available(conn, user_id)
+            if available < MIN_CREATOR_WITHDRAW_MICROS:
+                raise invalid("Nothing to withdraw yet")
+            row = await conn.fetchrow(
+                """insert into creator_payouts (user_id, amount_micros, idempotency_key)
+                   values ($1::uuid, $2, $3) returning id, amount_micros, state""",
+                user_id, available, key)
+    if row["state"] in ("requested", "sending"):
+        try:
+            res = await ctx.executor.creator_payout_send(str(row["id"]))
+            if res.get("state") in ("requested", "sending", "sent", "failed"):
+                row = {**dict(row), "state": res["state"]}
+        except ApiError:
+            # The row is booked; the executor's reconcile loop sends it (crash-safe either way).
+            pass
+    return _payout(row)
+
+
 async def create(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateMarketRes:
-    reason = validate(req, ctx)
+    req, reason = await derive(ctx, req)
+    reason = reason or validate(req, ctx)
     if reason:
         raise invalid(reason)
     if not req.idempotency_key:
@@ -121,7 +183,7 @@ async def create(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateMa
     market_ids = [str(m) for m in res.get("marketIds") or []]
 
     sb = req.settled_by
-    mode = "oracle" if isinstance(sb, s.SettledByFeed) else "source"
+    mode = "oracle"  # every new crew market settles from data (D6)
     detail: dict[str, Any] = {
         "settledBy": sb.model_dump(mode="json", by_alias=True),
         "yesIf": req.yes_if.strip(),
@@ -166,6 +228,8 @@ async def propose_result(ctx: Ctx, viewer_id: str, market_id: str, body: s.Resol
     info = markets.crew_info_from_row(row, viewer_id)
     if str(row["creator_id"]) != viewer_id:
         raise forbidden("Only the person who opened this market can settle it.")
+    if row["resolution_mode"] == "oracle":
+        raise invalid("This market settles itself from its data.")
     if info.phase == "trading":
         raise invalid("Trading is still open. You can settle once it stops.")
     if info.phase != "awaiting_result":

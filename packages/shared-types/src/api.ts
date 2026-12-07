@@ -303,6 +303,11 @@ export interface Profile extends UserLite {
   positions: PositionRow[] | null; // null = hidden by the owner
   made: MadeRow[];
   creatorEarnings: MoneyStr;
+  /**
+   * Only on the viewer's own profile: earned creator fees Forefi holds and has not paid out yet
+   * ("Withdraw earnings", POST /me/creator-earnings/withdraw). Absent on other people's profiles.
+   */
+  creatorAvailable?: MoneyStr;
   activity: ActivityRow[];
   /** Only on the viewer's own profile: people they auto-copy. */
   copying?: UserLite[];
@@ -363,6 +368,125 @@ export interface Notification {
   at: ISODate;
 }
 
+// ───────────── crew data: what settles a crew market (docs/DECISIONS.md D6) ─────────────
+/** Strictly above / strictly below. Equal is NO. */
+export type DataOp = ">" | "<";
+/** Decimal string, e.g. "68000", "4.25", "-3.5" (weather only may be negative). Never a JSON number. */
+export type DecimalStr = string;
+/** "YYYY-MM-DD". */
+export type DateStr = string;
+
+/** Pyth price at `at` (= trading stops). `feedId` is filled by the server from the curated list. */
+export interface SettledByPrice {
+  kind: "price_feed";
+  symbol: string;
+  feedId?: string | null;
+  op: DataOp;
+  value: DecimalStr;
+  /** The instant the price is read. Required for new markets; legacy rows used trading stops. */
+  at?: ISODate | null;
+}
+export interface WeatherPlace {
+  id: string;
+  name: string;
+  admin1?: string | null;
+  country: string;
+  /** Decimal strings from the geocoder. */
+  lat: DecimalStr;
+  lon: DecimalStr;
+  /** IANA zone of the place: the day is the place's local calendar day. */
+  timezone: string;
+}
+/** temp_max: daily max °C · precip: daily total mm · rain: YES if the daily total is 0.1 mm or more (no op/value). */
+export type WeatherMetric = "temp_max" | "precip" | "rain";
+export interface SettledByWeather {
+  kind: "weather";
+  place: WeatherPlace;
+  metric: WeatherMetric;
+  op?: DataOp | null;
+  value?: DecimalStr | null;
+  date: DateStr;
+}
+/** A FRED series from the curated list (`EconChoice`), the value for one observation period. */
+export interface SettledByEcon {
+  kind: "econ";
+  seriesId: string;
+  /** The observation date as FRED dates it (daily: the day; monthly: the 1st of the month). From `EconChoice.periods`. */
+  period: DateStr;
+  op: DataOp;
+  value: DecimalStr;
+}
+export type SportKind = "football" | "basketball" | "american_football";
+/** home / away / draw → a Yes/No market on that result · match → one answer per result (group market). */
+export type SportsPick = "home" | "away" | "draw" | "match";
+export interface SettledBySports {
+  kind: "sports";
+  sport: SportKind;
+  fixtureId: string;
+  league: string;
+  home: string;
+  away: string;
+  kickoff: ISODate;
+  pick: SportsPick;
+}
+export type CrewSettledBy = SettledByPrice | SettledByWeather | SettledByEcon | SettledBySports;
+/** Read-only: markets made before D6. Never accepted on create. */
+export interface SettledBySourceLegacy {
+  kind: "source";
+  url: string;
+}
+
+export interface PriceChoice {
+  symbol: string;
+  feedId: string;
+  name: string;
+  group: "crypto" | "stocks" | "metals" | "fx";
+  /** What the number is in: "$" or e.g. "¥" for USD/JPY. */
+  unit: string;
+  /** "Any time" or e.g. "Mon–Fri 9:30–16:00 New York". */
+  hours: string;
+}
+export interface EconPeriod {
+  period: DateStr;
+  /** "After the Dec 9 Fed meeting", "November 2026". */
+  label: string;
+  tradingStops: ISODate;
+  resultBy: ISODate;
+}
+export interface EconChoice {
+  seriesId: string;
+  name: string;
+  /** "%" etc. */
+  unit: string;
+  decimals: number;
+  periods: EconPeriod[];
+  /** Latest published value, when the server could read it. */
+  latest?: { period: DateStr; value: DecimalStr } | null;
+}
+export interface FixtureChoice {
+  sport: SportKind;
+  fixtureId: string;
+  league: string;
+  home: string;
+  away: string;
+  kickoff: ISODate;
+  /** Whether "draw" is a possible result (football; NFL ties). */
+  canDraw: boolean;
+}
+/** What the server makes of a data choice. The rule text is fixed; the question is a suggestion the creator may reword. */
+export interface DataPreview {
+  ok: boolean;
+  reason?: string | null;
+  question: string;
+  yesIf: string;
+  answers: "yes_no" | string[];
+  category: Category;
+  tradingStops: ISODate;
+  resultBy: ISODate;
+  /** Short line for "Settled by": "Pyth · BTC", "Open-Meteo · Hanoi", "FRED · DFEDTARU", "Arsenal v Chelsea". */
+  label: string;
+}
+
 // ───────────── create (crew markets on pm-AMM) ─────────────
 export interface CreateMarketReq {
   question: string;
@@ -370,7 +494,10 @@ export interface CreateMarketReq {
   answers: "yes_no" | string[]; // 2–32 labels for multiple choice
   category: Category;
   yesIf: string;
-  settledBy: { kind: "source"; url: string } | { kind: "price_feed"; symbol: string; op: ">" | "<"; value: string };
+  /** What settles it. Only machine-readable data (docs/DECISIONS.md D6); a public link is no longer accepted. */
+  settledBy: CrewSettledBy;
+  /** For data markets the server derives `yesIf`, `answers`, `tradingStops` and `resultBy` from `settledBy`
+   *  (see `DataPreview`) and stores its own values — what the client sends here is ignored. */
   tradingStops: ISODate;
   resultBy: ISODate;
   startingOddsPct: number; // 1–99
@@ -418,6 +545,17 @@ export interface WithdrawIntent {
   id: string;
   /** Sign on device (Face ID), then POST /withdraw/{id}/signed. */
   toSign: { base64: string; label: string };
+}
+
+/**
+ * A creator earnings payout (docs/DECISIONS.md D5): Forefi sends the creator's earned fees from its
+ * own wallet into the creator's balance. No signature from the user.
+ * requested → sending → sent; failed = nothing was sent, the amount is available again.
+ */
+export interface CreatorPayout {
+  id: string;
+  amount: MoneyStr;
+  state: "requested" | "sending" | "sent" | "failed";
 }
 
 /** Tradable markets per source, counted from our own index. No industry-wide %. */
@@ -471,6 +609,8 @@ export interface ApiErrorBody {
  *  GET  /me/portfolio                         → Portfolio
  *  GET  /me/wallet                            → WalletView
  *  GET  /me/advanced                          → AdvancedInfo
+ *  POST /me/creator-earnings/withdraw {idempotencyKey} → CreatorPayout   (all of Profile.creatorAvailable;
+ *                                               `invalid` "Nothing to withdraw yet" under $1)
  *  GET  /me/notifications                     → Notification[]   POST /me/notifications/read
  *  POST /me/push-token {token, platform}
  *
@@ -497,6 +637,11 @@ export interface ApiErrorBody {
  *  GET  /leaderboard?period                   → Leaderboard
  *  GET  /settlements/{id}                     → SettledRow      POST /settlements/{id}/seen
  *
+ *  GET  /crew/data/prices?q                   → {items: PriceChoice[]}     curated Pyth feeds
+ *  GET  /crew/data/weather/cities?q           → {items: WeatherPlace[]}    geocoding (Open-Meteo)
+ *  GET  /crew/data/econ/series                → {items: EconChoice[]}      curated FRED series
+ *  GET  /crew/data/sports/fixtures?q          → {items: FixtureChoice[]}   upcoming fixtures
+ *  POST /crew/data/preview {settledBy}        → DataPreview                question suggestion + fixed rules + times
  *  POST /crew/check   CreateMarketReq         → CreateCheck
  *  POST /crew/markets CreateMarketReq + {idempotencyKey} → {eventId, order?: Order}
  *  POST /crew/markets/{marketId}/resolve {outcome, proofUrl} → CrewInfo

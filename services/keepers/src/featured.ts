@@ -1,19 +1,22 @@
 /**
  * Forefi featured markets (scripts/seed-featured.ts): written by us, opened from the seed wallet
  * with Forefi's market authority (docs/DECISIONS.md D1), settled by the resolver keeper.
- * Crypto questions settle from Pyth at trading close; the others from the named official source.
+ * Every one settles from machine-readable data (docs/DECISIONS.md D6): Pyth prices at trading close, FRED
+ * (Fed funds upper bound), API-Sports (a fixture result) and Open-Meteo (rain). The rule texts below follow
+ * apps/api crew_data/spec.py word for word in substance, so they say exactly what the resolver keeper checks.
  * Pure planning only — no network, no keys — so it is unit-tested.
  */
 import { createHash } from "node:crypto";
+import type { CrewSettledBy } from "@forefi/shared-types";
 
-export type FeaturedSettle = { kind: "price_feed"; symbol: string; op: ">" | "<"; value: string } | { kind: "source"; url: string };
+export type FeaturedSettle = CrewSettledBy;
 
 export interface FeaturedSpec {
   /** Stable id: pm_amm_markets.featured_key and the seed of the on-chain ids. Never change it once seeded. */
   key: string;
   question: string;
   answers: "yes_no" | string[];
-  category: "crypto" | "economy" | "sports";
+  category: "crypto" | "economy" | "sports" | "weather";
   /** Rules shown in the app: exactly what makes YES (or each answer) win. */
   rules: string;
   settledBy: FeaturedSettle;
@@ -87,29 +90,57 @@ export const FEATURED: readonly FeaturedSpec[] = [
     startingOddsPct: 30,
   },
   {
-    key: "fomc-2026-12-decision",
-    question: "What will the Fed do on December 9?",
-    answers: ["Cut", "Hold", "Hike"],
+    key: "fed-cut-2026-12-09",
+    question: "Will the Fed cut rates on December 9?",
+    answers: "yes_no",
     category: "economy",
     rules:
-      "Settled by the FOMC statement released after the December 8–9, 2026 meeting on federalreserve.gov. " +
-      "Cut: the upper bound of the federal funds target range is lowered from its level before the meeting (any size). " +
-      "Hike: it is raised. Hold: it is unchanged. If no statement is released by December 11, 2026, every answer resolves NO.",
-    settledBy: { kind: "source", url: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" },
-    tradingStops: "2026-12-09T18:00:00Z",
-    resultBy: "2026-12-09T20:00:00Z",
+      "Resolves YES if the upper bound of the federal funds target range in effect on December 10, 2026 (the day after the " +
+      "December 9, 2026 FOMC decision) is strictly below 4%, as published by FRED, series DFEDTARU (St. Louis Fed). " +
+      "The upper bound was 4% before the meeting. Equal or above resolves NO. If the value is not available by " +
+      "December 11, 2026 at 18:00 UTC, the market resolves NO. " +
+      "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+    settledBy: { kind: "econ", seriesId: "DFEDTARU", period: "2026-12-10", op: "<", value: "4" },
+    tradingStops: "2026-12-09T05:00:00Z", // 00:00 New York on the decision day; the statement is at 14:00 ET
+    resultBy: "2026-12-10T18:00:00Z",
+    startingOddsPct: 25,
   },
   {
-    key: "epl-leader-2027-01-01",
-    question: "Who tops the Premier League on New Year's Day?",
-    answers: ["Arsenal", "Liverpool", "Manchester City", "Another club"],
+    // API-Football fixture id from TheSportsDB's idAPIfootball (docs/venues/sports.md): the seed script checks it
+    // against API-Sports (teams + kick-off) before opening, and skips it without SPORTS_API_KEY.
+    key: "ucl-ars-rma-2026-12-09",
+    question: "Arsenal v Real Madrid: who wins?",
+    answers: ["Arsenal", "Draw", "Real Madrid"],
     category: "sports",
     rules:
-      "Settled by the official Premier League table on premierleague.com as it stands at 12:00 UTC on January 1, 2027 " +
-      "(ranking by points, then the league's own tie-breakers). The club in first place wins; 'Another club' wins if it is any club not listed.",
-    settledBy: { kind: "source", url: "https://www.premierleague.com/tables" },
-    tradingStops: "2026-12-31T23:00:00Z",
-    resultBy: "2027-01-01T12:00:00Z",
+      "The winning answer is the result of the Champions League match Arsenal v Real Madrid (kick-off December 9, 2026 at " +
+      "20:00 UTC): Arsenal, Draw, or Real Madrid. It is settled on the score after 90 minutes plus stoppage time: extra " +
+      "time and penalties don't count, so a match level after 90 minutes is a draw. If the match is postponed, cancelled, " +
+      "abandoned, suspended, or awarded without being played to the end, or has no final result by December 10, 2026 at " +
+      "23:00 UTC, every answer resolves NO. Source: API-Sports, fixture 1635610.",
+    settledBy: { kind: "sports", sport: "football", fixtureId: "1635610", league: "Champions League", home: "Arsenal", away: "Real Madrid", kickoff: "2026-12-09T20:00:00Z", pick: "match" },
+    tradingStops: "2026-12-09T20:00:00Z",
+    resultBy: "2026-12-09T23:00:00Z",
+  },
+  {
+    key: "rain-hcmc-2026-12-31",
+    question: "Will it rain in Ho Chi Minh City on New Year's Eve?",
+    answers: "yes_no",
+    category: "weather",
+    rules:
+      "Resolves YES if the total precipitation in Ho Chi Minh City, Vietnam (10.82, 106.63) on December 31, 2026 (local day, " +
+      "Asia/Ho_Chi_Minh, UTC+7) is 0.1 mm or more (daily precipitation_sum). Less resolves NO. Source: Open-Meteo historical " +
+      "weather API, ECMWF IFS model, read from January 3, 2027 at 17:00 UTC. Weather data by Open-Meteo.com (CC BY 4.0). " +
+      "If the value is not available by January 4, 2027 at 17:00 UTC, the market resolves NO.",
+    settledBy: {
+      kind: "weather",
+      place: { id: "1566083", name: "Ho Chi Minh City", admin1: "Ho Chi Minh City (HCMC)", country: "Vietnam", lat: "10.8230", lon: "106.6297", timezone: "Asia/Ho_Chi_Minh" },
+      metric: "rain",
+      date: "2026-12-31",
+    },
+    tradingStops: "2026-12-30T17:00:00Z", // 00:00 local on Dec 31
+    resultBy: "2027-01-03T17:00:00Z", // 3 local days after the day ends (00:00 local Jan 4)
+    startingOddsPct: 20,
   },
 ];
 

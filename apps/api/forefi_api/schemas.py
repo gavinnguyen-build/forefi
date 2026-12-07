@@ -494,6 +494,8 @@ class Profile(UserLite):
     positions: list[PositionRow] | None = None
     made: list[MadeRow]
     creator_earnings: Money
+    # Own profile only: earned creator fees not yet paid out (docs/DECISIONS.md D5).
+    creator_available: Money | None = None
     activity: list[ActivityRow]
     copying: list[UserLite] | None = None
 
@@ -540,11 +542,133 @@ class SettledBySource(CamelModel):
     url: str
 
 
+DataOp = Literal[">", "<"]
+
+
 class SettledByFeed(CamelModel):
     kind: Literal["price_feed"]
     symbol: str
-    op: Literal[">", "<"]
+    feed_id: str | None = None
+    op: DataOp
     value: str
+    at: datetime | None = None
+
+
+class WeatherPlace(CamelModel):
+    id: str
+    name: str
+    admin1: str | None = None
+    country: str
+    lat: str
+    lon: str
+    timezone: str
+
+
+class SettledByWeather(CamelModel):
+    kind: Literal["weather"]
+    place: WeatherPlace
+    metric: Literal["temp_max", "precip", "rain"]
+    op: DataOp | None = None
+    value: str | None = None
+    date: str
+
+
+class SettledByEcon(CamelModel):
+    kind: Literal["econ"]
+    series_id: str
+    period: str
+    op: DataOp
+    value: str
+
+
+SportKind = Literal["football", "basketball", "american_football"]
+
+
+class SettledBySports(CamelModel):
+    kind: Literal["sports"]
+    sport: SportKind
+    fixture_id: str
+    league: str
+    home: str
+    away: str
+    kickoff: datetime
+    pick: Literal["home", "away", "draw", "match"]
+
+
+CrewSettledBy = Annotated[SettledByFeed | SettledByWeather | SettledByEcon | SettledBySports,
+                          Field(discriminator="kind")]
+
+
+class PriceChoice(CamelModel):
+    symbol: str
+    feed_id: str
+    name: str
+    group: Literal["crypto", "stocks", "metals", "fx"]
+    unit: str
+    hours: str
+
+
+class EconPeriod(CamelModel):
+    period: str
+    label: str
+    trading_stops: datetime
+    result_by: datetime
+
+
+class EconLatest(CamelModel):
+    period: str
+    value: str
+
+
+class EconChoice(CamelModel):
+    series_id: str
+    name: str
+    unit: str
+    decimals: int
+    periods: list[EconPeriod]
+    latest: EconLatest | None = None
+
+
+class FixtureChoice(CamelModel):
+    sport: SportKind
+    fixture_id: str
+    league: str
+    home: str
+    away: str
+    kickoff: datetime
+    can_draw: bool
+
+
+class PriceChoices(CamelModel):
+    items: list[PriceChoice]
+
+
+class WeatherPlaces(CamelModel):
+    items: list[WeatherPlace]
+
+
+class EconChoices(CamelModel):
+    items: list[EconChoice]
+
+
+class FixtureChoices(CamelModel):
+    items: list[FixtureChoice]
+
+
+class DataPreviewReq(CamelModel):
+    settled_by: CrewSettledBy
+
+
+class DataPreview(CamelModel):
+    ok: bool
+    reason: str | None = None
+    question: str
+    yes_if: str
+    answers: Literal["yes_no"] | list[str]
+    category: Category
+    trading_stops: datetime
+    result_by: datetime
+    label: str
 
 
 class CreateMarketReq(CamelModel):
@@ -553,7 +677,8 @@ class CreateMarketReq(CamelModel):
     answers: Literal["yes_no"] | list[str]
     category: Category
     yes_if: str
-    settled_by: SettledBySource | SettledByFeed = Field(discriminator="kind")
+    # Data only (docs/DECISIONS.md D6): a "source" link is no longer accepted. Legacy rows keep theirs in the DB.
+    settled_by: CrewSettledBy
     trading_stops: datetime
     result_by: datetime
     starting_odds_pct: int
@@ -646,6 +771,16 @@ class WithdrawReq(CamelModel):
 class WithdrawIntent(CamelModel):
     id: str
     to_sign: ToSign
+
+
+class CreatorWithdrawReq(CamelModel):
+    idempotency_key: str = Field(min_length=1, max_length=200)
+
+
+class CreatorPayout(CamelModel):
+    id: str
+    amount: Money
+    state: Literal["requested", "sending", "sent", "failed"]
 
 
 class WithdrawSignedReq(CamelModel):

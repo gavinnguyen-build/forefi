@@ -21,6 +21,7 @@ from .errors import install_error_handlers
 from .executor_client import ExecutorClient
 from .routers import crew, markets, me, money, social, trading
 from .services.copy_engine import CopyEngine
+from .services.crew_data import DataSources
 from .services.deposit import DepositProvider, RelayDepositProvider
 from .services.notifier import Notifier
 from .settings import Settings, get_settings
@@ -59,6 +60,7 @@ async def build_ctx(
     push_transport: httpx.AsyncBaseTransport | None = None,
     deposit_provider: DepositProvider | None = None,
     redis: Any | None = None,
+    data_transport: httpx.AsyncBaseTransport | None = None,
 ) -> Ctx:
     db = await create_pool(settings.database_url)
     caps = await detect_caps(db)
@@ -76,6 +78,7 @@ async def build_ctx(
         privy=privy, auth=Authenticator(settings, privy),
         notifier=Notifier(db, redis, caps, transport=push_transport),
         deposit_provider=deposit_provider, copy_engine=engine, hub=hub,
+        data=DataSources(settings, transport=data_transport),
     )
     engine.bind(ctx)
     hub.bind(ctx)
@@ -86,6 +89,7 @@ async def close_ctx(ctx: Ctx) -> None:
     await ctx.notifier.aclose()
     await ctx.executor.aclose()
     await ctx.privy.aclose()
+    await ctx.data.aclose()
     if ctx.deposit_provider is not None:
         await ctx.deposit_provider.aclose()
     if ctx.redis is not None:

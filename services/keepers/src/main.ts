@@ -4,6 +4,9 @@ import { loadAdapters } from "./adapters.js";
 import { notifyClosingSoon, notifyPriceMoves } from "./alerts.js";
 import { syncCreatorFees } from "./creator-fees.js";
 import { createHermes } from "./pyth.js";
+import { createFred } from "./data/fred.js";
+import { createApiSports } from "./data/sports.js";
+import { createOpenMeteo } from "./data/weather.js";
 import { createPool } from "./db.js";
 import { loadRootEnv, readConfig } from "./env.js";
 import { Backoff, createExecutorClient } from "./executor.js";
@@ -59,10 +62,16 @@ async function main(): Promise<void> {
   const prices = createHermes({ url: cfg.pythHermesUrl, apiKey: cfg.pythApiKey });
   if (!cfg.pythApiKey) log.warn("PYTH_API_KEY is not set: Hermes refuses price reads, price-feed crew markets will wait and then expire");
   const graceMs = cfg.crewGraceHours * 3_600_000;
+  const weather = createOpenMeteo({ url: cfg.openMeteoArchiveUrl, apiKey: cfg.openMeteoApiKey });
+  if (!cfg.openMeteoApiKey) log.warn("OPEN_METEO_API_KEY is not set: using Open-Meteo's free host, which is for non-commercial use only");
+  const econ = createFred({ url: cfg.fredApiUrl, apiKey: cfg.fredApiKey });
+  if (!cfg.fredApiKey) log.warn("FRED_API_KEY is not set: economy crew markets will wait and then expire (NO)");
+  const sports = createApiSports({ apiKey: cfg.sportsApiKey });
+  if (!cfg.sportsApiKey) log.warn("SPORTS_API_KEY is not set: sports crew markets will wait and then expire (NO / cancel)");
   const loops: Promise<void>[] = [
     loop("redeem", cfg.redeemSeconds, stop.signal, log, () => runRedeemKeeper({ db, executor, pub: redis, log, backoff: redeemBackoff })),
     loop("sweep", cfg.sweepSeconds, stop.signal, log, () => runSweeper({ db, executor, log, backoff: sweepBackoff })),
-    loop("resolver", cfg.resolverSeconds, stop.signal, log, () => runResolver({ db, executor, pub: redis, log, backoff: resolveBackoff, prices, graceMs })),
+    loop("resolver", cfg.resolverSeconds, stop.signal, log, () => runResolver({ db, executor, pub: redis, log, backoff: resolveBackoff, prices, graceMs, weather, econ, sports })),
     loop("alerts", cfg.alertsSeconds, stop.signal, log, async () => {
       const closing = await notifyClosingSoon({ db, pub: redis });
       const moves = await notifyPriceMoves({ db, pub: redis });

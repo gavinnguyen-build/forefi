@@ -29,3 +29,9 @@ Other USD crypto symbols are looked up by name with the first endpoint. Only `*/
 
 ## Settlement rule (what the market text promises)
 "Resolves YES if the Pyth X/USD price published for <time> is strictly above $L." We use the aggregate price, not the EMA. A price equal to the level resolves NO. With no usable price by `resultBy` + 24h, the market resolves NO (expiry). The evidence is stored in `pm_amm_markets.settle_detail`.
+
+## Curated feeds for crew markets (D6, checked 2026-12-07)
+The create flow offers only the feeds in `apps/api/forefi_api/services/crew_data/prices.py`: BTC, ETH, SOL, XRP, DOGE, BNB (`Crypto.*/USD`), AAPL, TSLA, NVDA, MSFT, AMZN, GOOGL, META, SPY, QQQ (`Equity.US.*/USD`), XAU, XAG (`Metal.*/USD`), EUR/USD, GBP/USD, USD/JPY (`FX.*`). Every id was read live from `GET /v2/price_feeds?query=<SYM>&asset_type=<crypto|equity|metal|fx>`. That metadata call **answers without a key**.
+- Each feed carries `attributes.schedule`, e.g. `America/New_York;0930-1600,0930-1600,0930-1600,0930-1600,0930-1600,C,C;1225/C,1127/0930-1300`. The fields are the zone, then Mon…Sun hours (`O` open all day, `C` closed, `HHMM-HHMM&…`), then `MMDD/<hours>` holiday overrides. The API refuses a read time outside the schedule, with a 2-minute margin, because Hermes would have no price within 60 s and the market could only expire.
+- Fixtures: `apps/api/tests/fixtures/pyth/pf_equity_AAPL.json`, `pf_metal_XAU.json`, `pf_fx_EUR.json`.
+- New specs store `feedId` and `at`. The keeper reads that feed at `at`; older rows fall back to a symbol lookup at close.

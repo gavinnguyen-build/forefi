@@ -541,10 +541,11 @@ async def test_copy_engine_sells_stop_loss_and_tracked_wallets(
 # ───────────── crew ─────────────
 def _crew_req(**over: Any) -> dict[str, Any]:
     now = datetime.now(UTC)
+    at = (now + timedelta(days=2)).replace(second=0, microsecond=0)
     req: dict[str, Any] = {
         "question": "Will it rain in Hanoi on Friday?", "answers": "yes_no", "category": "weather",
-        "yesIf": "At least 1mm of rain is recorded at Noi Bai on Friday.",
-        "settledBy": {"kind": "source", "url": "https://www.weather.example/hanoi"},
+        "yesIf": "Anything: the server writes the rule.",
+        "settledBy": {"kind": "price_feed", "symbol": "BTC", "op": ">", "value": "45000", "at": at.isoformat()},
         "tradingStops": (now + timedelta(days=2)).isoformat(), "resultBy": (now + timedelta(days=3)).isoformat(),
         "startingOddsPct": 40, "seed": "20000000", "bond": "5000000", "visibility": "everyone", "tagged": [],
     }
@@ -561,14 +562,24 @@ async def test_crew_check(client: httpx.AsyncClient, ctx: Ctx) -> None:
     assert ok["similar"]["title"] == "Rain in Hanoi this Friday"
     past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     bad: list[dict[str, Any]] = [
-        {"question": "Short?"}, {"tradingStops": past}, {"resultBy": past}, {"startingOddsPct": 0},
-        {"startingOddsPct": 100}, {"seed": "1000000"}, {"bond": "0"}, {"answers": ["Only one"]},
-        {"answers": ["A", "a"]}, {"question": "Will the mayor be killed before Friday?"},
-        {"settledBy": {"kind": "source", "url": "not a link"}}, {"visibility": "tagged"},
+        {"question": "Short?"}, {"startingOddsPct": 0},
+        {"startingOddsPct": 100}, {"seed": "1000000"}, {"bond": "0"},
+        {"question": "Will the mayor be killed before Friday?"},
+        {"visibility": "tagged"},
+        {"settledBy": {"kind": "price_feed", "symbol": "NOPE", "op": ">", "value": "1", "at": past}},
+        {"settledBy": {"kind": "price_feed", "symbol": "BTC", "op": ">", "value": "1"}},  # no read time
     ]
     for over in bad:
         res = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(**over))).json()
         assert res["ok"] is False and res["reason"], over
+    # Times, answers and the rule come from the data: what the client sends there is ignored.
+    ignored = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(
+        tradingStops=past, resultBy=past, answers=["Only one"], yesIf="x"))).json()
+    assert ignored["ok"] is True, ignored
+    # A public link is no longer a way to settle a market (D6): rejected by the contract itself.
+    link = await client.post("/v1/crew/check", headers=auth("sam"),
+                             json=_crew_req(settledBy={"kind": "source", "url": "https://example.org"}))
+    assert link.status_code == 422
     created = await client.post("/v1/crew/markets", headers=auth("sam"),
                                 json=_crew_req(seed="1000000", idempotencyKey="c0"))
     assert created.status_code == 422 and created.json()["code"] == "invalid"
@@ -587,6 +598,10 @@ async def test_crew_create_resolve_dispute_phases(
     sent = next(c for c in fake_executor.calls if c[1] == "/internal/crew/markets")[2]
     assert sent["userId"] == sam and sent["idempotencyKey"] == "c1" and sent["req"]["seed"] == "20000000"
     assert "idempotencyKey" not in sent["req"]
+    # The server wrote the rule, category and times from the data choice, not what the client sent.
+    assert sent["req"]["yesIf"].startswith("Resolves YES if the Pyth Crypto.BTC/USD price published for ")
+    assert sent["req"]["category"] == "crypto" and sent["req"]["settledBy"]["feedId"].startswith("e62df6c8")
+    assert sent["req"]["tradingStops"] == sent["req"]["settledBy"]["at"]
     assert await ctx.db.fetchval("select count(*) from posts where kind = 'market_created'") == 1
     await ctx.notifier.drain()
     note = (await client.get("/v1/me/notifications", headers=auth("maya"))).json()[0]
@@ -601,7 +616,25 @@ async def test_crew_create_resolve_dispute_phases(
     market_id = info["marketId"]
     assert d["crew"] is True and d["creator"]["handle"] == "sam"
     assert info["phase"] == "trading" and info["pool"] == "20000000" and info["bond"] == "5000000"
-    assert info["settledBy"] == "weather.example" and info["canResolve"] is False and info["canDispute"] is False
+    assert info["settledBy"] == "BTC > 45000" and info["canResolve"] is False and info["canDispute"] is False
+    mode = await ctx.db.fetchval("select resolution_mode from pm_amm_markets where market_id = $1::uuid", market_id)
+    assert mode == "oracle"
+
+    # A data market settles itself: after trading stops nobody can pick the answer.
+    await ctx.db.execute("update markets set close_time = now() - interval '1 minute' where id = $1::uuid", market_id)
+    auto = (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()["crewInfo"]
+    assert auto["phase"] == "awaiting_result" and auto["canResolve"] is False
+    refused = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("sam"), json={"outcome": "yes"})
+    assert refused.status_code == 422 and "settles itself" in refused.json()["message"]
+
+    # Legacy markets (a public link, before D6) keep the propose + dispute flow.
+    await ctx.db.execute(
+        "update pm_amm_markets set resolution_mode = 'source', resolution_detail = resolution_detail || $2::jsonb "
+        "where market_id = $1::uuid", market_id,
+        {"settledBy": {"kind": "source", "url": "https://www.weather.example/hanoi"}})
+    await ctx.db.execute("update markets set close_time = now() + interval '1 hour' where id = $1::uuid", market_id)
+    assert (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()["crewInfo"]["settledBy"] == \
+        "weather.example"
 
     early = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("sam"),
                               json={"outcome": "yes", "proofUrl": "https://proof.example/1"})
@@ -1003,3 +1036,99 @@ async def test_dev_auth_is_refused_in_production(ctx: Ctx) -> None:
             assert exc.code == "unauthorized"
         else:
             raise AssertionError("dev token accepted in production")
+
+
+# ───────────── creator earnings payout (docs/DECISIONS.md D5) ─────────────
+FOREFI_AUTHORITY = "ForefiAuthority111111111111111111111111111111"
+
+
+async def _creator_fees(ctx: Ctx, user_id: str, fees: int, authority: str = FOREFI_AUTHORITY) -> None:
+    _, (mid,) = await seed_event(ctx.db, f"Crew market {uuid.uuid4().hex[:6]}", venue="pm_amm", creator=user_id)
+    await ctx.db.execute(
+        """insert into pm_amm_markets (market_id, creator_id, seed_micros, initial_price_bps, resolution_mode,
+                                       authority, creator_fees_micros)
+           values ($1::uuid, $2::uuid, 1, 5000, 'source', $3, $4)""", mid, user_id, authority, fees)
+
+
+async def test_creator_withdraw(client: httpx.AsyncClient, ctx: Ctx, fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    await login(client, "maya")
+    me = (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()
+    assert me["creatorAvailable"] == "0" and me["creatorEarnings"] == "0"
+    # Nothing (or under $1) → refused.
+    res = await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"), json={"idempotencyKey": "w1"})
+    assert res.status_code == 422 and res.json() == {"code": "invalid", "message": "Nothing to withdraw yet"}
+    await _creator_fees(ctx, sam, 600_000)
+    assert (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                              json={"idempotencyKey": "w1"})).status_code == 422
+    # Fees of a market where sam's own wallet was the authority already went to sam: not owed.
+    wallet = await ctx.db.fetchval("select address from wallets where user_id = $1::uuid", sam)
+    await _creator_fees(ctx, sam, 50_000_000, authority=wallet)
+    await _creator_fees(ctx, sam, 7_000_000)
+    me = (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()
+    assert me["creatorAvailable"] == "7600000" and me["creatorEarnings"] == "57600000"
+    # Someone else's profile never shows it.
+    assert "creatorAvailable" not in (await client.get(f"/v1/users/{sam}", headers=auth("maya"))).json()
+
+    res = await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"), json={"idempotencyKey": "w2"})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["amount"] == "7600000" and out["state"] == "sent"
+    assert ("POST", f"/internal/creator-payouts/{out['id']}/send", None) in fake_executor.calls
+    assert (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()["creatorAvailable"] == "0"
+    # Same key → same payout, no new row; a new key → nothing left.
+    again = (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                               json={"idempotencyKey": "w2"})).json()
+    assert again == out
+    assert (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                              json={"idempotencyKey": "w3"})).status_code == 422
+    assert await ctx.db.fetchval("select count(*) from creator_payouts") == 1
+    # New fees accrue → withdrawable again (only the new part).
+    await _creator_fees(ctx, sam, 2_000_000)
+    assert (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                              json={"idempotencyKey": "w4"})).json()["amount"] == "2000000"
+
+
+async def test_creator_withdraw_double_tap_race(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    import asyncio
+
+    sam = await login(client, "sam")
+    await _creator_fees(ctx, sam, 5_000_000)
+    results = await asyncio.gather(*[
+        client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"), json={"idempotencyKey": f"tap-{i}"})
+        for i in range(6)])
+    ok = [r for r in results if r.status_code == 200]
+    assert len(ok) == 1 and ok[0].json()["amount"] == "5000000"
+    assert all(r.status_code == 422 for r in results if r.status_code != 200)
+    assert await ctx.db.fetchval(
+        "select coalesce(sum(amount_micros), 0) from creator_payouts where user_id = $1::uuid", sam) == 5_000_000
+    # The same key tapped twice at once → one payout.
+    await _creator_fees(ctx, sam, 3_000_000)
+    same = await asyncio.gather(*[
+        client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"), json={"idempotencyKey": "dup"})
+        for _ in range(4)])
+    assert {r.status_code for r in same} == {200} and len({r.json()["id"] for r in same}) == 1
+    assert await ctx.db.fetchval("select count(*) from creator_payouts where user_id = $1::uuid", sam) == 2
+
+
+async def test_creator_withdraw_executor_down_or_failed(client: httpx.AsyncClient, ctx: Ctx,
+                                                        fake_executor: FakeExecutor) -> None:
+    sam = await login(client, "sam")
+    await _creator_fees(ctx, sam, 4_000_000)
+    # Executor down: the payout is booked (the executor's reconcile loop sends it), not lost or doubled.
+    fake_executor.down = True
+    res = (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                             json={"idempotencyKey": "d1"})).json()
+    assert res["state"] == "requested" and res["amount"] == "4000000"
+    assert (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()["creatorAvailable"] == "0"
+    # A failed payout gives the amount back.
+    fake_executor.down = False
+    await ctx.db.execute("update creator_payouts set state = 'failed' where id = $1::uuid", res["id"])
+    assert (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()["creatorAvailable"] == "4000000"
+    fake_executor.payout_state = "failed"
+    out = (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                             json={"idempotencyKey": "d2"})).json()
+    assert out["state"] == "failed"
+    assert (await client.get(f"/v1/users/{sam}", headers=auth("sam"))).json()["creatorAvailable"] == "4000000"
+    assert (await client.post("/v1/me/creator-earnings/withdraw", headers=auth("sam"),
+                              json={"idempotencyKey": " "})).status_code == 422

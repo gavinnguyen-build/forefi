@@ -336,7 +336,8 @@ def crew_info_from_row(r: Any, viewer_id: str | None, now: datetime | None = Non
         proposed_outcome=r["proposed_outcome"] if phase in ("proposed", "disputed") else None,
         dispute_deadline=deadline if phase in ("proposed", "disputed") else None,
         bond=int(r["bond_micros"]),
-        can_resolve=is_creator and phase == "awaiting_result",
+        # Data markets (D6) settle themselves: nobody proposes a result, so there is nothing to resolve or dispute.
+        can_resolve=is_creator and phase == "awaiting_result" and r["resolution_mode"] != "oracle",
         can_dispute=(viewer_id is not None and not is_creator and phase == "proposed"
                      and deadline is not None and now < deadline),
     )

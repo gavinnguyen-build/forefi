@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from .auth import Authenticator, PrivyClient
     from .executor_client import ExecutorClient
     from .services.copy_engine import CopyEngine
+    from .services.crew_data import DataSources
     from .services.deposit import DepositProvider
     from .services.notifier import Notifier
     from .ws import RealtimeHub
@@ -30,3 +31,4 @@ class Ctx:
     deposit_provider: DepositProvider | None
     copy_engine: CopyEngine
     hub: RealtimeHub
+    data: DataSources
