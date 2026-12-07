@@ -15,14 +15,20 @@ export interface RefreshMarket {
   ref: MarketRef;
 }
 
-/** Top-volume ∪ held ∪ watched open markets of one venue. */
+/**
+ * Top-volume ∪ closing-soon (next 6 h) ∪ held ∪ watched open markets of one venue.
+ * Short rounds are left out: refreshRounds re-lists them every few seconds.
+ */
 export async function selectRefreshMarkets(db: Db, venue: VenueId, topN: number): Promise<RefreshMarket[]> {
   const r = await db.query<{ id: string; venue_market_id: string; venue_event_id: string; meta: Record<string, unknown> }>(
     `select m.id, m.venue_market_id, e.venue_event_id, m.meta
        from markets m join events e on e.id = m.event_id
-      where m.venue_id = $1 and m.status = 'open'
+      where m.venue_id = $1 and m.status = 'open' and e.round is null
         and (m.id in (select id from markets where venue_id = $1 and status = 'open'
                        order by volume_24h_micros desc, id limit $2)
+             or m.id in (select id from markets where venue_id = $1 and status = 'open'
+                           and close_time > now() and close_time < now() + interval '6 hours'
+                         order by close_time, id limit $2)
              or exists (select 1 from positions p where p.market_id = m.id and p.shares > 0)
              or exists (select 1 from watchlist w where w.event_id = m.event_id))`,
     [venue, topN],

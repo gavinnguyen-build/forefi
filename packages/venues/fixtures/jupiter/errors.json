@@ -9,16 +9,6 @@
    "request_id": "e217e4a3-7653-405b-8442-f9c7bc9eff23"
   }
  },
- "order_kalshi": {
-  "request": "POST /orders marketId=OAIAGI-29 (kalshi)",
-  "http": 400,
-  "body": {
-   "type": "invalid_request_error",
-   "message": "Something went wrong. Please try again",
-   "code": "kalshi_buys_disabled",
-   "request_id": "81429208-209a-46cb-96f6-22297dc65e9e"
-  }
- },
  "order_build_jupusd": {
   "request": "POST /orders depositMint=JupUSD, wallet holds 0 JupUSD",
   "http": 400,
@@ -113,6 +103,27 @@
    "code": "custom",
    "param": "end",
    "request_id": "ab298c58-7057-405e-951e-4de7a3d895fd"
+  }
+ },
+ "order_forecast_closed_round": {
+  "request": "POST /orders marketId=BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH-UP depositAmount=5000000 depositMint=USDC (round closed, lifecycleStatus=resolving)",
+  "http": 400,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "Something went wrong. Please try again",
+   "code": "invalid_request_error",
+   "request_id": "0b76c909-576e-44f5-ab18-32bbe322cf8d"
+  },
+  "note": "Docs say a closed round returns bisonfi_market_not_tradable; live returned this generic body instead (2026-12-07)."
+ },
+ "orderbook_forecast": {
+  "request": "GET /orderbook/BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH-UP",
+  "http": 404,
+  "body": {
+   "type": "invalid_request_error",
+   "message": "No orderbook is available for this market.",
+   "code": "orderbook_not_available",
+   "request_id": "9fb34f3d-8f8c-4ffc-a341-41fd09cb3993"
   }
  }
 }

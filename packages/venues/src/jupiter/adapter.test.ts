@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MarketRef, PriceUpdate } from "@forefi/shared-types";
 import { VenueError } from "../errors.js";
 import { createHttpClient, RateLimiter, VenueHttpError, type FetchLike } from "../http.js";
-import { createJupiterAdapter, JUPITER_PROGRAM_IDS, JUPUSD_MINT, USDC_MINT } from "./index.js";
+import { createJupiterAdapter, FORECAST_PROGRAM_IDS, JUPITER_PROGRAM_IDS, JUPUSD_MINT, USDC_MINT } from "./index.js";
 
 const fixture = <T>(name: string): T =>
   JSON.parse(readFileSync(new URL(`../../fixtures/jupiter/${name}.json`, import.meta.url), "utf8")) as T;
@@ -38,7 +38,7 @@ function mockApi(routes: Record<string, Handler>) {
     const r = handler(call);
     return new Response(typeof r.body === "string" ? r.body : JSON.stringify(r.body), { status: r.status ?? 200, headers: r.headers });
   };
-  const adapter = (env: { JUPITER_API_KEY?: string } = {}, extra: Parameters<typeof createJupiterAdapter>[1] = {}) =>
+  const adapter = (env: { JUP_API_KEY?: string; JUPITER_API_KEY?: string } = {}, extra: Parameters<typeof createJupiterAdapter>[1] = {}) =>
     createJupiterAdapter(env, {
       fetch: fetchImpl,
       limiter: new RateLimiter({ ratePerSec: 10_000, burst: 10_000 }),
@@ -60,25 +60,27 @@ describe("jupiter adapter: static facts", () => {
     expect(a.collateral.mint).toBe(USDC_MINT);
     expect(a.payoutToken).toEqual({ symbol: "JupUSD", mint: JUPUSD_MINT, decimals: 6 });
     expect(a.minOrder).toBe(5_000_000n);
-    expect(a.programIds).toEqual(JUPITER_PROGRAM_IDS);
+    expect(a.programIds).toEqual([...JUPITER_PROGRAM_IDS, ...FORECAST_PROGRAM_IDS]);
+    expect(a.lanes).toEqual(["hot", "new", "rounds"]);
     expect(a.regionPolicy()[0]!.blocked).toEqual(["US", "KR", "AU"]);
   });
 });
 
 describe("jupiter adapter: catalogue", () => {
-  it("paginates events, skips Kalshi and inactive ones, and tallies active markets", async () => {
+  it("paginates events, skips foreign-provider and inactive ones, and tallies active markets", async () => {
     const trending = fixture<{ data: any[] }>("events_list_trending").data;
-    const kalshi = fixture<{ data: any[] }>("events_kalshi_legacy").data[0];
+    // Synthetic: an event whose markets carry a provider we never keep.
+    const foreign = { ...trending[2], eventId: "FOREIGN-1", markets: trending[2].markets.map((m: any) => ({ ...m, provider: "kalshi" })) };
     const { calls, adapter } = mockApi({
       "GET /events": (c) =>
         c.query.start === "0"
-          ? { body: { data: [trending[0], kalshi], pagination: { start: 0, end: 2, hasNext: true } } }
+          ? { body: { data: [trending[0], foreign], pagination: { start: 0, end: 2, hasNext: true } } }
           : { body: { data: [trending[1], { ...trending[2], isActive: false }, trending[0]], pagination: { start: 2, end: 4, hasNext: false } } },
     });
     const a = adapter({}, { pageSize: 2 });
     const events = [];
     for await (const e of a.listEvents()) events.push(e);
-    expect(events.map((e) => e.venueEventId)).toEqual(["POLY-89502", "POLY-89519"]); // kalshi, inactive and duplicate dropped
+    expect(events.map((e) => e.venueEventId)).toEqual(["POLY-89502", "POLY-89519"]); // foreign provider, inactive and duplicate dropped
     expect(events.map((e) => e.meta.cursor)).toEqual(["1", "3"]);
     expect(calls.map((c) => c.query)).toEqual([
       { provider: "polymarket", includeMarkets: "true", start: "0", end: "2" },
@@ -95,23 +97,41 @@ describe("jupiter adapter: catalogue", () => {
     expect(count.volume).toBe(events.reduce((n, e) => n + (e.volume24h ?? 0n), 0n));
   });
 
-  it("sends the API key when configured and resumes from a cursor", async () => {
+  it("sends the API key when configured (JUP_API_KEY, else JUPITER_API_KEY) and resumes from a cursor", async () => {
     const { calls, adapter } = mockApi({ "GET /events": () => ({ body: { data: [], pagination: { hasNext: false } } }) });
-    for await (const _ of adapter({ JUPITER_API_KEY: "jup_test" }).listEvents({ cursor: "150" })) void _;
-    expect(calls[0]!.headers["x-api-key"]).toBe("jup_test");
+    for await (const _ of adapter({ JUP_API_KEY: "jup_new" }).listEvents({ cursor: "150" })) void _;
+    expect(calls[0]!.headers["x-api-key"]).toBe("jup_new");
     expect(calls[0]!.query.start).toBe("150");
+    for await (const _ of adapter({ JUPITER_API_KEY: "jup_old" }).listEvents()) void _;
+    expect(calls[1]!.headers["x-api-key"]).toBe("jup_old");
   });
 
-  it("getEvent returns null for unknown ids and for Kalshi events", async () => {
-    const kalshi = fixture<{ data: any[] }>("events_kalshi_legacy").data[0];
+  it("serves the hot and new lanes with small pages and never asks for another provider", async () => {
+    const trending = fixture<{ data: any[] }>("events_list_trending").data;
+    const { calls, adapter } = mockApi({
+      "GET /events": (c) => ({ body: { data: c.query.start === "0" ? [trending[0]] : [], pagination: { hasNext: c.query.start === "0" } } }),
+    });
+    const a = adapter();
+    const hot = [];
+    for await (const e of a.listEvents({ lane: "hot" })) hot.push(e);
+    expect(hot.map((e) => e.venueEventId)).toEqual(["POLY-89502"]);
+    expect(calls[0]!.query).toEqual({ provider: "polymarket", includeMarkets: "true", start: "0", end: "25", sortBy: "volume", sortDirection: "desc" });
+    expect(calls[1]!.query.start).toBe("25");
+    for await (const _ of a.listEvents({ lane: "new" })) void _;
+    expect(calls[2]!.query).toMatchObject({ provider: "polymarket", filter: "new", start: "0", end: "25" });
+    expect(calls.every((c) => c.query.provider === "polymarket")).toBe(true);
+  });
+
+  it("getEvent returns null for unknown ids and for events with no market we keep", async () => {
+    const poly = fixture<any>("event_multi_market");
     const { adapter } = mockApi({
       "GET /events/NOPE": () => ({ status: 404, body: "404 Not Found" }),
-      "GET /events/OAIAGI": () => ({ body: kalshi }),
+      "GET /events/FOREIGN-1": () => ({ body: { ...poly, eventId: "FOREIGN-1", markets: poly.markets.map((m: any) => ({ ...m, provider: "kalshi" })) } }),
       "GET /events/POLY-89502": () => ({ body: fixture("event_multi_market") }),
     });
     const a = adapter();
     expect(await a.getEvent("NOPE")).toBeNull();
-    expect(await a.getEvent("OAIAGI")).toBeNull();
+    expect(await a.getEvent("FOREIGN-1")).toBeNull();
     expect((await a.getEvent("POLY-89502"))!.markets).toHaveLength(6);
   });
 
@@ -171,9 +191,9 @@ describe("jupiter adapter: quote and build", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("refuses Kalshi markets", async () => {
+  it("refuses markets of a provider we do not trade", async () => {
     const { adapter } = mockApi({});
-    const ref = { venueMarketId: "OAIAGI-29", meta: { provider: "kalshi" } };
+    const ref = { venueMarketId: "X-29", meta: { provider: "kalshi" } };
     await expect(adapter().quote({ market: ref, outcome: "yes", side: "buy", usd: 5_000_000n, slippageBps: 100, wallet: WALLET })).rejects.toMatchObject({ code: "unavailable" });
   });
 
@@ -197,8 +217,10 @@ describe("jupiter adapter: quote and build", () => {
     const { calls, adapter } = mockApi({ "GET /orderbook/POLY-1339768": () => ({ body: fixture("orderbook") }) });
     const q = await adapter().quote({ market: REF, outcome: "yes", side: "buy", usd: 5_000_000n, slippageBps: 100 });
     expect(calls.map((c) => c.path)).toEqual(["/orderbook/POLY-1339768"]);
-    expect(q.payload.indicative).toBe(true);
-    expect(q.shares).toBe(9_670_000n);
+    expect(q.payload).toMatchObject({ indicative: true, feeEstimated: true });
+    // All-in: estimated fee off first → fewer shares than the fee-free 9.67.
+    expect(q.fee).toBe(250_000n);
+    expect(q.shares).toBe(9_180_000n);
   });
 
   it("surfaces venue errors as typed errors", async () => {

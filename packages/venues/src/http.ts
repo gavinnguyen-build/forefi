@@ -94,7 +94,8 @@ export class RateLimiter {
   /** Drop all tokens and pause refills, e.g. after a 429 told us when the window resets. */
   penalize(ms: number): void {
     this.tokens = 0;
-    this.last = this.now() + Math.max(0, ms);
+    // Never shortens a pause already in force.
+    this.last = Math.max(this.last, this.now() + Math.max(0, ms));
   }
 
   private pump(): void {
@@ -187,6 +188,19 @@ function serverBackoffMs(res: Response, nowMs: number): number | undefined {
   return undefined;
 }
 
+/**
+ * The window is spent (`x-ratelimit-remaining` ≤ 0): how long until `x-ratelimit-reset`
+ * (unix seconds). undefined when the headers are absent or there is budget left.
+ */
+export function exhaustedWindowMs(headers: Pick<Headers, "get">, nowMs: number): number | undefined {
+  const rem = headers.get("x-ratelimit-remaining");
+  if (rem === null || !/^-?\d+$/.test(rem.trim()) || Number(rem) > 0) return undefined;
+  const reset = headers.get("x-ratelimit-reset");
+  if (!reset || !/^\d+$/.test(reset.trim())) return 1_000;
+  const ms = Number(reset) * 1000 - nowMs;
+  return ms > 0 ? ms : undefined;
+}
+
 export function createHttpClient(o: HttpClientOptions): HttpClient {
   const doFetch: FetchLike = o.fetch ?? ((input, init) => fetch(input, init));
   const doSleep = o.sleep ?? sleep;
@@ -221,6 +235,10 @@ export function createHttpClient(o: HttpClientOptions): HttpClient {
       let wait: number | undefined;
       try {
         const res = await doFetch(url, { method, headers, body: payload, signal: ctl.signal });
+        // Budget headers on any response: the window is shared with other processes of the same
+        // organisation, so pause the bucket when the server says it is empty, before a 429.
+        const exhausted = res.headers ? exhaustedWindowMs(res.headers, Date.now()) : undefined;
+        if (exhausted !== undefined) o.limiter?.penalize(Math.min(exhausted, maxBackoff * 3));
         const body = parseBody(await res.text());
         if (res.ok) return body as T;
         lastErr = new VenueHttpError(method, url, res.status, body);

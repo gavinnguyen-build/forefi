@@ -1,0 +1,37 @@
+{
+ "_fixture": {
+  "request": "GET /markets/BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH-UP",
+  "httpStatus": 200,
+  "capturedAt": "2026-12-07T02:58Z",
+  "note": "Untrimmed. No pricing on a closed Forecast market."
+ },
+ "body": {
+  "provider": "bisonfi",
+  "marketId": "BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH-UP",
+  "status": "closed",
+  "lifecycleStatus": "resolving",
+  "tradable": false,
+  "result": null,
+  "marketResultPubkey": null,
+  "title": "Up",
+  "openTime": 1781133300,
+  "closeTime": 1781134200,
+  "isTeamMarket": true,
+  "marketOptions": [
+   {
+    "label": "Up",
+    "buyYes": true
+   }
+  ],
+  "outcomeSide": "up",
+  "sideLabel": "Up",
+  "rulesPrimary": "",
+  "rulesSecondary": "",
+  "resolveAt": null,
+  "imageUrl": null,
+  "outcomeMint": "6ffHXKCSV6vKCoPJcUCCg7tnGnWQad2PDANKKbChpPA1",
+  "marketPda": "DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH",
+  "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "eventId": "BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH"
+ }
+}

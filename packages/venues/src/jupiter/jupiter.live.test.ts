@@ -14,13 +14,24 @@ import { VenueError } from "../errors.js";
 import { createJupiterAdapter, inspectTransaction, JUPITER_PROGRAM_IDS } from "./index.js";
 import { base58Encode } from "./tx.js";
 
-const adapter = createJupiterAdapter({ JUPITER_API_KEY: process.env.JUPITER_API_KEY }, { pageSize: 3 });
+const adapter = createJupiterAdapter({ JUP_API_KEY: process.env.JUP_API_KEY ?? process.env.JUPITER_API_KEY }, { pageSize: 3 });
 const T = 90_000;
 
 let events: NormalizedEvent[] = [];
 let ref: MarketRef;
 
 describe.sequential("jupiter live (read-only)", () => {
+  it("lists live Forecast rounds (may be empty) in the events.round shape", async () => {
+    const rounds: NormalizedEvent[] = [];
+    for await (const e of adapter.listEvents({ lane: "rounds" })) rounds.push(e);
+    for (const e of rounds) {
+      expect(e.provider).toBe("bisonfi");
+      expect(e.round).toMatchObject({ up: { outcome: "yes" }, down: { outcome: "yes" } });
+      expect([5, 15]).toContain(e.round!.durationMin);
+      expect(e.markets.every((m) => m.meta.provider === "bisonfi")).toBe(true);
+    }
+  }, T);
+
   it("lists active events with normalised markets", async () => {
     for await (const e of adapter.listEvents()) {
       events.push(e);

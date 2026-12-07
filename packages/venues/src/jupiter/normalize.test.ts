@@ -23,7 +23,7 @@ import {
   tradeFromHistory,
 } from "./normalize.js";
 import { inspectTransaction } from "./tx.js";
-import { JUPITER_PROGRAM_IDS, JUPUSD_MINT, type JupEvent, type JupHistoryEvent, type JupOrderBuild, type JupOrderStatus } from "./types.js";
+import { JUPITER_PROGRAM_IDS, JUPUSD_MINT, USDC_MINT, type JupEvent, type JupHistoryEvent, type JupOrderBuild, type JupOrderStatus } from "./types.js";
 import { decimalToMicros, intField, numberToMicros, unixToIso } from "./units.js";
 
 export const fixture = <T>(name: string): T =>
@@ -100,7 +100,7 @@ describe("event normalisation", () => {
     expect(m.closeTime).toBe("2027-01-01T05:00:00.000Z");
     expect(m.resolutionRules).toContain("Binance");
     expect(m.volume).toBeUndefined(); // unit of pricing.volume is unverified
-    expect(m.meta).toMatchObject({ provider: "polymarket", eventId: "POLY-89502", payoutMint: JUPUSD_MINT, minOrderMicros: "5000000" });
+    expect(m.meta).toMatchObject({ provider: "polymarket", eventId: "POLY-89502", payoutMint: JUPUSD_MINT, depositMint: USDC_MINT, minUsdMicros: "5000000" });
     expect(Array.isArray(m.meta.clobTokenIds)).toBe(true);
   });
 
@@ -126,18 +126,16 @@ describe("event normalisation", () => {
     expect(team.markets[1]!.yesPrice).toBeUndefined(); // 0 = no price
   });
 
-  it("skips Kalshi events entirely (buys are disabled)", () => {
-    const page = fixture<{ data: JupEvent[] }>("events_kalshi_legacy");
-    expect(page.data[0]!.markets!.every((m) => m.provider === "kalshi")).toBe(true);
-    expect(normalizeEvent(page.data[0]!)).toBeNull();
-  });
-
-  it("drops only the Kalshi markets of a mixed event", () => {
+  it("keeps only Polymarket and Forecast markets: any other provider is dropped", () => {
     const poly = fixture<JupEvent>("event_multi_market");
-    const kalshi = fixture<{ data: JupEvent[] }>("events_kalshi_legacy").data[0]!;
-    const ev = normalizeEvent({ ...poly, markets: [...poly.markets!, ...kalshi.markets!] })!;
+    // Synthetic: two Polymarket markets relabelled with a provider we must never index.
+    const foreign = poly.markets!.slice(0, 2).map((m, i) => ({ ...m, marketId: `X-${i}`, provider: "kalshi" }));
+    const ev = normalizeEvent({ ...poly, markets: [...poly.markets!, ...foreign] })!;
     expect(ev.markets).toHaveLength(6);
+    expect(ev.markets.every((m) => m.meta.provider === "polymarket")).toBe(true);
     expect(ev.meta.skippedMarkets).toBe(2);
+    expect(ev.provider).toBe("polymarket");
+    expect(normalizeEvents({ ...poly, markets: foreign })).toEqual([]);
   });
 
   it("maps Jupiter categories onto ours", () => {
@@ -172,17 +170,22 @@ describe("orderbook and history", () => {
 
   it("builds an indicative quote from depth, flagged as such", () => {
     const q = indicativeQuote(buyReq(5_000_000n), bookLevels(book, "yes", "buy"), 1_000, 30_000);
-    expect(q.shares).toBe(9_670_000n); // floor(5 / 0.517) to 0.01 share
+    // All-in: the estimated 5% fee ($0.25) comes off first, then floor(4.75 / 0.517) to 0.01 share.
+    expect(q.fee).toBe(250_000n);
+    expect(q.shares).toBe(9_180_000n);
     expect(q.usd).toBe(5_000_000n);
-    expect(q.fee).toBe(0n);
-    expect(q.limit).toBe(9_573_300n);
+    expect(q.limit).toBe(9_088_200n);
     expect(q.expiresAt).toBe(31_000);
-    expect(q.payload).toMatchObject({ indicative: true, feeIncluded: false });
+    expect(q.payload).toMatchObject({ indicative: true, feeIncluded: true, feeEstimated: true, feeBps: "500" });
+    // Never more shares than the real build gave for the same $5 (9.41, order_build_buy_usdc.json).
+    expect(q.shares <= 9_410_000n).toBe(true);
 
     const sell = indicativeQuote({ market: REF, outcome: "yes", side: "sell", shares: 150_000_000n, slippageBps: 0 }, bookLevels(book, "yes", "sell"), 0, 1);
-    expect(sell.usd).toBe(77_350_000n); // 100 × 0.516 + 50 × 0.515
-    expect(sell.avgPrice).toBe(515_666n);
-    expect(sell.limit).toBe(77_350_000n);
+    // gross 100 × 0.516 + 50 × 0.515 = 77.35; fee ceil-to-cent(5%) = 3.87; net 73.48
+    expect(sell.fee).toBe(3_870_000n);
+    expect(sell.usd).toBe(73_480_000n);
+    expect(sell.avgPrice).toBe(489_866n);
+    expect(sell.limit).toBe(73_480_000n);
   });
 
   it("walks several levels and reports missing depth", () => {
@@ -191,7 +194,7 @@ describe("orderbook and history", () => {
       { price: 600_000n, shares: 10_000_000n },
     ];
     const q = indicativeQuote(buyReq(8_000_000n), levels, 0, 1);
-    expect(q.shares).toBe(15_000_000n); // 10 @ 0.50 + 5 @ 0.60
+    expect(q.shares).toBe(14_330_000n); // $0.40 fee, then 10 @ 0.50 + 4.33 @ 0.60
     expect(() => indicativeQuote(buyReq(12_000_000n), levels, 0, 1)).toThrowError(/depth/);
     expect(() => indicativeQuote(buyReq(5_000_000n), [], 0, 1)).toThrowError(VenueError);
   });
@@ -370,7 +373,9 @@ describe("error mapping", () => {
 
   it("maps real error responses to typed codes", () => {
     expect(mapped("order_small").code).toBe("min_size");
-    expect(mapped("order_kalshi")).toMatchObject({ code: "unavailable", details: { reason: "kalshi_buys_disabled" } });
+    expect(mapped("orderbook_forecast")).toMatchObject({ code: "no_liquidity", details: { venueCode: "orderbook_not_available" } });
+    // A closed Forecast round answered with the generic error, not bisonfi_market_not_tradable (LIVE 2026-12-07).
+    expect(mapped("order_forecast_closed_round").code).toBe("invalid");
     expect(mapped("order_build_jupusd")).toMatchObject({ code: "invalid", details: { reason: "insufficient_funds" } });
     expect(mapped("badmarket")).toMatchObject({ code: "invalid", details: { httpStatus: 404, venueCode: "market_not_found" } });
     expect(mapped("execute_bogus").code).toBe("invalid");
@@ -379,7 +384,15 @@ describe("error mapping", () => {
 
   it("maps region, settlement and transport failures", () => {
     const http = (status: number, body: unknown) => mapJupiterError(new VenueHttpError("POST", "u", status, body)) as VenueError;
-    expect(http(403, { code: "unsupported_region", message: "Trading is not available in your region" }).code).toBe("region_blocked");
+    // Documented shape [DOC prediction/index.md]: standard envelope, code unsupported_region. HTTP status
+    // is not documented (POST /orders lists only 400), so the mapping keys on code/message, any status.
+    for (const status of [400, 403, 451]) {
+      expect(http(status, { type: "invalid_request_error", code: "unsupported_region", message: "Trading is not available in your region", request_id: "r" }).code).toBe("region_blocked");
+    }
+    expect(http(400, { message: "Trading is not available in your region" }).code).toBe("region_blocked");
+    expect(http(400, { code: "bisonfi_market_not_tradable", message: "x" }).code).toBe("market_closed");
+    expect(http(400, { code: "no_route", message: "x" }).code).toBe("no_liquidity");
+    expect(http(400, { code: "bisonfi_position_too_small", message: "x" }).code).toBe("min_size");
     expect(http(400, { message: "Market not settled yet" }).code).toBe("market_closed");
     expect(http(429, { message: "Too many requests" })).toMatchObject({ code: "unavailable", details: { reason: "rate_limited" } });
     expect(http(502, "Bad gateway").code).toBe("unavailable");

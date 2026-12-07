@@ -28,6 +28,23 @@ export const JUPITER_PROGRAM_IDS = [
 
 /** $5 minimum order [DOC + LIVE]. */
 export const JUPITER_MIN_ORDER_MICROS = 5_000_000n;
+/** Jupiter Forecast (provider `bisonfi`) orders: 5 to 1,000 USDC, enforced at build time [DOC]. */
+export const FORECAST_MIN_ORDER_MICROS = 5_000_000n;
+export const FORECAST_MAX_ORDER_MICROS = 1_000_000_000n;
+/**
+ * Fee estimate used ONLY when no wallet is known and the real quote (the POST /orders build,
+ * which carries `estimatedTotalFeeUsd`) cannot be made. 5% of notional = the highest rate seen
+ * in live fills (docs/venues/jupiter.md "Fees"), so the reference quote never shows more shares
+ * than the real one. Rounded up to the cent like Jupiter's own fees.
+ */
+export const JUPITER_EST_FEE_BPS = 500n;
+
+/** Provider ids inside the Jupiter Prediction API. Kalshi exists upstream but is never requested or kept. */
+export const PROVIDER_POLYMARKET = "polymarket";
+export const PROVIDER_FORECAST = "bisonfi";
+/** Jupiter Forecast issuer program and outcome-token program [DOC: forecast.md "Reference"]. */
+export const FORECAST_ISSUER_PROGRAM = "2sVcg2dBSUzXkmdZ8M5cp1LbnzDrWJmr6hktkHwB8nY3";
+export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 /** Fills round down to 0.01 contract [DOC]. */
 export const JUPITER_SHARE_STEP = 10_000n;
 /** Buy orders from these IPs are rejected with `unsupported_region` [DOC]. */
@@ -71,6 +88,17 @@ export interface JupMarket {
   sportsLine?: string | null;
   sportsMarketType?: string | null;
   pricing?: JupPricing | null;
+  // ── Jupiter Forecast (provider "bisonfi") only [DOC spec + LIVE fixture forecast_events_all.json] ──
+  /** "up" | "down". The market id ends in -UP / -DOWN; orders always use isYes=true. */
+  outcomeSide?: string | null;
+  sideLabel?: string | null;
+  /** Whether this side can be traded right now. */
+  tradable?: boolean | null;
+  /** "open" | "resolving" (after close) | "settled" (after issuer resolution). Only "open" trades. */
+  lifecycleStatus?: string | null;
+  outcomeMint?: string | null;
+  outcomeTokenProgram?: string | null;
+  marketPda?: string | null;
 }
 
 export interface JupEvent {
@@ -114,7 +142,8 @@ export interface JupForecastPoint {
 }
 
 export interface JupOrder {
-  orderPubkey: string;
+  /** null for Forecast (atomic swap: no order account). */
+  orderPubkey: string | null;
   positionPubkey: string;
   marketId?: string;
   isBuy: boolean;
@@ -127,6 +156,9 @@ export interface JupOrder {
   orderCostUsd?: string | null;
   newAvgPriceUsd?: string | null;
   payoutUsd?: string | null;
+  estimatedProtocolFeeUsd?: string | null;
+  estimatedVenueFeeUsd?: string | null;
+  estimatedIntegratorFeeUsd?: string | null;
   estimatedTotalFeeUsd?: string | null;
 }
 
@@ -139,6 +171,11 @@ export interface JupOrderBuild {
   isGasless?: boolean;
   order: JupOrder;
   execution?: { endpoint?: string; context?: unknown };
+  /** "atomic_swap" for Forecast (fills inside POST /execute); null for keeper-filled orders [DOC spec]. */
+  executionModel?: string | null;
+  /** "auto" for Forecast (pays out by itself, no claim) [DOC spec]. */
+  settlement?: string | null;
+  jupiterSwapRequestId?: string | null;
 }
 
 export interface JupClaimBuild {

@@ -48,6 +48,14 @@ export interface IndexerConfig {
   /** Pause between two public-trade calls (Jupiter keyless = 0.5 RPS for the whole org). */
   trackedThrottleMs: number;
   matcherMinutes: number;
+  /** Live short rounds (Jupiter Forecast) are re-listed this often. */
+  roundsSeconds: number;
+  /** Held rounds without a result re-read per rounds cycle (one request each). */
+  roundsRecheckLimit: number;
+  /** Hot (24h volume) and new listings are re-read this often, between full syncs. */
+  lanesSeconds: number;
+  /** Per-source coverage is written at most this often while a sync runs. */
+  coverageSeconds: number;
   litellmUrl?: string;
   litellmKey?: string;
   litellmModel: string;
@@ -76,6 +84,10 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): IndexerConfig 
     trackedLeaderboardMinutes: int(env.INDEXER_TRACKED_LEADERBOARD_MINUTES, 30),
     trackedThrottleMs: int(env.INDEXER_TRACKED_THROTTLE_MS, 2500),
     matcherMinutes: int(env.INDEXER_MATCHER_MINUTES, 15),
+    roundsSeconds: int(env.INDEXER_ROUNDS_SECONDS, 15),
+    roundsRecheckLimit: int(env.INDEXER_ROUNDS_RECHECK_LIMIT, 3),
+    lanesSeconds: int(env.INDEXER_LANES_SECONDS, 60),
+    coverageSeconds: int(env.INDEXER_COVERAGE_SECONDS, 30),
     litellmUrl: env.LITELLM_URL || undefined,
     litellmKey: env.LITELLM_KEY || undefined,
     litellmModel: env.LITELLM_MODEL || "forefi-matcher",

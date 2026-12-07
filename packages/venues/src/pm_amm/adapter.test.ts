@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { BuildResult, MarketRef, NormalizedEvent, VenueQuote } from "@forefi/shared-types";
@@ -661,6 +662,88 @@ describe("pm_amm adapter — crew", () => {
     const cascade = instructions(built.txs[1]!.base64).slice(1);
     expect(cascade.map((i) => i.accounts)).toEqual(openGroup.legs.map((leg) => [openGroup.address, leg]));
     expect(cascade.map((i) => i.data[8])).toEqual(openGroup.legs.map((_, i) => i));
+  });
+
+  it("buildCreateMarket with a separate authority: authority = init account #0 (rent payer), creator deposits and pays the fee", async () => {
+    const authority = web3.Keypair.generate().publicKey;
+    const built = await adapterFor().crew.buildCreateMarket({ creator: creator.toBase58(), authority: authority.toBase58(), name: "Will it snow?", endTs, initialPriceBps: 5000, seed: 5_000_000n });
+    const tx = decodeTx(built.txs[0]!.base64);
+    expect(tx.message.header.numRequiredSignatures).toBe(2);
+    expect(tx.message.staticAccountKeys[0]!.toBase58()).toBe(creator.toBase58()); // fee payer
+    expect((built.payload as PmAmmBuildPayload).signers).toEqual([creator.toBase58(), authority.toBase58()]);
+    const [, init, deposit] = instructions(built.txs[0]!.base64);
+    expect(init!.accounts[0]).toBe(authority.toBase58());
+    expect(deposit!.accounts[0]).toBe(creator.toBase58());
+    expect(deposit!.accounts[4]).toBe(ata(usdcMint, creator).toBase58()); // the seed leaves the creator's USDC
+    expect(built.payload).toMatchObject({ authority: authority.toBase58() });
+  });
+
+  it("buildCreateGroup with a separate authority: group, leg init and attach are the authority's; deposits the creator's", async () => {
+    const authority = web3.Keypair.generate().publicKey;
+    const built = await adapterFor().crew.buildCreateGroup({ creator: creator.toBase58(), authority: authority.toBase58(), name: "Yes or no?", answers: ["Yes", "No"], endTs, seed: 10_000_000n });
+    expect(instructions(built.txs[0]!.base64)[1]!.accounts[0]).toBe(authority.toBase58());
+    for (const t of built.txs.slice(1)) {
+      const [, init, deposit, attach] = instructions(t.base64);
+      expect([init!.accounts[0], deposit!.accounts[0], attach!.accounts[0]]).toEqual([authority.toBase58(), creator.toBase58(), authority.toBase58()]);
+      expect(decodeTx(t.base64).message.staticAccountKeys[0]!.toBase58()).toBe(creator.toBase58());
+      expect(decodeTx(t.base64).serialize().length).toBeLessThanOrEqual(1232);
+    }
+  });
+
+  it("buildCancelGroup: authority only, after end_ts; cancel then cascade every leg; standalone has no cancel", async () => {
+    const before = adapterFor().crew;
+    expect((await rejects(before.buildCancelGroup!(ref(markets.find((m) => m.address === openGroup.legs[0])!), openGroup.authority))).details.reason).toBe("not_ended");
+    const after = createPmAmmAdapter({}, { connection: chain.conn, chainNow: async () => openGroup.endTs + 1 }).crew;
+    expect((await rejects(after.buildCancelGroup!({ venueMarketId: openGroup.address, meta: {} }, wallet.toBase58()))).details.reason).toBe("not_authority");
+    expect((await rejects(after.buildCancelGroup!(ref(live), live.authority))).details.reason).toBe("not_group");
+    const built = await after.buildCancelGroup!({ venueMarketId: openGroup.legs[0]!, meta: {} }, openGroup.authority);
+    const head = instructions(built.txs[0]!.base64);
+    expect(head.map((i) => i.program)).toEqual([COMPUTE_BUDGET_PROGRAM, PM_AMM_PROGRAM_ID]);
+    expect(head[1]!.accounts).toEqual([openGroup.authority, openGroup.address]);
+    expect(head[1]!.data.subarray(0, 8)).toEqual(createHash("sha256").update("global:cancel_group_market").digest().subarray(0, 8));
+    const cascade = built.txs.slice(1).flatMap((t) => instructions(t.base64).slice(1));
+    expect(cascade.map((i) => i.accounts)).toEqual(openGroup.legs.map((leg) => [openGroup.address, leg]));
+    expect(decodeTx(built.txs[0]!.base64).message.staticAccountKeys[0]!.toBase58()).toBe(openGroup.authority); // the authority pays settle fees
+  });
+
+  it("readCreatorFees: sums the authority's USDC increase over successful swaps on this market only", async () => {
+    const a = adapterFor();
+    const market = new web3.PublicKey(live.address);
+    const creatorKey = live.authority;
+    const swapData = Buffer.concat([createHash("sha256").update("global:swap").digest().subarray(0, 8), Buffer.from([0]), Buffer.alloc(16)]);
+    const mkTx = (opts: { market?: string; delta: bigint; err?: unknown; signer?: string; data?: Buffer }) => {
+      const signer = opts.signer ?? wallet.toBase58();
+      const keys = [signer, opts.market ?? market.toBase58()].map((k) => new web3.PublicKey(k));
+      return {
+        blockTime: NOW,
+        meta: {
+          err: opts.err ?? null,
+          preTokenBalances: [{ mint: USDC_MINT.devnet, owner: creatorKey, uiTokenAmount: { amount: "1000" } }],
+          postTokenBalances: [{ mint: USDC_MINT.devnet, owner: creatorKey, uiTokenAmount: { amount: (1000n + opts.delta).toString() } }],
+          loadedAddresses: { writable: [], readonly: [] },
+        },
+        transaction: {
+          message: {
+            getAccountKeys: () => ({ get: (i: number) => (i === 2 ? programId : keys[i]) }),
+            compiledInstructions: [{ programIdIndex: 2, accountKeyIndexes: [0, 1], data: opts.data ?? swapData }],
+          },
+        },
+      };
+    };
+    chain.txs.set("s1", mkTx({ delta: 10_000n }));
+    chain.txs.set("s2", mkTx({ delta: 20_001n }));
+    chain.txs.set("s3", mkTx({ delta: 99n, err: { InstructionError: [0, { Custom: 6007 }] } }));
+    chain.txs.set("s4", mkTx({ delta: 77n, market: markets.find((m) => m.address !== live.address)!.address }));
+    chain.txs.set("s5", mkTx({ delta: 55n, data: Buffer.alloc(25) })); // not a swap
+    chain.txs.set("s6", mkTx({ delta: 5n, signer: creatorKey })); // the creator trading their own market
+    const sigs = ["s6", "s5", "s4", "s3", "s2", "s1"].map((signature) => ({ signature, err: signature === "s3" ? {} : null }));
+    const conn = chain.conn as unknown as Record<string, unknown>;
+    const withSigs = { ...conn, getSignaturesForAddress: async (_k: PublicKey, o: { until?: string }) => (o.until ? sigs.slice(0, sigs.findIndex((x) => x.signature === o.until)) : sigs) };
+    const b = createPmAmmAdapter({ PM_AMM_CLUSTER: "devnet" }, { connection: withSigs as unknown as Connection, chainNow: async () => NOW });
+    expect(await b.crew.readCreatorFees!(ref(live))).toEqual({ fees: 30_001n, swaps: 2, newest: "s6" });
+    expect(await b.crew.readCreatorFees!(ref(live), { until: "s2" })).toEqual({ fees: 0n, swaps: 0, newest: "s6" });
+    expect(await b.crew.readCreatorFees!(ref(live), { until: "s6" })).toEqual({ fees: 0n, swaps: 0, newest: "s6" });
+    void a;
   });
 
   it("quoteLiquidity / buildAddLiquidity / buildAccrue", async () => {

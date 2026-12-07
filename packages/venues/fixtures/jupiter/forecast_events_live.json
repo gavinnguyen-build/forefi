@@ -1,0 +1,16 @@
+{
+ "_fixture": {
+  "request": "GET /events?provider=bisonfi&filter=live&includeMarkets=true",
+  "httpStatus": 200,
+  "capturedAt": "2026-12-07T02:58Z",
+  "note": "No Forecast round was live at capture time (also empty for filter=upcoming|new|trending, category=finance, tags=5m)."
+ },
+ "body": {
+  "data": [],
+  "pagination": {
+   "start": 0,
+   "end": 0,
+   "hasNext": false
+  }
+ }
+}

@@ -14,6 +14,7 @@ import type {
   BuildResult,
   FillStatus,
   Liquidity,
+  ListLane,
   MarketRef,
   Micros,
   NormalizedEvent,
@@ -36,14 +37,19 @@ import {
   assertMinOrder,
   baseEventId,
   bookLevels,
+  buildFee,
   forecastToPoints,
   indicativeQuote,
+  indicativeQuoteAtPrice,
+  isForecastRef,
   isTradableProvider,
   LEADERBOARD_PERIOD,
   mapFill,
   mapJupiterError,
   marketRefEventId,
   normalizeEvents,
+  normalizeForecastEvent,
+  orderBounds,
   positionToVenue,
   priceUpdate,
   quoteFromBuyBuild,
@@ -56,12 +62,16 @@ import {
 import { pollPrices } from "./poll.js";
 import { inspectTransaction } from "./tx.js";
 import {
+  FORECAST_ISSUER_PROGRAM,
   JUPITER_BASE_URL,
   JUPITER_BLOCKED_REGIONS,
   JUPITER_MIN_ORDER_MICROS,
   JUPITER_PROGRAM_IDS,
   JUPITER_SHARE_STEP,
   JUPUSD,
+  PROVIDER_FORECAST,
+  PROVIDER_POLYMARKET,
+  TOKEN_2022_PROGRAM,
   USDC,
   USDC_MINT,
   type JupClaimBuild,
@@ -80,7 +90,23 @@ import {
 import { intField, intOrZero, mulDivFloor } from "./units.js";
 
 export * from "./types.js";
-export { baseEventId, LEADERBOARD_PERIOD, mapCategory, mapJupiterError, normalizeEvents, sportsTypeLabel, topWalletFromLeaderboard } from "./normalize.js";
+export {
+  baseEventId,
+  buildFee,
+  estimateFee,
+  isForecastRef,
+  LEADERBOARD_PERIOD,
+  mapCategory,
+  mapJupiterError,
+  normalizeEvents,
+  normalizeForecastEvent,
+  orderBounds,
+  sportsTypeLabel,
+  topWalletFromLeaderboard,
+} from "./normalize.js";
+
+/** Programs a Jupiter Forecast order may invoke at top level, on top of JUPITER_PROGRAM_IDS (issuer + Token-2022 [DOC]). */
+export const FORECAST_PROGRAM_IDS = [FORECAST_ISSUER_PROGRAM, TOKEN_2022_PROGRAM];
 export { decimalToMicros, numberToMicros } from "./units.js";
 export { inspectTransaction } from "./tx.js";
 
@@ -88,8 +114,34 @@ const VENUE = "jupiter";
 const ONE = 1_000_000n;
 
 export interface JupiterEnv {
+  /** Optional Jupiter API key (`x-api-key`). Keyless = 0.5 req/s, Free key = 1 req/s for the whole org. */
+  JUP_API_KEY?: string;
+  /** Older name of JUP_API_KEY, still read. */
   JUPITER_API_KEY?: string;
+  /** Requests per second this process may spend (default 1 with a key, 0.5 without). */
+  JUP_RPS?: string;
 }
+
+/** JUP_RPS, else the documented tier: 1 req/s with a (free) key, 0.5 keyless. */
+export function jupiterRps(env: JupiterEnv): number {
+  const raw = Number(env.JUP_RPS);
+  if (env.JUP_RPS && Number.isFinite(raw) && raw > 0) return raw;
+  return (env.JUP_API_KEY ?? env.JUPITER_API_KEY)?.trim() ? 1 : 0.5;
+}
+
+/**
+ * One token bucket for every call of an adapter instance. The limit is a 60 s sliding window
+ * [DOC], so burst + 60 × rate must stay under 60 × rps: the rate runs 5% under and the burst is 2.
+ */
+export function jupiterLimiter(rps: number, now?: () => number): RateLimiter {
+  return new RateLimiter({ ratePerSec: rps * 0.95, burst: 2, now });
+}
+
+/** Lane page sizes: small, because every event comes with all its markets and rules text. */
+const LANE_PAGES: Record<"hot" | "new", { pages: number; size: number }> = {
+  hot: { pages: 2, size: 25 },
+  new: { pages: 1, size: 25 },
+};
 
 /** Test seams and tuning; production callers pass only `env`. */
 export interface JupiterDeps {
@@ -118,15 +170,14 @@ interface Page<T> {
 }
 
 export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {}): JupiterAdapter {
-  const apiKey = env.JUPITER_API_KEY?.trim() || undefined;
+  const apiKey = (env.JUP_API_KEY ?? env.JUPITER_API_KEY)?.trim() || undefined;
   const now = deps.now ?? Date.now;
   const pageSize = Math.max(1, Math.min(100, deps.pageSize ?? 50));
   const quoteTtlMs = deps.quoteTtlMs ?? 30_000;
   const pollMs = deps.pollMs ?? 5_000;
 
   // Documented limits: keyless 30 req/min, free key 60 req/min, sliding 60 s window, per organisation.
-  // Rate sits 10% under the limit so burst + refill never exceeds the window.
-  const limiter = deps.limiter ?? new RateLimiter(apiKey ? { ratePerSec: 0.9, burst: 5 } : { ratePerSec: 0.45, burst: 3 });
+  const limiter = deps.limiter ?? jupiterLimiter(jupiterRps(env));
   const http = createHttpClient({
     baseUrl: deps.baseUrl ?? JUPITER_BASE_URL,
     headers: apiKey ? { "x-api-key": apiKey } : {},
@@ -151,17 +202,34 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
 
   let lastCount: { markets: number; volume: Micros; at: number } | undefined;
 
-  async function* listEvents(opts: { cursor?: string; signal?: AbortSignal } = {}): AsyncGenerator<NormalizedEvent> {
+  /**
+   * Lanes (the API has no "updated since" filter, so freshness comes from priorities):
+   *   all    — every Polymarket event, `start`/`end` pages, resumable through `cursor`;
+   *   hot    — `sortBy=volume desc`, first LANE_PAGES.hot pages;
+   *   new    — `filter=new`, first page;
+   *   rounds — Jupiter Forecast `provider=bisonfi&filter=live` [DOC forecast.md], high priority
+   *            because a round lives 5 minutes.
+   * Only `polymarket` and `bisonfi` are ever requested: never `provider=kalshi` (its data may
+   * not be used), and normalizeEvents drops any market of another provider again.
+   */
+  async function* listEvents(opts: { cursor?: string; signal?: AbortSignal; lane?: ListLane } = {}): AsyncGenerator<NormalizedEvent> {
+    const lane = opts.lane ?? "all";
+    if (lane === "rounds") {
+      yield* listRounds(opts.signal);
+      return;
+    }
+    if (lane === "hot" || lane === "new") {
+      yield* listLane(lane, opts.signal);
+      return;
+    }
     let start = opts.cursor && /^\d+$/.test(opts.cursor) ? Number(opts.cursor) : 0;
     const fullPass = start === 0;
     const seen = new Set<string>();
     let markets = 0;
     let volume = 0n;
     for (;;) {
-      // provider=polymarket is the default and the only tradable one; Kalshi (legacy, buys disabled)
-      // and bisonfi (Forecast) are never requested, and normalizeEvent drops them again defensively.
       const page = await call<Page<JupEvent>>("GET", "/events", {
-        query: { provider: "polymarket", includeMarkets: true, start, end: start + pageSize },
+        query: { provider: PROVIDER_POLYMARKET, includeMarkets: true, start, end: start + pageSize },
         signal: opts.signal,
         timeoutMs: 60_000,
       });
@@ -172,7 +240,7 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
         if (raw.isActive === false || seen.has(raw.eventId)) continue;
         seen.add(raw.eventId);
         // A sports event fans out into one event per market type (normalizeEvents).
-        for (const ev of normalizeEvents(raw)) {
+        for (const ev of normalizeEvents(raw, now())) {
           // Resume point: pass this back as `cursor` to continue after this Jupiter event.
           ev.meta.cursor = String(start + i + 1);
           markets += ev.markets.filter((m) => m.status === "open").length;
@@ -184,6 +252,45 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
       start += pageSize;
     }
     if (fullPass) lastCount = { markets, volume, at: now() };
+  }
+
+  async function* listLane(lane: "hot" | "new", signal?: AbortSignal): AsyncGenerator<NormalizedEvent> {
+    const { pages, size } = LANE_PAGES[lane];
+    const seen = new Set<string>();
+    for (let p = 0; p < pages; p++) {
+      const start = p * size;
+      const query: Record<string, string | number | boolean> = { provider: PROVIDER_POLYMARKET, includeMarkets: true, start, end: start + size };
+      if (lane === "hot") Object.assign(query, { sortBy: "volume", sortDirection: "desc" });
+      else query.filter = "new";
+      const page = await call<Page<JupEvent>>("GET", "/events", { query, signal, timeoutMs: 60_000 });
+      const data = page.data ?? [];
+      for (const raw of data) {
+        if (raw.isActive === false || seen.has(raw.eventId)) continue;
+        seen.add(raw.eventId);
+        for (const ev of normalizeEvents(raw, now())) yield ev;
+      }
+      if (!page.pagination?.hasNext || data.length === 0) break;
+    }
+  }
+
+  async function* listRounds(signal?: AbortSignal): AsyncGenerator<NormalizedEvent> {
+    const seen = new Set<string>();
+    for (let start = 0; start < 500; start += 100) {
+      const page = await call<Page<JupEvent>>("GET", "/events", {
+        query: { provider: PROVIDER_FORECAST, filter: "live", includeMarkets: true, start, end: start + 100 },
+        signal,
+        priority: "high",
+        retries: 1,
+      });
+      const data = page.data ?? [];
+      for (const raw of data) {
+        if (seen.has(raw.eventId)) continue;
+        seen.add(raw.eventId);
+        const ev = normalizeForecastEvent(raw, now());
+        if (ev) yield ev;
+      }
+      if (!page.pagination?.hasNext || data.length === 0) break;
+    }
   }
 
   /**
@@ -207,7 +314,7 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     try {
       const raw = await call<JupEvent>("GET", `/events/${encodeURIComponent(baseEventId(venueEventId))}`, { query: { includeMarkets: true }, timeoutMs: 30_000 });
       if (!raw || !raw.eventId) return null;
-      return normalizeEvents(raw).find((ev) => ev.venueEventId === venueEventId) ?? null;
+      return normalizeEvents(raw, now()).find((ev) => ev.venueEventId === venueEventId) ?? null;
     } catch (e) {
       if (isHttpStatus(e, 404)) return null;
       throw e;
@@ -279,11 +386,24 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     if (!trading.active) throw new VenueError(VENUE, "unavailable", "Jupiter trading is paused", { reason: "trading_paused" });
   }
 
-  function assertTradable(market: MarketRef): void {
+  function assertTradable(market: MarketRef, outcome?: Outcome): void {
     const provider = market.meta?.provider;
     if (typeof provider === "string" && !isTradableProvider(provider)) {
       throw new VenueError(VENUE, "unavailable", `${provider} markets cannot be traded through Jupiter`, { reason: "provider_disabled" });
     }
+    // Forecast: each side (UP / DOWN) is its own market bought with isYes=true [DOC]; there is no "no".
+    if (outcome === "no" && isForecastRef(market)) {
+      throw new VenueError(VENUE, "invalid", "Forecast sides are bought as their own market", { reason: "forecast_side" });
+    }
+  }
+
+  /** Forecast has no orderbook (404 orderbook_not_available): a reference quote needs the market's own price. */
+  async function forecastPrice(marketId: string, side: Side): Promise<bigint> {
+    const m = await call<JupMarket>("GET", `/markets/${encodeURIComponent(marketId)}`, { priority: "high" });
+    const p = side === "buy" ? m.pricing?.buyYesPriceUsd : m.pricing?.sellYesPriceUsd;
+    const v = intField(p);
+    if (v === undefined || v <= 0n) throw new VenueError(VENUE, "no_liquidity", "no price for this round right now");
+    return v;
   }
 
   function buildBuyOrder(marketId: string, isYes: boolean, usd: Micros, wallet: string): Promise<JupOrderBuild> {
@@ -323,20 +443,32 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     return { mode: "partial", shares };
   }
 
+  /**
+   * With a wallet: the POST /orders build is the quote (all-in: shares are net of
+   * `estimatedTotalFeeUsd`). Without one: a reference quote from the book (Forecast: the market
+   * price) with an estimated fee taken off first, marked `payload.feeEstimated`.
+   */
   async function quote(req: QuoteRequest): Promise<VenueQuote> {
-    assertTradable(req.market);
+    assertTradable(req.market, req.outcome);
     const marketId = req.market.venueMarketId;
     const isYes = req.outcome === "yes";
+    const forecast = isForecastRef(req.market);
 
     if (req.side === "buy") {
-      assertMinOrder(req.usd); // before any I/O
-      if (!req.wallet) return indicativeQuote(req, bookLevels(await getBook(marketId), req.outcome, "buy"), now(), quoteTtlMs);
+      assertMinOrder(req.usd, orderBounds(req.market)); // before any I/O
+      if (!req.wallet) {
+        if (forecast) return indicativeQuoteAtPrice(req, await forecastPrice(marketId, "buy"), now(), quoteTtlMs);
+        return indicativeQuote(req, bookLevels(await getBook(marketId), req.outcome, "buy"), now(), quoteTtlMs);
+      }
       await assertTradingActive();
       return quoteFromBuyBuild(req, await buildBuyOrder(marketId, isYes, req.usd, req.wallet), now(), quoteTtlMs);
     }
 
     if (req.shares === undefined || req.shares <= 0n) throw new VenueError(VENUE, "invalid", "sell quote needs positive `shares`");
-    if (!req.wallet) return indicativeQuote(req, bookLevels(await getBook(marketId), req.outcome, "sell"), now(), quoteTtlMs);
+    if (!req.wallet) {
+      if (forecast) return indicativeQuoteAtPrice(req, await forecastPrice(marketId, "sell"), now(), quoteTtlMs);
+      return indicativeQuote(req, bookLevels(await getBook(marketId), req.outcome, "sell"), now(), quoteTtlMs);
+    }
     const pos = await findPosition(req.wallet, marketId, isYes);
     if (!pos) throw new VenueError(VENUE, "invalid", "no position to sell", { reason: "no_position" });
     const plan = sellPlan(req.shares, intOrZero(pos.contractsMicro));
@@ -354,20 +486,26 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
       throw new VenueError(VENUE, "invalid", "built transaction does not ask for the user's signature");
     }
     const o = build.order;
-    return {
+    const atomic = build.executionModel === "atomic_swap";
+    const forecast = atomic || (o.marketId ?? "").startsWith("BISON-") || extra.provider === PROVIDER_FORECAST;
+    const out: BuildResult = {
       txs: [
         {
           base64: build.transaction,
           // Top-level programs read from the actual bytes; static list only if the tx could not be parsed.
-          programs: tx?.programs ?? JUPITER_PROGRAM_IDS,
+          programs: tx?.programs ?? (forecast ? [...JUPITER_PROGRAM_IDS, ...FORECAST_PROGRAM_IDS] : JUPITER_PROGRAM_IDS),
           // POST /execute broadcasts. Plain sendRawTransaction also works [DOC] but submit() is the tested path.
+          // Forecast fills inside /execute (atomic swap), so it must go through the venue.
           submitVia: "venue",
           label,
         },
       ],
-      venueOrderId: o.orderPubkey,
       payload: {
         kind: "order",
+        // "atomic_swap" (Forecast): filled when /execute returns Success; nothing to poll.
+        executionModel: build.executionModel ?? null,
+        settlement: build.settlement ?? null,
+        jupiterSwapRequestId: build.jupiterSwapRequestId ?? null,
         isBuy: o.isBuy,
         isYes: o.isYes,
         marketId: o.marketId ?? null,
@@ -385,10 +523,14 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
         maxBuyPriceUsd: o.maxBuyPriceUsd ?? null,
         minSellPriceUsd: o.minSellPriceUsd ?? null,
         estimatedTotalFeeUsd: o.estimatedTotalFeeUsd ?? null,
-        payoutMint: JUPUSD.mint,
+        // Forecast pays out USDC by itself [DOC]; Polymarket proceeds/payouts were seen in JupUSD (swept to USDC).
+        payoutMint: forecast ? USDC_MINT : JUPUSD.mint,
         ...extra,
       },
     };
+    // Forecast (atomic swap) has no order account: orderPubkey is null.
+    if (o.orderPubkey) out.venueOrderId = o.orderPubkey;
+    return out;
   }
 
   const priceMoved = (message: string, details: Record<string, unknown>) =>
@@ -396,8 +538,8 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
 
   async function buildBuy(q: VenueQuote, wallet: string): Promise<BuildResult> {
     if (q.side !== "buy") throw new VenueError(VENUE, "invalid", "buildBuy needs a buy quote");
-    assertTradable(q.market);
-    assertMinOrder(q.usd);
+    assertTradable(q.market, q.outcome);
+    assertMinOrder(q.usd, orderBounds(q.market));
     await assertTradingActive();
     // Always rebuild: the quote's transaction (if any) has an old blockhash and an old price.
     const build = await buildBuyOrder(q.market.venueMarketId, q.outcome === "yes", q.usd, wallet);
@@ -409,7 +551,11 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
         maxBuyPriceUsd: build.order.maxBuyPriceUsd ?? null,
       });
     }
-    return toBuildResult(build, wallet, "Buy", { depositMint: USDC_MINT, depositAmount: q.usd.toString() });
+    return toBuildResult(build, wallet, "Buy", {
+      depositMint: USDC_MINT,
+      depositAmount: q.usd.toString(),
+      provider: isForecastRef(q.market) ? PROVIDER_FORECAST : PROVIDER_POLYMARKET,
+    });
   }
 
   async function buildSell(q: VenueQuote, wallet: string): Promise<BuildResult> {
@@ -432,19 +578,26 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     if (sellPrice === undefined || sellPrice <= 0n) throw new VenueError(VENUE, "no_liquidity", "no bid for this position");
     const build = await buildSellOrder(pos.pubkey, plan.mode, plan.shares, wallet);
     const shares = intOrZero(build.order.contractsMicro);
-    const usd = mulDivFloor(shares, sellPrice, ONE) - intOrZero(build.order.estimatedTotalFeeUsd);
+    // Proceeds net of every fee field.
+    const usd = mulDivFloor(shares, sellPrice, ONE) - buildFee(build.order);
     if (usd < q.limit) {
       throw priceMoved("price moved beyond slippage", { usd: usd.toString(), limit: q.limit.toString(), sellPriceUsd: sellPrice.toString() });
     }
-    return toBuildResult(build, wallet, "Sell", { mode: plan.mode, expectedUsd: usd.toString() });
+    return toBuildResult(build, wallet, "Sell", {
+      mode: plan.mode,
+      expectedUsd: usd.toString(),
+      provider: isForecastRef(q.market) ? PROVIDER_FORECAST : PROVIDER_POLYMARKET,
+    });
   }
 
   /**
    * Claim a resolved, winning position. null = nothing to claim (no position,
    * lost, already claimed, auto-settled, or not settled yet). The claim tx is
    * sent through our own RPC, not /execute [DOC]; payout is JupUSD, no fee.
+   * Forecast never needs one: winning tokens settle and pay USDC by themselves [DOC].
    */
   async function buildRedeem(market: MarketRef, outcome: Outcome, wallet: string): Promise<BuildResult | null> {
+    if (isForecastRef(market)) return null;
     const pos = await findPosition(wallet, market.venueMarketId, outcome === "yes");
     if (!pos || !pos.claimable || pos.claimed) return null;
     let res: JupClaimBuild;
@@ -515,6 +668,8 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
       return out;
     }
 
+    if (built.payload?.executionModel === "atomic_swap") return atomicFill(built, signature, wallet, positionPubkey);
+
     const orderPubkey = built.venueOrderId ?? (typeof built.payload?.orderPubkey === "string" ? built.payload.orderPubkey : undefined);
     if (!orderPubkey) throw new VenueError(VENUE, "invalid", "build result has no order pubkey");
     let status: JupOrderStatus;
@@ -529,6 +684,32 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     const rows = s === "filled" || s === "failed" || s === "partiallyfilled" ? (await walletHistory(wallet, positionPubkey, 0, 50)).data ?? [] : [];
     const fill = mapFill(status, rows, orderPubkey);
     return fill.signature || !signature ? fill : { ...fill, signature };
+  }
+
+  /**
+   * Forecast orders are one atomic swap inside POST /execute [DOC]: a landed signature means
+   * filled, a missing one means not sent yet. Amounts come from the wallet's `order_filled`
+   * history row for that signature when Jupiter has written it, else from the build (shares
+   * the build promised; buy = deposit, sell = expected net proceeds). The positions
+   * reconciler (GET /positions) corrects any difference afterwards.
+   */
+  async function atomicFill(built: BuildResult, signature: string | undefined, wallet: string, positionPubkey: string | undefined): Promise<FillStatus> {
+    if (!signature) return { state: "pending", sharesFilled: 0n, usdFilled: 0n };
+    const p = built.payload ?? {};
+    try {
+      const rows = (await walletHistory(wallet, positionPubkey, 0, 20)).data ?? [];
+      const row = rows.find((h) => h.eventType === "order_filled" && h.signature === signature);
+      if (row) {
+        const usdFilled = row.isBuy ? intOrZero(row.totalCostUsd) + intOrZero(row.feeUsd) : intOrZero(row.netProceedsUsd);
+        return { state: "filled", sharesFilled: intOrZero(row.filledContractsMicro), usdFilled, signature };
+      }
+    } catch {
+      /* history is best effort here: the swap already settled on chain */
+    }
+    const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+    const shares = intOrZero(str(p.contractsMicro));
+    const usd = intOrZero(str(p.isBuy ? p.depositAmount : p.expectedUsd));
+    return { state: "filled", sharesFilled: shares, usdFilled: usd, signature };
   }
 
   // ── wallets ────────────────────────────────────────────────────────────
@@ -624,7 +805,11 @@ export function createJupiterAdapter(env: JupiterEnv = {}, deps: JupiterDeps = {
     collateral: USDC,
     payoutToken: JUPUSD,
     minOrder: JUPITER_MIN_ORDER_MICROS,
-    programIds: [...JUPITER_PROGRAM_IDS],
+    // Session-signer allowlist: Polymarket orders + Forecast (issuer + Token-2022 [DOC]). The Forecast
+    // swap may route through further programs (UNVERIFIED: no live build could be decoded); a tx that
+    // invokes anything else is refused by the signer and goes to on-device signing.
+    programIds: [...JUPITER_PROGRAM_IDS, ...FORECAST_PROGRAM_IDS],
+    lanes: ["hot", "new", "rounds"] as const,
     listEvents,
     countActive,
     getEvent,

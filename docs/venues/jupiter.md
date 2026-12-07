@@ -10,7 +10,7 @@ Fixtures (real responses, arrays trimmed): `packages/venues/fixtures/jupiter/`.
 
 - REST only, base `https://api.jup.ag/prediction/v1`. No websocket/stream is documented.
 - **No API key is required**: keyless calls work (0.5 RPS). A free key (`x-api-key`) gives 1 RPS. [DOC + LIVE]
-- Markets are binary YES/NO, grouped into events. Almost everything is **Polymarket** (`provider=polymarket`, default). **Kalshi is legacy**: readable, but new buys fail with `kalshi_buys_disabled` [DOC + LIVE]. `provider=bisonfi` is Jupiter Forecast (5/15-minute BTC and SPCX rounds).
+- Markets are binary YES/NO, grouped into events. Two providers are used: **Polymarket** (`provider=polymarket`, default) and **Jupiter Forecast** (`provider=bisonfi`, 5/15-minute BTC and SPCX up/down rounds — see [Forecast](#forecast-providerbisonfi)). The API also still serves a legacy Kalshi provider: **Kalshi data may not be used in any form** (SPEC §0.12), so it is never requested and any market carrying it is dropped by the adapter and again by the indexer.
 - Trading is non-custodial: `POST /orders` returns an unsigned v0 transaction; the user signs; submit via `POST /execute` or own RPC; a **keeper fills the order asynchronously** on the underlying venue; poll `GET /orders/status/{orderPubkey}`.
 - Minimum order **$5** [DOC + LIVE]. Collateral: USDC or JupUSD. **Payouts were observed on-chain in JupUSD**, not USDC (see Gotchas).
 - Other wallets' positions, history, profile, a global trade feed and leaderboards are all public without auth [LIVE].
@@ -39,15 +39,17 @@ Rate limits (60-second sliding window, **per organisation, not per key**) [DOC]:
 
 - Over limit: HTTP 429. Headers `x-ratelimit-remaining`, `x-ratelimit-current`, `x-ratelimit-reset` (unix seconds) on 200 and 429 [DOC + LIVE].
 - [LIVE] keyless responses showed `x-ratelimit-remaining: 99` after one request, which does not match the documented 30/min. Treat the documented number as the contract.
+- **Forefi implementation**: one token bucket per adapter instance for every Jupiter call (`JUP_RPS`, default 1 with `JUP_API_KEY`, 0.5 keyless; rate runs 5% under, burst 2, so burst + 60 × rate stays inside the 60 s window). On every response, `x-ratelimit-remaining ≤ 0` pauses the bucket until `x-ratelimit-reset`; a 429 pauses it for `Retry-After` (or until reset) and retries with exponential backoff. Trading calls jump the queue (high priority); in the indexer the Forecast rounds lane is high priority too. The budget is per organisation, so split `JUP_RPS` between processes (indexer, executor, keepers, positions).
+- **Indexer freshness at 1 RPS**: the API has no "updated since" filter (only `sortBy` volume/beginAt and `filter` new/live/trending/upcoming), so freshness comes from lanes: rounds (`provider=bisonfi&filter=live`) every 15 s; hot (`sortBy=volume desc`, 2 × 25) and new (`filter=new`, 25) every 60 s; the full catalogue every `INDEXER_FULL_SYNC_MINUTES`; the price loop covers top-volume, closing-within-6h, held and watched markets. An event listed again unchanged (same digest) only gets `updated_at` bumped. `coverage_snapshots.by_source` is written every ≤30 s while passes run.
 - Prediction endpoints cost 1 credit each; execute endpoints 0 credits; Free tier has unlimited credits (rate-limited only) [DOC]. The credit table in the plans page lists stale paths (`/trading/place-order` etc.) that are not in the OpenAPI spec.
 
 Error envelope [DOC + LIVE]: `{ "type": "invalid_request_error", "message": "...", "code": "...", "param": "...", "request_id": "..." }`. See `fixtures/jupiter/errors.json`.
 
 ## Data model
 
-**Event** (`GET /events`) — top-level container. Fields [LIVE]: `eventId` (`POLY-89502`; Kalshi ids are bare tickers like `OAIAGI`), `isActive`, `isLive`, `category`, `subcategory`, `tags[]`, `metadata{ title, subtitle, slug, series, imageUrl, closeTime (ISO string), isLive }`, `volumeUsd` (string, micro USD), `volume24hr` (string, micro USD), `beginAt` (string unix seconds, may have decimals, nullable), `closeCondition`, `rulesPdf` (Kalshi only in practice), `sportsMarketGroups[]`, `markets[]`.
+**Event** (`GET /events`) — top-level container. Fields [LIVE]: `eventId` (`POLY-89502`; Forecast `BISON-<marketPda>`), `isActive`, `isLive`, `category`, `subcategory`, `tags[]`, `metadata{ title, subtitle, slug, series, imageUrl, closeTime (ISO string), isLive }`, `volumeUsd` (string, micro USD), `volume24hr` (string, micro USD), `beginAt` (string unix seconds, may have decimals, nullable), `closeCondition`, `rulesPdf` (usually empty), `sportsMarketGroups[]`, `markets[]`.
 
-**Market** — one binary YES/NO question. Multi-outcome events = N markets in one event (one per candidate/price level/team). Fields [LIVE]: `marketId` (`POLY-1339768`; sports sub-markets carry a suffix such as `POLY-7543613-0`), `eventId` (only on `GET /markets/{id}`), `provider` (`polymarket` | `kalshi` | `bisonfi`), `title` (the outcome label, e.g. `"↓ 40,000"`), `status` (`open` | `closed` | `cancelled`), `result` (`null` | `"yes"` | `"no"`; a resolved market stays `closed` with `result` set), `openTime`, `closeTime` (unix seconds, numbers), `resolveAt`, `marketResultPubkey`, `rulesPrimary` (full resolution rules incl. resolution source, free text), `rulesSecondary`, `imageUrl` (often null; use the event image), `outcomes` (`["Yes","No"]`, null for Kalshi), `marketOptions[{label, buyYes}]`, `clobTokenIds[2]` and `conditionId` (Polymarket identifiers), `isTeamMarket`, `team`, `sportsLine`, `sportsMarketType`, `pricing`.
+**Market** — one binary YES/NO question. Multi-outcome events = N markets in one event (one per candidate/price level/team). Fields [LIVE]: `marketId` (`POLY-1339768`; sports sub-markets carry a suffix such as `POLY-7543613-0`), `eventId` (only on `GET /markets/{id}`), `provider` (`polymarket` | `bisonfi`; anything else is dropped), `title` (the outcome label, e.g. `"↓ 40,000"`), `status` (`open` | `closed` | `cancelled`), `result` (`null` | `"yes"` | `"no"`; a resolved market stays `closed` with `result` set), `openTime`, `closeTime` (unix seconds, numbers), `resolveAt`, `marketResultPubkey`, `rulesPrimary` (full resolution rules incl. resolution source, free text), `rulesSecondary`, `imageUrl` (often null; use the event image), `outcomes` (`["Yes","No"]`), `marketOptions[{label, buyYes}]`, `clobTokenIds[2]` and `conditionId` (Polymarket identifiers), `isTeamMarket`, `team`, `sportsLine`, `sportsMarketType`, `pricing`.
 
 **Pricing** [DOC + LIVE]: `pricing{ buyYesPriceUsd, sellYesPriceUsd, buyNoPriceUsd, sellNoPriceUsd, volume }`. Prices are **integers in micro USD** (`517000` = $0.517 = 51.7%). They are JSON numbers and nullable. `pricing.volume` is a number (unit UNVERIFIED — looks like contracts or whole USD, not micro USD).
 
@@ -66,7 +68,7 @@ All paths are relative to the base URL. All confirmed 200 keyless unless noted.
 
 | Method | Path | Params | Response | Notes |
 | :- | :- | :- | :- | :- |
-| GET | `/events` | `provider` (polymarket default, kalshi, bisonfi), `category`, `subcategory`, `tags`, `filter` (new, live, trending, upcoming), `sortBy` (volume, beginAt), `sortDirection` (asc, desc), `includeMarkets`, `includeAllMarkets`, `start`, `end` | `{ data: Event[], pagination }` | [LIVE] markets came back nested even without `includeMarkets=true`; 3 events = 190 KB, so page small |
+| GET | `/events` | `provider` (polymarket default, bisonfi; we never send the legacy third value), `category`, `subcategory`, `tags`, `filter` (new, live, trending, upcoming), `sortBy` (volume, beginAt), `sortDirection` (asc, desc), `includeMarkets`, `includeAllMarkets`, `start`, `end` | `{ data: Event[], pagination }` | [LIVE] markets came back nested even without `includeMarkets=true`; 3 events = 190 KB, so page small |
 | GET | `/events/search` | `query` (required, 1–200 chars), `provider`, `limit` (1–20) | `{ data: Event[], pagination }` | [LIVE] `limit=2` and `limit=3` both returned 10 results; markets only present with `includeMarkets=true` (undocumented param) |
 | GET | `/events/{eventId}` | `includeMarkets`, `includeAllMarkets` | Event | [LIVE] returns markets regardless (80 KB for a 46-market event) |
 | GET | `/events/{eventId}/markets` | `start`, `end` | `{ data: Market[], pagination }` | |
@@ -98,7 +100,7 @@ All paths are relative to the base URL. All confirmed 200 keyless unless noted.
 ### Pricing, depth, charts
 
 - **Current price**: `GET /markets/{marketId}` → `pricing`. Buy YES at `buyYesPriceUsd`, sell YES at `sellYesPriceUsd`, likewise NO. Re-fetch right before building an order [DOC].
-- **Orderbook** [LIVE, fixture `orderbook.json`]: `yes` and `no` are arrays of `[price_cents, size]`; `yes_dollars` / `no_dollars` are `[ "0.5160", size ]` (use these — the cents arrays round sub-cent levels to 0). Sorted by price ascending; size is in contracts and can be fractional. Both arrays are **bids** (Kalshi-style): in the captured book the top YES level 0.516 equals `sellYesPriceUsd` and the top NO level 0.483 equals `sellNoPriceUsd`, while `buyYesPriceUsd` 0.517 = 1 − best NO bid. So to walk depth for a YES buy, walk the `no_dollars` bids from the top and convert price to `1 − p`.
+- **Orderbook** [LIVE, fixture `orderbook.json`]: `yes` and `no` are arrays of `[price_cents, size]`; `yes_dollars` / `no_dollars` are `[ "0.5160", size ]` (use these — the cents arrays round sub-cent levels to 0). Sorted by price ascending; size is in contracts and can be fractional. Both arrays are **bids** on both sides: in the captured book the top YES level 0.516 equals `sellYesPriceUsd` and the top NO level 0.483 equals `sellNoPriceUsd`, while `buyYesPriceUsd` 0.517 = 1 − best NO bid. So to walk depth for a YES buy, walk the `no_dollars` bids from the top and convert price to `1 − p`.
 - **Price history**: `GET /forecast?marketId=` [LIVE] returned 1,875 points for a Polymarket market covering about 7 days at ~5-minute spacing (363 KB, no range/interval params documented). Point shape: `{ market_ticker, event_ticker, raw_numerical_forecast, numerical_forecast (percent, e.g. 52.7), formatted_forecast ("52.70%"), end_period_ts (unix s), period_interval (5) }`. There are **no OHLC candles**. Longer history or other intervals: UNVERIFIED.
 - **Websocket / streaming**: none documented. Polling only.
 
@@ -252,14 +254,53 @@ Mapping (`normalizeEvents` in `packages/venues/src/jupiter/normalize.ts`), appli
   The exact formula is **UNVERIFIED**. Always take the fee from `order.estimatedTotalFeeUsd` in the build response and `feeUsd` in history; never compute it locally.
 - Fee split fields: `estimatedProtocolFeeUsd` (0 in the live quote; `vault-info.protocolFeeBps` is `"0"`), `estimatedVenueFeeUsd` (the whole fee), `estimatedIntegratorFeeUsd` (0).
 - **Builder / integrator / referral program for the Prediction API: none documented.** The `estimatedIntegratorFeeUsd` and `integratorFeeUsd` fields suggest one exists or is planned, but no request parameter, account, or sign-up is described in the docs or OpenAPI spec. UNVERIFIED — ask Jupiter (Discord) before promising integrator revenue.
+- **All-in quote in Forefi** (SPEC §19.3):
+  - With a wallet the quote is the `POST /orders` build. `order.contractsMicro` is already net of the fee (live: $5 → 9.41 contracts at max price 0.517 plus $0.1208 fee; 9.41 × 0.517 + 0.1208 = 4.986 ≤ 5). As a guard the adapter also caps shares at `floor((deposit − fee) / maxBuyPriceUsd)` to 0.01, where fee = max(`estimatedTotalFeeUsd`, protocol + venue + integrator parts). Shown payout = shares × $1, so it is net of fees too. Sell proceeds = contracts × position `sellPriceUsd` − fee.
+  - Without a wallet (no build possible) the reference quote walks the orderbook (Forecast: the market's price) after taking an **estimated fee of 5% of notional, rounded up to the cent** off the deposit (sells: off gross proceeds). 5% is the highest rate seen in live fills above, so the reference never shows more shares than the real build (e.g. $5 → 9.18 vs 9.41 real). The quote carries `payload.feeEstimated = true` and the executor labels the breakdown line "Trading fee (estimated)".
 - Network costs: user is fee payer on create-order and claim transactions; first trade also pays rent for the JupUSD token account and the order/position accounts (amounts not measured).
 
 ## Region rules
 
 - [DOC] Buy orders from **United States, South Korea and Australia** IP addresses are rejected with error code `unsupported_region`, message "Trading is not available in your region". The check is on the **IP of the caller of `POST /orders`**.
-- Read endpoints are not described as restricted. From this machine (not in a blocked region) read calls and an order build both succeeded [LIVE]. The actual `unsupported_region` response was not reproduced; HTTP status code for it is UNVERIFIED (error envelope is expected to be the standard one).
+- Read endpoints are not described as restricted. From this machine (not in a blocked region) read calls and an order build both succeeded [LIVE]. The actual `unsupported_region` response was not reproduced.
+- **Error shape** (re-checked 2026-12-07 against `prediction/index.md` "Geographical Restrictions" + FAQ, and the OpenAPI spec):
+  - body = the standard `ErrorResponse` envelope [DOC spec]: `{ "type": "<one of invalid_request_error | authentication_error | permission_error | idempotency_error | rate_limit_error | api_error>", "message": "Trading is not available in your region", "code": "unsupported_region", "request_id": "…" }` — `code` and `message` are [DOC]; which `type` is used is UNVERIFIED.
+  - HTTP status: UNVERIFIED. `POST /orders` documents only `400` as its error response, so 400 is the likeliest, but 403/451 are possible.
+  - Forefi mapping (`mapJupiterError`): `code === "unsupported_region"` **or** the message matches `/not available in your region/i`, at any HTTP status → `VenueError("region_blocked")` → executor `ApiErrorBody { code: "region_blocked", message: "Not open in your region" }` (HTTP 403 from the executor). Covered by `normalize.test.ts` "maps region, settlement and transport failures".
+  - Applies to Forecast too: forecast.md links the same Geographical Restrictions section.
 - Implication for Forefi: if the backend builds orders, it is the **server's** IP that is checked, not the user's phone. Whether Jupiter expects integrators to geo-gate their own users, and any wallet-level screening, is UNVERIFIED.
-- Kalshi-backed markets: buys disabled globally (`kalshi_buys_disabled`, HTTP 400, message "Something went wrong. Please try again") [LIVE]; existing positions can still be sold/claimed [DOC].
+
+## Forecast (`provider=bisonfi`)
+
+Sources: https://developers.jup.ag/docs/prediction/forecast.md, the OpenAPI spec (`Market.outcomeSide/tradable/lifecycleStatus/outcomeMint/marketPda`, `CreateOrderResponse.executionModel/settlement/jupiterSwapRequestId`, `Execution.context.type`), live keyless calls 2026-12-07.
+
+**What it is** [DOC]: Jupiter's own binary market on Solana. 5- and 15-minute up/down rounds on BTC (Chainlink BTC/USD data stream, observed around the clock) and SPCX (Pyth Pro `Equity.US.SPCX/USD`, observed during US market hours). The schedule is not part of the API contract.
+
+**Live state on 2026-12-07** [LIVE]: `GET /events?provider=bisonfi&filter=live` returned **no rounds** (also empty with `filter=upcoming|new|trending`, `category=finance`, `tags=5m`). Without a filter the API returned exactly 3 events, all BTC 15m rounds from 2026-06-10/11, still `status: "closed"`, `lifecycleStatus: "resolving"`, `result: null` six months later. So no open round, price, build, fill or settlement could be observed. Fixtures: `forecast_events_live.json`, `forecast_events_all.json`, `forecast_market.json`.
+
+**Event** [LIVE]: `eventId` `BISON-<marketPda>`, `category` `crypto`, `subcategory` `btc`, `tags` `["crypto","15m"]` (docs: SPCX = `finance` / `stocks`, tags `spcx` + `5m|15m`), `metadata.title` "Bitcoin Up/Down (15m)", `metadata.series` "btc", `metadata.closeTime` ISO, `beginAt` = open (unix s string), `volumeUsd`/`volume24hr` "0", `rulesPdf` "", two markets.
+
+**Market** [LIVE + spec]: `marketId` `BISON-<marketPda>-UP` / `-DOWN` (UP wins if close ≥ open, else DOWN [DOC]), `provider` "bisonfi", `title`/`sideLabel` "Up"/"Down", `outcomeSide` "up"/"down", `status` "open"/"closed", `lifecycleStatus` `open` | `resolving` (after close) | `settled` (after issuer resolution) — only `open` trades, `tradable` boolean, `openTime`/`closeTime` unix s, `result` (null in every capture; expected "yes"/"no" like other markets — UNVERIFIED), `outcomeMint` (Token-2022), `outcomeTokenProgram`, `marketPda`, `isTeamMarket: true`, `marketOptions [{label, buyYes: true}]`, `rulesPrimary` "". **No `pricing` object** on any captured Forecast market (all closed) — whether live ones carry it is UNVERIFIED. `GET /orderbook/BISON-…` → 404 `orderbook_not_available`.
+
+**Flow** [DOC]:
+1. Discover: `GET /events?provider=bisonfi&filter=live&includeMarkets=true`, keep markets with `tradable`.
+2. Buy: `POST /orders { ownerPubkey, marketId: "BISON-…-UP|DOWN", isBuy: true, isYes: true (always — the market id selects the side), depositAmount, depositMint: USDC }`. **Deposits are USDC only.** Size 5–1,000 USDC, enforced at build time (not on the direct Swap API path).
+3. Sign, then `POST /execute { signedTransaction, context: build.execution.context }`; `context.type` is `bisonfi_swap` and carries `jupiterSwapRequestId` + `ownerPubkey`. `executionModel: "atomic_swap"`, `settlement: "auto"`: the order is one USDC → outcome-token swap that **fills inside /execute**; no keeper, no order account (`orderPubkey` null — UNVERIFIED but implied), no `/orders/status` polling. The position shows in `GET /positions` (filter `marketId` starting `BISON-`) as soon as /execute returns.
+4. Sell: `DELETE /positions/{positionPubkey} { ownerPubkey }`, same build shape, same /execute. **Only while the round is tradable**; minimum 0.01 token (`bisonfi_position_too_small`). Partial sells via `POST /orders isBuy=false contractsMicro` are documented for the API in general, not shown for Forecast (UNVERIFIED).
+5. Settlement: **no claim step** — winning tokens settle automatically and are redeemed issuer-side; deposit/settlement mint USDC [DOC].
+
+**Errors** [DOC]: closed round → `bisonfi_market_not_tradable`; open round without routable liquidity → `no_route`; dust sell → `bisonfi_position_too_small`. [LIVE] a `POST /orders` on a captured (closed, resolving) round returned the generic `400 {"type":"invalid_request_error","code":"invalid_request_error","message":"Something went wrong. Please try again"}`, not `bisonfi_market_not_tradable` (`errors.json` → `order_forecast_closed_round`).
+
+**Programs** [DOC]: issuer `2sVcg2dBSUzXkmdZ8M5cp1LbnzDrWJmr6hktkHwB8nY3`, config PDA `8LczfBkVZJhGnTYH8nQke2YC3b83GFZ8qZtfuMRe6AN6`, outcome tokens on Token-2022 `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`. The full program set of a Forecast transaction is UNVERIFIED (no build could be made); the adapter adds issuer + Token-2022 to its allowlist and anything else is refused by the signer (falls back to on-device signing).
+
+**How Forefi maps it** (`normalizeForecastEvent`, `packages/venues/src/jupiter/normalize.ts`):
+- One round → one event, `provider = "bisonfi"`, `category = "crypto"` (BTC and SPCX alike: the Quick rounds tab), `isMulti = true`, markets ordered UP, DOWN, titles "Up"/"Down".
+- `events.round` (migration 0003 shape, unchanged): `{ asset: "BTC"|"SPCX", durationMin: 5|15, opensAt, closesAt (ISO, from the markets' openTime/closeTime), up: { venueMarketId: "BISON-…-UP", outcome: "yes" }, down: { venueMarketId: "BISON-…-DOWN", outcome: "yes" } }`. Both sides are `outcome: "yes"` because each side is its own market bought with `isYes: true`. `asset` from tag `spcx` / `metadata.series`; `durationMin` from the `5m`/`15m` tag, else `(closeTime − openTime) / 60`.
+- Market status: `open` only if `status == "open"` AND `tradable != false` AND `lifecycleStatus == "open"` AND `closeTime` is in the future (so a round never looks tradable after close, even before the next refresh); a result → `resolved`; otherwise `closed`. A result on one side settles the other (exactly one side wins). A result given as "up"/"down" is also understood (form UNVERIFIED).
+- Market meta: `provider`, `outcomeSide`, `buyOutcome: "yes"`, `outcomeMint`, `marketPda`, `tradable`, `lifecycleStatus`, `depositMint`/`payoutMint` = USDC, `minUsdMicros` "5000000", `maxUsdMicros` "1000000000".
+- Rules text from the docs ("Up wins if the price at the close is at or above its price at the open…"); `resolutionSource` = the oracle.
+- Trading: same `VenueAdapter` (venue id `jupiter`). Buying "no" on a Forecast market is refused (`invalid`, reason `forecast_side`). Reference quote without a wallet uses `GET /markets/{id}` pricing (no orderbook) and errors `no_liquidity` when there is none. `getFill` for `executionModel: "atomic_swap"` = filled as soon as the signature exists, amounts from the wallet's `order_filled` history row for that signature, else from the build; `buildRedeem` → null (no claim).
+- Indexer: own rounds loop every 15 s (high priority): list live rounds, mark every open round past `close_time` closed without a request, re-read held rounds still without a result (≤3 per cycle). A round the API leaves "resolving" forever (as the captured ones) keeps `closed`; the positions reconciler zeroes the position once the tokens are gone from `GET /positions`.
 
 ## Program IDs
 
@@ -333,7 +374,9 @@ Allowlist notes:
 | `orderbook.json` | `GET /orderbook/POLY-1339768` | first 3 + last 20 levels per array |
 | `price_history_forecast.json` | `GET /forecast?marketId=POLY-1339768` | last 60 of 1,875 points |
 | `events_search.json` | `GET /events/search?query=election&limit=2&includeMarkets=true` | 2 events, 2 markets each |
-| `events_kalshi_legacy.json` | `GET /events?provider=kalshi&...&end=1` | 2 markets |
+| `forecast_events_live.json` | `GET /events?provider=bisonfi&filter=live&includeMarkets=true` | no (empty: no live round at capture) |
+| `forecast_events_all.json` | `GET /events?provider=bisonfi&includeMarkets=true&start=0&end=10` | no (the only 3 Forecast events returned) |
+| `forecast_market.json` | `GET /markets/BISON-…-UP` | no |
 | `positions.json` | `GET /positions?ownerPubkey=<public wallet>&start=0&end=3` | no |
 | `history.json` | `GET /history?ownerPubkey=<public wallet>` | one sample per event type / side, from two wallets |
 | `trades.json` | `GET /trades` | first 6 of 20 |
@@ -344,4 +387,4 @@ Allowlist notes:
 | `order_build_buy_usdc.json` | `POST /orders` ($5 USDC buy, built for a public wallet, never signed or submitted) | no |
 | `order_status_failed.json` | `GET /orders/status/<orderPubkey>` | no |
 | `vault_info.json`, `trading_status.json` | `GET /vault-info`, `GET /trading-status` | no |
-| `errors.json` | 11 real error responses with the request that caused each | no |
+| `errors.json` | real error responses with the request that caused each (incl. Forecast closed-round order and Forecast orderbook 404) | no |

@@ -28,7 +28,8 @@ export interface UserLite {
 
 export interface Me extends UserLite {
   onboarded: boolean;
-  oneTap: { enabled: boolean; perTrade: MoneyStr; perDay: MoneyStr; expiresAt?: ISODate | null };
+  /** `available` is false while the server flag ONE_TAP_REAL_MONEY is off: every trade is signed on the device. */
+  oneTap: { enabled: boolean; available: boolean; perTrade: MoneyStr; perDay: MoneyStr; expiresAt?: ISODate | null };
   slippageBps: number;
   positionsPublic: boolean;
   notifications: "all" | "important" | "off";
@@ -62,6 +63,8 @@ export interface MarketLite {
   result?: Outcome | null;
   /** Series colour for multi charts. */
   color?: string;
+  /** Smallest buy this market accepts (Jupiter: $5). The Buy sheet greys out below it. */
+  minUsd?: MoneyStr | null;
 }
 
 export interface EventCard {
@@ -83,6 +86,29 @@ export interface EventCard {
   volume: MoneyStr;
   sparkline?: number[]; // yes chance 0–100, oldest → newest
   friendsIn?: { count: number; avatars: UserLite[]; outcome?: Outcome; answer?: string };
+  /** Where the market trades. "crew" = opened through Forefi on pm-AMM. */
+  source?: MarketSource;
+  /** Present only for Quick rounds (Jupiter Forecast). */
+  round?: RoundInfo | null;
+}
+
+export type MarketSource = "polymarket" | "forecast" | "crew" | "world";
+
+/** One side of a Quick round: what to buy when the user taps UP / DOWN. */
+export interface RoundSide {
+  marketId: string;
+  outcome: Outcome;
+  price: PriceStr | null;
+}
+/** 5- or 15-minute up/down round (Jupiter Forecast). Sells only while open; pays out on its own. */
+export interface RoundInfo {
+  /** "BTC" | "SPCX" */
+  asset: string;
+  durationMin: number;
+  opensAt: ISODate;
+  closesAt: ISODate;
+  up: RoundSide;
+  down: RoundSide;
 }
 
 /** Unlike EventCard, `markets` here holds EVERY answer of the event (sorted by chance), not just the top 4. */
@@ -243,7 +269,9 @@ export type FeedTab = "following" | "foryou" | "live";
 export type FeedItem =
   | { kind: "trade"; id: string; user: UserLite; outcome: Outcome; side: Side; usd: MoneyStr; price: PriceStr; event: EventCard; market: MarketLite; comments: number; at: ISODate }
   | { kind: "market_created"; id: string; user: UserLite; event: EventCard; market: MarketLite; at: ISODate }
-  | { kind: "hot"; id: string; event: EventCard; market: MarketLite; at: ISODate };
+  | { kind: "hot"; id: string; event: EventCard; market: MarketLite; at: ISODate }
+  /** Live tab: a Quick round (event.round is set). */
+  | { kind: "round"; id: string; event: EventCard; at: ISODate };
 
 export interface Comment {
   id: string;
@@ -263,7 +291,9 @@ export interface SharpPick extends UserLite {
 
 export interface Profile extends UserLite {
   pnl30d: MoneyStr;
-  winRatePct: number;
+  /** null = fewer than 10 settled bets → the app shows "New". */
+  winRatePct: number | null;
+  settledCount: number;
   followers: number;
   following: number;
   isFollowing: boolean;
@@ -355,6 +385,8 @@ export interface CreateCheck {
   similar?: EventCard | null;
   total: MoneyStr; // seed + bond
   creatorFeePct: number;
+  /** What the creator has earned in fees across all their markets so far. */
+  creatorEarnings: MoneyStr;
 }
 export interface LiquidityQuote {
   pool: MoneyStr;
@@ -388,11 +420,11 @@ export interface WithdrawIntent {
   toSign: { base64: string; label: string };
 }
 
+/** Tradable markets per source, counted from our own index. No industry-wide %. */
 export interface CoverageView {
-  pct: number;
-  indexed: number;
+  /** Sum of `sources[].markets`. */
   total: number;
-  rows: { label: string; pct: number | null; note?: string | null }[];
+  sources: { source: MarketSource; label: string; markets: number; updatedAt: ISODate | null; note?: string | null }[];
   updatedAt: ISODate;
 }
 
@@ -447,6 +479,7 @@ export interface ApiErrorBody {
  *  GET  /events/{id}/chart?range              → Chart
  *  GET  /events/{id}/comments                 → Comment[]        POST {body} → Comment
  *  POST /events/{id}/watch   DELETE /events/{id}/watch
+ *  GET  /rounds?asset&duration              → {items: EventCard[]}   live Quick rounds, soonest close first
  *  GET  /search?q                             → {markets: EventCard[], marketsTotal: number, people: SharpPick[]}
  *
  *  POST /quote QuoteReq                       → Quote | ApiErrorBody

@@ -22,9 +22,14 @@ import type {
 import { VenueError } from "../errors.js";
 import { VenueHttpError } from "../http.js";
 import {
+  FORECAST_MAX_ORDER_MICROS,
+  FORECAST_MIN_ORDER_MICROS,
+  JUPITER_EST_FEE_BPS,
   JUPITER_MIN_ORDER_MICROS,
   JUPITER_SHARE_STEP,
   JUPUSD_MINT,
+  PROVIDER_FORECAST,
+  PROVIDER_POLYMARKET,
   USDC_MINT,
   type JupErrorBody,
   type JupEvent,
@@ -65,9 +70,22 @@ export function mapCategory(raw: string | null | undefined): ForefiCategory {
   return CATEGORY_MAP[(raw ?? "").trim().toLowerCase()] ?? "other";
 }
 
-/** Kalshi is legacy (buys fail with `kalshi_buys_disabled`); bisonfi (Forecast) is a different, atomic flow we do not route to. */
+/**
+ * Books we index and trade: Polymarket (default) and Jupiter Forecast (`bisonfi`).
+ * Anything else — in particular Kalshi, whose data may not be used in any form — is dropped.
+ */
 export function isTradableProvider(provider: string | null | undefined): boolean {
-  return (provider ?? "polymarket") === "polymarket";
+  const p = provider ?? PROVIDER_POLYMARKET;
+  return p === PROVIDER_POLYMARKET || p === PROVIDER_FORECAST;
+}
+
+export function isForecastRef(ref: Pick<MarketRef, "venueMarketId" | "meta">): boolean {
+  return ref.meta?.provider === PROVIDER_FORECAST || ref.venueMarketId.startsWith("BISON-");
+}
+
+/** Smallest / largest deposit a market accepts, in USDC micros. */
+export function orderBounds(ref: Pick<MarketRef, "venueMarketId" | "meta">): { min: bigint; max?: bigint } {
+  return isForecastRef(ref) ? { min: FORECAST_MIN_ORDER_MICROS, max: FORECAST_MAX_ORDER_MICROS } : { min: JUPITER_MIN_ORDER_MICROS };
 }
 
 function toOutcome(v: string | null | undefined): Outcome | undefined {
@@ -115,7 +133,8 @@ export function normalizeMarket(m: JupMarket, ev: { eventId?: string; title?: st
       rawVolume: m.pricing?.volume ?? null,
       depositMint: USDC_MINT,
       payoutMint: JUPUSD_MINT,
-      minOrderMicros: JUPITER_MIN_ORDER_MICROS.toString(),
+      // Read by the API as MarketLite.minUsd; the executor rejects below it.
+      minUsdMicros: JUPITER_MIN_ORDER_MICROS.toString(),
     },
   };
   const result = toOutcome(m.result);
@@ -191,8 +210,9 @@ function buildEvent(e: JupEvent, group: JupMarket[], skipped: number, sub?: { ty
     status,
     isMulti,
     markets,
+    provider: PROVIDER_POLYMARKET,
     meta: {
-      provider: group[0]?.provider ?? "polymarket",
+      provider: PROVIDER_POLYMARKET,
       jupiterCategory: e.category ?? null,
       subcategory: e.subcategory ?? null,
       tags: e.tags ?? [],
@@ -233,12 +253,17 @@ function buildEvent(e: JupEvent, group: JupMarket[], skipped: number, sub?: { ty
  *     id unchanged; its answers are the sides;
  *   - every other type becomes its own event `"<eventId>:<type>"`, titled
  *     "<event title> · <type label>", whose answers are the lines ("Over 21.5").
+ * Jupiter Forecast events (all markets `bisonfi`) become one round event (normalizeForecastEvent).
  * Everything else maps 1:1. Every tradable market is emitted exactly once.
- * Kalshi / Forecast markets are dropped; an event left with none yields [].
+ * Markets of any other provider (Kalshi) are dropped; an event left with none yields [].
  */
-export function normalizeEvents(e: JupEvent): NormalizedEvent[] {
+export function normalizeEvents(e: JupEvent, nowMs: number = Date.now()): NormalizedEvent[] {
   const all = e.markets ?? [];
-  const tradable = all.filter((m) => isTradableProvider(m.provider));
+  if (all.length > 0 && all.every((m) => m.provider === PROVIDER_FORECAST)) {
+    const round = normalizeForecastEvent(e, nowMs);
+    return round ? [round] : [];
+  }
+  const tradable = all.filter((m) => (m.provider ?? PROVIDER_POLYMARKET) === PROVIDER_POLYMARKET);
   if (tradable.length === 0) return [];
   const skipped = all.length - tradable.length;
   if (!tradable.some((m) => m.sportsMarketType)) return [buildEvent(e, tradable, skipped)];
@@ -262,6 +287,175 @@ export function normalizeEvents(e: JupEvent): NormalizedEvent[] {
  */
 export function normalizeEvent(e: JupEvent): NormalizedEvent | null {
   return normalizeEvents(e).find((ev) => ev.venueEventId === e.eventId) ?? null;
+}
+
+// ── Jupiter Forecast (provider "bisonfi") ─────────────────────────────────
+// Verified shape: fixtures/jupiter/forecast_events_all.json + docs/venues/jupiter.md "Forecast".
+
+const FORECAST_SOURCES: Record<string, string> = {
+  BTC: "Chainlink BTC/USD data stream",
+  SPCX: "Pyth Pro Equity.US.SPCX/USD",
+};
+
+function forecastSide(m: JupMarket): "up" | "down" | undefined {
+  const s = (m.outcomeSide ?? "").toLowerCase();
+  if (s === "up" || s === "down") return s;
+  if (/-UP$/i.test(m.marketId)) return "up";
+  if (/-DOWN$/i.test(m.marketId)) return "down";
+  return undefined;
+}
+
+/**
+ * A Forecast side is a market of its own that pays $1 when its side wins, so a result of
+ * "yes"/"no" is taken as-is and "up"/"down" (UNVERIFIED form) is compared with the side.
+ */
+function forecastResult(m: JupMarket): Outcome | undefined {
+  const r = (m.result ?? "").toLowerCase();
+  if (r === "yes" || r === "no") return r;
+  const side = forecastSide(m);
+  if ((r === "up" || r === "down") && side) return r === side ? "yes" : "no";
+  return undefined;
+}
+
+/**
+ * Open only while the API says so AND the close time is in the future: rounds live 5 minutes
+ * and the API keeps `status: "closed"`/`lifecycleStatus: "resolving"` long after close, so a
+ * round must never look tradable past `closeTime` even before the next refresh.
+ */
+export function forecastMarketStatus(m: JupMarket, nowMs: number, result?: Outcome): MarketStatus {
+  if (m.status === "cancelled") return "cancelled";
+  if (result) return "resolved";
+  const lifecycle = (m.lifecycleStatus ?? "open").toLowerCase();
+  const closeMs = typeof m.closeTime === "number" ? m.closeTime * 1000 : undefined;
+  const open = m.status === "open" && m.tradable !== false && lifecycle === "open" && (closeMs === undefined || closeMs > nowMs);
+  return open ? "open" : "closed";
+}
+
+function forecastAsset(e: JupEvent): string {
+  const tags = (e.tags ?? []).map((t) => t.toLowerCase());
+  if (tags.includes("spcx") || (e.subcategory ?? "").toLowerCase() === "spcx") return "SPCX";
+  const raw = (e.metadata?.series || e.subcategory || "").trim();
+  return raw ? raw.toUpperCase() : "BTC";
+}
+
+function forecastDurationMin(e: JupEvent, m: JupMarket): number {
+  for (const t of e.tags ?? []) {
+    const hit = /^(\d+)m$/i.exec(t.trim());
+    if (hit) return Number(hit[1]);
+  }
+  if (typeof m.openTime === "number" && typeof m.closeTime === "number" && m.closeTime > m.openTime) {
+    return Math.round((m.closeTime - m.openTime) / 60);
+  }
+  return 0;
+}
+
+function forecastMarket(m: JupMarket, eventId: string, side: "up" | "down", result: Outcome | undefined, nowMs: number): NormalizedMarket {
+  const out: NormalizedMarket = {
+    venueMarketId: m.marketId,
+    title: m.sideLabel || m.title || (side === "up" ? "Up" : "Down"),
+    status: forecastMarketStatus(m, nowMs, result),
+    meta: {
+      provider: PROVIDER_FORECAST,
+      eventId: m.eventId ?? eventId,
+      outcomeSide: side,
+      // Orders always send isYes=true: the market id selects the side [DOC].
+      buyOutcome: "yes",
+      outcomeMint: m.outcomeMint ?? null,
+      outcomeTokenProgram: m.outcomeTokenProgram ?? null,
+      marketPda: m.marketPda ?? null,
+      tradable: m.tradable ?? null,
+      lifecycleStatus: m.lifecycleStatus ?? null,
+      openTime: m.openTime ?? null,
+      // Deposits and payouts are USDC only for Forecast [DOC].
+      depositMint: USDC_MINT,
+      payoutMint: USDC_MINT,
+      minUsdMicros: FORECAST_MIN_ORDER_MICROS.toString(),
+      maxUsdMicros: FORECAST_MAX_ORDER_MICROS.toString(),
+    },
+  };
+  if (result) out.result = result;
+  const close = unixToIso(m.closeTime);
+  if (close) out.closeTime = close;
+  // No `pricing` object was present on any Forecast market captured (all closed); used when it appears.
+  const p = m.pricing ?? {};
+  const yesPrice = price(p.buyYesPriceUsd);
+  const yesBid = price(p.sellYesPriceUsd);
+  if (yesPrice !== undefined) out.yesPrice = yesPrice;
+  if (yesBid !== undefined) out.yesBid = yesBid;
+  return out;
+}
+
+/**
+ * One Forecast round (one event, an UP and a DOWN market) → one event with `round` set
+ * (the `events.round` shape of migration 0003). null when the event is not a well-formed round.
+ * `nowMs` closes markets whose close time has passed even if the API still says open.
+ */
+export function normalizeForecastEvent(e: JupEvent, nowMs: number = Date.now()): NormalizedEvent | null {
+  const ms = (e.markets ?? []).filter((m) => m.provider === PROVIDER_FORECAST);
+  const upRaw = ms.find((m) => forecastSide(m) === "up");
+  const downRaw = ms.find((m) => forecastSide(m) === "down");
+  if (!upRaw || !downRaw) return null;
+
+  // Exactly one side wins: a result on one side settles the other.
+  let upResult = forecastResult(upRaw);
+  let downResult = forecastResult(downRaw);
+  if (upResult && !downResult) downResult = upResult === "yes" ? "no" : "yes";
+  if (downResult && !upResult) upResult = downResult === "yes" ? "no" : "yes";
+
+  const up = forecastMarket(upRaw, e.eventId, "up", upResult, nowMs);
+  const down = forecastMarket(downRaw, e.eventId, "down", downResult, nowMs);
+  const markets = [up, down];
+  const asset = forecastAsset(e);
+  const durationMin = forecastDurationMin(e, upRaw);
+  const opensAt = unixToIso(upRaw.openTime) ?? unixToIso(e.beginAt) ?? null;
+  const closesAt = unixToIso(upRaw.closeTime) ?? e.metadata?.closeTime ?? null;
+  if (!opensAt || !closesAt) return null;
+
+  let status: MarketStatus;
+  if (markets.some((m) => m.status === "open")) status = "open";
+  else if (markets.every((m) => m.status === "cancelled")) status = "cancelled";
+  else if (markets.every((m) => m.status === "resolved")) status = "resolved";
+  else status = "closed";
+
+  const source = FORECAST_SOURCES[asset];
+  const out: NormalizedEvent = {
+    venue: "jupiter",
+    venueEventId: e.eventId,
+    title: e.metadata?.title || `${asset} Up/Down (${durationMin}m)`,
+    // Quick rounds live under crypto (BTC and SPCX alike).
+    category: "crypto",
+    closeTime: closesAt,
+    status,
+    isMulti: true,
+    markets,
+    provider: PROVIDER_FORECAST,
+    round: {
+      asset,
+      durationMin,
+      opensAt,
+      closesAt,
+      up: { venueMarketId: up.venueMarketId, outcome: "yes" },
+      down: { venueMarketId: down.venueMarketId, outcome: "yes" },
+    },
+    meta: {
+      provider: PROVIDER_FORECAST,
+      jupiterEventId: e.eventId,
+      jupiterCategory: e.category ?? null,
+      subcategory: e.subcategory ?? null,
+      tags: e.tags ?? [],
+      isLive: e.isLive ?? false,
+      payoutMint: USDC_MINT,
+    },
+  };
+  // Rules from the Forecast docs; the API sends empty rulesPrimary for these markets.
+  out.rules = `Up wins if the ${asset} price at the close of the round is at or above its price at the open. Otherwise Down wins.`;
+  if (source) out.resolutionSource = source;
+  if (e.metadata?.imageUrl) out.imageUrl = e.metadata.imageUrl;
+  const v24 = intField(e.volume24hr);
+  const vol = intField(e.volumeUsd);
+  if (v24 !== undefined) out.volume24h = v24;
+  if (vol !== undefined) out.volume = vol;
+  return out;
 }
 
 export function priceUpdate(m: JupMarket, ts: number): PriceUpdate {
@@ -342,26 +536,54 @@ function applySlippageDown(v: bigint, slippageBps: number): bigint {
   return (v * (10_000n - bps)) / 10_000n;
 }
 
-export function assertMinOrder(usd: bigint | undefined): asserts usd is bigint {
+/** Below the market's minimum → `min_size` (the executor shows it as `invalid`); above Forecast's 1,000 USDC → `invalid`. */
+export function assertMinOrder(usd: bigint | undefined, bounds: { min: bigint; max?: bigint } = { min: JUPITER_MIN_ORDER_MICROS }): asserts usd is bigint {
   if (usd === undefined || usd <= 0n) throw new VenueError(VENUE, "invalid", "buy quote needs a positive `usd`");
-  if (usd < JUPITER_MIN_ORDER_MICROS) {
-    throw new VenueError(VENUE, "min_size", "Minimum order is $5", { minMicros: JUPITER_MIN_ORDER_MICROS.toString() });
+  if (usd < bounds.min) {
+    throw new VenueError(VENUE, "min_size", `Minimum order is $${bounds.min / ONE}`, { minMicros: bounds.min.toString() });
+  }
+  if (bounds.max !== undefined && usd > bounds.max) {
+    throw new VenueError(VENUE, "invalid", `Maximum order is $${bounds.max / ONE}`, { reason: "above_max", maxMicros: bounds.max.toString() });
   }
 }
 
+const CENT = 10_000n;
+const ceilCent = (v: bigint): bigint => ((v + CENT - 1n) / CENT) * CENT;
+
 /**
- * Indicative quote from the orderbook, used when no wallet is known (the real
- * quote is the POST /orders build, which needs one). Venue fees are NOT
- * included because Jupiter's fee formula is unverified and must only be read
- * from the API — so this over-states shares by roughly 2–5%.
+ * Estimated trading fee on a notional (USDC micros), for the reference quote only:
+ * JUPITER_EST_FEE_BPS of it, rounded up to the cent. Never used once a build exists.
+ */
+export function estimateFee(notional: bigint): bigint {
+  if (notional <= 0n) return 0n;
+  return ceilCent(mulDivCeil(notional, JUPITER_EST_FEE_BPS, 10_000n));
+}
+
+/**
+ * Total fee of a build: `estimatedTotalFeeUsd`, or the sum of its parts if that is larger
+ * (protocol + venue + integrator), so no fee field is ever missed.
+ */
+export function buildFee(o: Pick<JupOrderBuild["order"], "estimatedTotalFeeUsd" | "estimatedProtocolFeeUsd" | "estimatedVenueFeeUsd" | "estimatedIntegratorFeeUsd">): bigint {
+  const total = intOrZero(o.estimatedTotalFeeUsd);
+  const parts = intOrZero(o.estimatedProtocolFeeUsd) + intOrZero(o.estimatedVenueFeeUsd) + intOrZero(o.estimatedIntegratorFeeUsd);
+  return total > parts ? total : parts;
+}
+
+/**
+ * Reference quote from the orderbook, used when no wallet is known (the real quote is the
+ * POST /orders build, which needs one). All-in like the real one: the estimated fee
+ * (estimateFee) comes off the deposit before shares are bought, and off sell proceeds.
+ * `payload.feeEstimated = true` marks it; the executor labels the fee "estimated".
  */
 export function indicativeQuote(req: QuoteRequest, levels: BookLevel[], nowMs: number, ttlMs: number): VenueQuote {
   if (levels.length === 0) throw new VenueError(VENUE, "no_liquidity", "empty orderbook");
   let usd: bigint;
   let shares: bigint;
+  let fee: bigint;
   if (req.side === "buy") {
-    assertMinOrder(req.usd);
-    let remaining = req.usd;
+    assertMinOrder(req.usd, orderBounds(req.market));
+    fee = estimateFee(req.usd);
+    let remaining = req.usd - fee;
     let got = 0n;
     for (const l of levels) {
       if (remaining <= 0n) break;
@@ -389,7 +611,9 @@ export function indicativeQuote(req: QuoteRequest, levels: BookLevel[], nowMs: n
     }
     if (remaining > 0n) throw new VenueError(VENUE, "no_liquidity", "not enough depth for this size");
     shares = req.shares;
-    usd = proceedsNum / ONE;
+    const gross = proceedsNum / ONE;
+    fee = estimateFee(gross);
+    usd = gross - fee;
     if (usd <= 0n) throw new VenueError(VENUE, "no_liquidity", "position is worth nothing at the current bid");
   }
   return {
@@ -400,11 +624,29 @@ export function indicativeQuote(req: QuoteRequest, levels: BookLevel[], nowMs: n
     usd,
     shares,
     avgPrice: req.side === "buy" ? mulDivCeil(usd, ONE, shares) : mulDivFloor(usd, ONE, shares),
-    fee: 0n,
+    fee,
     limit: applySlippageDown(req.side === "buy" ? shares : usd, req.slippageBps),
     expiresAt: nowMs + ttlMs,
-    payload: { kind: req.side, indicative: true, feeIncluded: false, source: "orderbook", slippageBps: req.slippageBps },
+    payload: {
+      kind: req.side,
+      indicative: true,
+      feeIncluded: true,
+      feeEstimated: true,
+      feeBps: JUPITER_EST_FEE_BPS.toString(),
+      source: "orderbook",
+      slippageBps: req.slippageBps,
+    },
   };
+}
+
+/**
+ * Reference quote at one known price (Forecast has no orderbook: `/orderbook` → 404
+ * `orderbook_not_available`). Same all-in rule as indicativeQuote; unlimited depth assumed.
+ */
+export function indicativeQuoteAtPrice(req: QuoteRequest, priceMicros: bigint, nowMs: number, ttlMs: number): VenueQuote {
+  if (priceMicros <= 0n || priceMicros >= ONE) throw new VenueError(VENUE, "no_liquidity", "no price for this market");
+  const q = indicativeQuote(req, [{ price: priceMicros, shares: 1n << 62n }], nowMs, ttlMs);
+  return { ...q, payload: { ...q.payload, source: "market_price" } };
 }
 
 /**
@@ -415,9 +657,18 @@ export function indicativeQuote(req: QuoteRequest, levels: BookLevel[], nowMs: n
  *  - limit  = min shares we accept when the transaction is rebuilt in buildBuy (Jupiter takes no slippage parameter).
  */
 export function quoteFromBuyBuild(req: QuoteRequest, build: JupOrderBuild, nowMs: number, ttlMs: number): VenueQuote {
-  assertMinOrder(req.usd);
+  assertMinOrder(req.usd, orderBounds(req.market));
   const o = build.order;
-  const shares = intOrZero(o.contractsMicro);
+  const fee = buildFee(o);
+  if (fee >= req.usd) throw new VenueError(VENUE, "no_liquidity", "the fee takes the whole amount");
+  // contractsMicro is already net of the fee [LIVE: $5 → 9.41 @ 0.517 with a $0.1208 fee]. Defensive
+  // cap: never more shares than (deposit − every fee field) buys at the server's max price.
+  let shares = intOrZero(o.contractsMicro);
+  const maxPrice = intField(o.maxBuyPriceUsd);
+  if (maxPrice !== undefined && maxPrice > 0n) {
+    const cap = floorStep(mulDivFloor(req.usd - fee, ONE, maxPrice));
+    if (cap < shares) shares = cap;
+  }
   if (shares <= 0n) throw new VenueError(VENUE, "no_liquidity", "order build returned zero contracts");
   return {
     venue: "jupiter",
@@ -427,7 +678,7 @@ export function quoteFromBuyBuild(req: QuoteRequest, build: JupOrderBuild, nowMs
     usd: req.usd,
     shares,
     avgPrice: mulDivCeil(req.usd, ONE, shares),
-    fee: intOrZero(o.estimatedTotalFeeUsd),
+    fee,
     limit: applySlippageDown(shares, req.slippageBps),
     expiresAt: nowMs + ttlMs,
     payload: {
@@ -441,8 +692,11 @@ export function quoteFromBuyBuild(req: QuoteRequest, build: JupOrderBuild, nowMs
       maxBuyPriceUsd: o.maxBuyPriceUsd ?? null,
       orderCostUsd: o.orderCostUsd ?? null,
       estimatedTotalFeeUsd: o.estimatedTotalFeeUsd ?? null,
+      feeIncluded: true,
+      feeEstimated: false,
       positionPubkey: o.positionPubkey,
-      payoutMint: JUPUSD_MINT,
+      executionModel: build.executionModel ?? null,
+      payoutMint: isForecastRef(req.market) ? USDC_MINT : JUPUSD_MINT,
       slippageBps: req.slippageBps,
     },
   };
@@ -465,7 +719,7 @@ export function quoteFromSellBuild(
   const o = build.order;
   const shares = intOrZero(o.contractsMicro);
   if (shares <= 0n) throw new VenueError(VENUE, "invalid", "sell build returned zero contracts");
-  const fee = intOrZero(o.estimatedTotalFeeUsd);
+  const fee = buildFee(o);
   const gross = mulDivFloor(shares, pos.sellPriceUsd, ONE);
   const usd = gross - fee;
   if (usd <= 0n) throw new VenueError(VENUE, "no_liquidity", "sell proceeds do not cover the fee");
@@ -494,7 +748,10 @@ export function quoteFromSellBuild(
       minSellPriceUsd: o.minSellPriceUsd ?? null,
       onChainMinUsd: floorPrice !== undefined ? (mulDivFloor(shares, floorPrice, ONE) - fee).toString() : null,
       estimatedTotalFeeUsd: o.estimatedTotalFeeUsd ?? null,
-      payoutMint: JUPUSD_MINT,
+      feeIncluded: true,
+      feeEstimated: false,
+      executionModel: build.executionModel ?? null,
+      payoutMint: isForecastRef(req.market) ? USDC_MINT : JUPUSD_MINT,
       slippageBps: req.slippageBps,
     },
   };
@@ -556,8 +813,9 @@ export function positionToVenue(p: JupPosition): VenuePosition | null {
       claimed: p.claimed ?? false,
       marketStatus: p.marketMetadata?.status ?? null,
       result: p.marketMetadata?.result ?? null,
-      provider: p.marketMetadata?.provider ?? null,
-      payoutMint: JUPUSD_MINT,
+      provider: p.marketMetadata?.provider ?? (p.marketId.startsWith("BISON-") ? PROVIDER_FORECAST : null),
+      // Forecast pays out in USDC by itself [DOC]; Polymarket payouts were seen in JupUSD.
+      payoutMint: p.marketId.startsWith("BISON-") ? USDC_MINT : JUPUSD_MINT,
     },
   };
   const avg = intField(p.avgPriceUsd);
@@ -612,7 +870,11 @@ export function mapJupiterError(e: unknown): unknown {
 
   if (code === "unsupported_region" || /not available in your region/i.test(msg)) return mk("region_blocked");
   if (/minimum order/i.test(msg)) return mk("min_size");
-  if (code === "kalshi_buys_disabled") return mk("unavailable", "kalshi_buys_disabled");
+  // Forecast [DOC forecast.md]: round closed / no routable liquidity / dust sell below 0.01 token.
+  if (code === "bisonfi_market_not_tradable") return mk("market_closed", code);
+  if (code === "no_route") return mk("no_liquidity", code);
+  if (code === "bisonfi_position_too_small") return mk("min_size", code);
+  if (code === "orderbook_not_available") return mk("no_liquidity", code);
   if (code === "INSUFFICIENT_FUNDS" || /insufficient funds/i.test(msg)) return mk("invalid", "insufficient_funds");
   if (/not settled|market (is )?(closed|not open|resolved|settled)|trading (is )?(closed|disabled|paused)/i.test(msg)) return mk("market_closed");
   if (/liquidity/i.test(msg)) return mk("no_liquidity");

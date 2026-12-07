@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
-  MarketRef, NormalizedEvent, NormalizedMarket, PriceUpdate, PublicTrade, TopWallet, VenueAdapter, VenueId, VenuePosition,
+  ListLane, MarketRef, NormalizedEvent, NormalizedMarket, PriceUpdate, PublicTrade, TopWallet, VenueAdapter, VenueId, VenuePosition,
 } from "@forefi/shared-types";
 import pg from "pg";
 import { createPool, type Db } from "../src/db.js";
@@ -27,7 +27,9 @@ export async function createTestDb(): Promise<TestDb> {
   const url = new URL(ADMIN_URL);
   url.pathname = `/${name}`;
   const db = createPool(url.toString(), 4);
-  await db.query(readFileSync(resolve(ROOT, "infra/supabase/migrations/0001_init.sql"), "utf8"));
+  // Every migration, in order (0001_init.sql first).
+  const migrations = resolve(ROOT, "infra/supabase/migrations");
+  for (const f of readdirSync(migrations).filter((x) => x.endsWith(".sql")).sort()) await db.query(readFileSync(resolve(migrations, f), "utf8"));
   return {
     db,
     async drop() {
@@ -82,7 +84,17 @@ export class MockAdapter implements VenueAdapter {
     return this;
   }
 
-  async *listEvents(): AsyncIterable<NormalizedEvent> {
+  /** Lanes this mock serves (like Jupiter's hot/new/rounds) and what each lane yields. */
+  lanes?: ListLane[];
+  laneEvents: Partial<Record<ListLane, NormalizedEvent[]>> = {};
+  laneCalls: ListLane[] = [];
+
+  async *listEvents(opts: { lane?: ListLane } = {}): AsyncIterable<NormalizedEvent> {
+    if (opts.lane && opts.lane !== "all") {
+      this.laneCalls.push(opts.lane);
+      for (const e of this.laneEvents[opts.lane] ?? []) yield e;
+      return;
+    }
     let n = 0;
     for (const e of this.events) {
       if (this.failAfter !== undefined && n++ >= this.failAfter) throw new Error("venue down");

@@ -719,9 +719,41 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
     if (tokenAmount(info?.data) < amount) throw err("invalid", "Not enough balance", { reason: "insufficient_funds" });
   }
 
+  /** Group of a leg (or the group itself), with every attached leg; null when it is neither. */
+  async function loadGroup(ref: MarketRef): Promise<{ g: GroupAccount; legs: (MarketAccount | null)[] } | null> {
+    const key = pubkey(ref.venueMarketId, "market");
+    const [info] = await multi([key]);
+    if (!info || !info.owner.equals(programId)) return null;
+    let g = decodeGroup(key.toBase58(), info.data);
+    if (!g) {
+      const m = asUsdcMarket(key.toBase58(), info);
+      if (!m?.group) return null;
+      const [gi] = await multi([new web3.PublicKey(m.group)]);
+      g = gi ? decodeGroup(m.group, gi.data) : null;
+      if (!g) return null;
+    }
+    const legKeys = g.legs.map((l) => (l ? new web3.PublicKey(l) : null));
+    const present = legKeys.filter((k): k is PublicKey => !!k);
+    const infos = present.length ? await multi(present) : [];
+    let j = 0;
+    const legs = legKeys.map((k) => (k ? asUsdcMarket(k.toBase58(), infos[j++] ?? null) : null));
+    return { g, legs };
+  }
+
+  /** `resolve_group_leg` for every leg not resolved yet, 8 per transaction. */
+  async function cascadeTxs(g: GroupAccount, legs: (MarketAccount | null)[]): Promise<{ ixs: TransactionInstruction[]; label: string }[]> {
+    const cascade: TransactionInstruction[] = [];
+    for (let i = 0; i < g.legCount; i++) {
+      if (legs[i]?.resolved) continue;
+      cascade.push(await sdk().ix.resolveGroupLeg({ group: new web3.PublicKey(g.address), market: new web3.PublicKey(g.legs[i]!), legIndex: i }));
+    }
+    return chunk(cascade, 8).map((part, i) => ({ ixs: [cuLimit(CU_HEAVY), ...part], label: `Settle answers ${i + 1}` }));
+  }
+
   const crew: PmAmmCrew = {
     async buildCreateMarket(p) {
       const creator = pubkey(p.creator, "creator");
+      const authority = p.authority ? pubkey(p.authority, "authority") : creator;
       const name = checkName(p.name, "Question");
       if (!Number.isInteger(p.initialPriceBps) || p.initialPriceBps < 100 || p.initialPriceBps > 9900) {
         throw err("invalid", "Starting odds must be between 1% and 99%", { reason: "initial_price" });
@@ -729,16 +761,19 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
       if (p.seed < MIN_DEPOSIT) throw err("min_size", "Seed is too small", { min: MIN_DEPOSIT.toString() });
       await checkEndTs(p.endTs);
       await requireUsdc(creator, p.seed);
-      const marketId = randomId();
+      const marketId = p.marketId ?? randomId();
       const market = marketPda(programId, marketId);
+      // initialize_market: `authority` signs and pays the rent (payer = authority in the program).
+      // deposit_liquidity: the creator signs and the seed leaves the creator's USDC account; the LP position is theirs.
       const ixs = [
         cuLimit(CU_HEAVY),
-        await sdk().ix.initializeMarket({ authority: creator, marketId, endTs: p.endTs, name, initialPriceBps: p.initialPriceBps, collateralMint: usdcMint }),
+        await sdk().ix.initializeMarket({ authority, marketId, endTs: p.endTs, name, initialPriceBps: p.initialPriceBps, collateralMint: usdcMint }),
         await sdk().ix.depositLiquidity({ signer: creator, market, amount: p.seed, collateralMint: usdcMint }),
       ];
       const built = await build("pm_amm.create_market", creator, [{ ixs, label: "Create market" }], {
         market: market.toBase58(),
         marketId: marketId.toString(),
+        authority: authority.toBase58(),
         seed: p.seed.toString(),
         mints: { usdc, yes: yesMintPda(programId, market).toBase58(), no: noMintPda(programId, market).toBase58() },
       });
@@ -748,6 +783,7 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
     /** `seed` is the total for the event, split evenly across the legs. Send txs[0] first, then the rest in order. */
     async buildCreateGroup(p) {
       const creator = pubkey(p.creator, "creator");
+      const authority = p.authority ? pubkey(p.authority, "authority") : creator;
       const name = checkName(p.name, "Question");
       const n = p.answers.length;
       if (n < 2 || n > MAX_GROUP_LEGS) throw err("invalid", `A multiple-choice market needs 2–${MAX_GROUP_LEGS} answers`, { reason: "leg_count" });
@@ -756,26 +792,27 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
       if (perLeg < MIN_DEPOSIT) throw err("min_size", "Seed is too small", { min: (MIN_DEPOSIT * BigInt(n)).toString() });
       await checkEndTs(p.endTs);
       await requireUsdc(creator, perLeg * BigInt(n));
-      const groupId = randomId();
+      if (p.legIds && p.legIds.length !== n) throw err("invalid", "legIds must have one id per answer", { reason: "leg_ids" });
+      const groupId = p.groupId ?? randomId();
       const group = groupPda(programId, groupId);
       const legBps = Math.floor(10_000 / n);
       const txs: { ixs: TransactionInstruction[]; label: string }[] = [
         {
-          ixs: [cuLimit(CU_DEFAULT), await sdk().ix.initializeGroupMarket({ authority: creator, groupId, endTs: p.endTs, name, legCount: n })],
+          ixs: [cuLimit(CU_DEFAULT), await sdk().ix.initializeGroupMarket({ authority, groupId, endTs: p.endTs, name, legCount: n })],
           label: "Create market",
         },
       ];
       const marketAddresses: string[] = [];
       for (let i = 0; i < n; i++) {
-        const marketId = randomId();
+        const marketId = p.legIds?.[i] ?? randomId();
         const market = marketPda(programId, marketId);
         marketAddresses.push(market.toBase58());
         txs.push({
           ixs: [
             cuLimit(CU_HEAVY),
-            await sdk().ix.initializeMarket({ authority: creator, marketId, endTs: p.endTs, name: answers[i]!, initialPriceBps: legBps, collateralMint: usdcMint }),
+            await sdk().ix.initializeMarket({ authority, marketId, endTs: p.endTs, name: answers[i]!, initialPriceBps: legBps, collateralMint: usdcMint }),
             await sdk().ix.depositLiquidity({ signer: creator, market, amount: perLeg, collateralMint: usdcMint }),
-            await sdk().ix.attachLegToGroup({ authority: creator, group, market, legIndex: i }),
+            await sdk().ix.attachLegToGroup({ authority, group, market, legIndex: i }),
           ],
           label: `Add answer ${i + 1} of ${n}`,
         });
@@ -783,10 +820,71 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
       const built = await build("pm_amm.create_group", creator, txs, {
         group: group.toBase58(),
         groupId: groupId.toString(),
+        authority: authority.toBase58(),
         seedPerLeg: perLeg.toString(),
         sequential: true,
       });
       return { ...built, groupAddress: group.toBase58(), marketAddresses };
+    },
+
+    async buildCancelGroup(ref, authorityStr) {
+      const authority = pubkey(authorityStr, "authority");
+      const loaded = await loadGroup(ref);
+      if (!loaded) throw err("invalid", "Only a multiple-choice market can be cancelled", { reason: "not_group" });
+      const { g, legs } = loaded;
+      if (g.authority !== authority.toBase58()) throw err("invalid", "Only the market authority can cancel it", { reason: "not_authority" });
+      if (g.legs.some((l) => !l)) throw err("invalid", "Group is incomplete", { reason: "group_incomplete" });
+      const now = await chainNow();
+      if (now < g.endTs) throw err("invalid", "A market can only be cancelled after trading stops", { reason: "not_ended", endTs: g.endTs });
+      if (g.resolved && g.winningLeg < g.legCount) throw err("invalid", "Market is already resolved", { reason: "already_resolved" });
+      const txs: { ixs: TransactionInstruction[]; label: string }[] = [];
+      if (!g.resolved) txs.push({ ixs: [cuLimit(CU_DEFAULT), await sdk().ix.cancelGroupMarket({ authority, group: new web3.PublicKey(g.address) })], label: "Cancel market" });
+      txs.push(...(await cascadeTxs(g, legs)));
+      if (txs.length === 0) throw err("invalid", "Market is already cancelled", { reason: "already_resolved" });
+      return build("pm_amm.resolve", authority, txs, { group: g.address, cancelled: true, sequential: true });
+    },
+
+    async readCreatorFees(ref, opts = {}) {
+      const market = pubkey(ref.venueMarketId, "market");
+      const m = await requireMarket(ref);
+      const creator = m.authority;
+      const maxSigs = Math.max(1, Math.min(opts.maxSignatures ?? 1_000, 5_000));
+      const sigs: string[] = [];
+      let newest: string | null = null;
+      let before: string | undefined;
+      // Newest first, back to `until` (exclusive) or maxSigs.
+      while (sigs.length < maxSigs) {
+        const page = await rpc("getSignaturesForAddress", () =>
+          conn().getSignaturesForAddress(market, { limit: Math.min(1_000, maxSigs - sigs.length), ...(before ? { before } : {}), ...(opts.until ? { until: opts.until } : {}) }, "confirmed"),
+        );
+        newest ??= page[0]?.signature ?? null;
+        for (const s of page) if (!s.err) sigs.push(s.signature);
+        if (page.length === 0 || page.length < Math.min(1_000, maxSigs)) break;
+        before = page[page.length - 1]!.signature;
+      }
+      // The cursor moves past failed transactions too; only successful swaps are summed.
+      let fees = 0n;
+      let swaps = 0;
+      for (const part of chunk(sigs, 4)) {
+        const txs = await Promise.all(part.map((s) => rpc("getTransaction", () => conn().getTransaction(s, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }))));
+        for (const tx of txs) {
+          if (!tx || tx.meta?.err) continue;
+          const keys = tx.transaction.message.getAccountKeys({ accountKeysFromLookups: tx.meta?.loadedAddresses ?? undefined });
+          const isSwapHere = tx.transaction.message.compiledInstructions.some((ix) => {
+            const data = Buffer.from(ix.data);
+            return keys.get(ix.programIdIndex)?.equals(programId) && data.subarray(0, 8).equals(SWAP_IX_DISCRIMINATOR) && keys.get(ix.accountKeyIndexes[1] ?? -1)?.equals(market);
+          });
+          if (!isSwapHere) continue;
+          // A creator trading their own market keeps the half without a transfer: nothing to count.
+          if (keys.get(0)?.toBase58() === creator) continue;
+          const d = tokenDelta(tx.meta?.preTokenBalances as TokenBalance[] | undefined, tx.meta?.postTokenBalances as TokenBalance[] | undefined, creator, usdc);
+          if (d > 0n) {
+            fees += d;
+            swaps++;
+          }
+        }
+      }
+      return { fees, swaps, newest: newest ?? opts.until ?? null };
     },
 
     /**

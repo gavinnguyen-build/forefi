@@ -10,12 +10,12 @@
 1. **Tên: Forefi.** Mascot: cáo **Fi** (một mắt mở, một mắt nháy). Màu Solana: tím `#9945FF`, xanh `#14F195` (YES), hồng `#FF4D8D` (NO), nền `#0C0A14`. Font Fredoka + Inter. UI theo canvas "Forefi — Mascot & UI/UX" (36 màn): ít chữ, không lộ chain/bridge/gas, tiếng Anh.
 2. **Hackathon:** Solana Perps & Prediction Markets, hạn nộp **Thứ Ba 8/12/2026 16:00 ET** (= 04:00 Thứ Tư 9/12 giờ VN). Main track chấm 4 điểm: user/vấn đề thật · demo chạy trọn vòng · lý do ở Solana · chất lượng thực thi. Bounty pm-AMM chấm nặng traction on-chain, cần repo công khai + demo ngắn.
 3. **pm-AMM bắt buộc có** (tạo kèo, trade, resolve). Phần dispute/oracle/LP nâng cao làm sau.
-4. **Chỉ Solana.** Bỏ toàn bộ EVM: không predict.fun, Opinion, Limitless, Polymarket-direct; không ví EVM, không bridge, không Sweeper cross-chain, không `BridgeProvider`. Venue: **World (ưu tiên tích hợp sớm)** · **Jupiter Prediction API** (Polymarket + Kalshi) · **DFlow** (Kalshi, dự phòng/so giá) · **pm-AMM**. Mọi mục bên dưới nhắc tới EVM/bridge (§3 các dòng BNB/Base/Polygon, §6, phần cross-chain của §5, §7, §8, §13, §14, §17, §18) coi như **ngoài phạm vi**, để dành cho bản sau.
+4. **Chỉ Solana.** Bỏ toàn bộ EVM: không predict.fun, Opinion, Limitless, Polymarket-direct; không ví EVM, không bridge, không Sweeper cross-chain, không `BridgeProvider`. Venue: **World (ưu tiên tích hợp sớm)** · **Jupiter Prediction API** (Polymarket + Jupiter Forecast) · **pm-AMM** (mainnet). Mọi mục bên dưới nhắc tới EVM/bridge (§3 các dòng BNB/Base/Polygon, §6, phần cross-chain của §5, §7, §8, §13, §14, §17, §18) coi như **ngoài phạm vi**, để dành cho bản sau.
    - **World:** settle bằng CASH → app tự swap USDC↔CASH (Jupiter) trong cùng giao dịch mua/bán; user chỉ thấy `$`. Việc đầu tiên: đọc `docs.world.xyz`, xác nhận program ID, quyền truy cập API/SDK, phí builder; nếu cần xin quyền thì liên hệ World qua kênh hackathon ngay.
    - Ví: chỉ một ví Solana embedded + quyền ký một lần có hạn mức.
    - **Nạp tiền vẫn đa chain:** user nạp bất kỳ token nào từ bất kỳ chain nào (cùng với thẻ/Apple Pay). Một deposit provider (ứng viên: Unifold, Relay, deBridge) tự đổi và chuyển về **USDC trên Solana**. Đây là luồng một chiều chỉ để nạp; kèo và lệnh vẫn chỉ ở Solana. Rút tiền: USDC trên Solana.
 5. **Phát hành (App Store/Play) để sau.** Trước mắt chỉ cần app chạy được, không lỗi.
-6. **Loại kèo:** Yes/No **và** nhiều đáp án (event gồm nhiều outcome, mỗi outcome có Yes/No) — theo chuẩn Polymarket/Kalshi. Data model: `events` 1—n `markets`.
+6. **Loại kèo:** Yes/No **và** nhiều đáp án (event gồm nhiều outcome, mỗi outcome có Yes/No) — theo chuẩn Polymarket. Data model: `events` 1—n `markets`.
 7. **Tiền của user (thân thiện với người không biết crypto):**
    - Một số dư `$`. Bán hoặc thắng kèo → tiền **tự cộng vào số dư**, không có bước "claim", không chọn sàn.
    - **Mỗi lệnh chỉ đi một venue** có giá all-in tốt nhất (không chia lệnh). Vị thế ghi nhớ venue; bán luôn về đúng venue đó, user không thấy.
@@ -23,6 +23,11 @@
 9. **Copy-trade đơn giản:** copy = mua cùng chiều với ví gốc, số tiền do user đặt, theo giá hiện tại. Rủi ro user tự quyết; UI chỉ một dòng: "You copy at the live price. It can differ from <name>'s."
 10. **Thị trường: global.** Không thiết kế riêng cho Việt Nam. Vẫn giữ `regionPolicy()` ở adapter để chặn theo luật của từng venue.
 11. **Chất lượng:** MVP dùng được, không lỗi. Bảo vệ người chơi (hạn mức nạp, tự khoá) tính sau; chỉ cần 18+ ở màn đăng nhập.
+12. **Cập nhật 2026-12-07 (Prompt 1):**
+   - **Kalshi đã đóng trên Solana**, DFlow không còn sản phẩm prediction market. **Không dùng dữ liệu Kalshi dưới bất kỳ hình thức nào** (index, hiển thị, chốt kèo) — điều khoản dữ liệu của Kalshi cấm. Không có adapter DFlow; code/fixture Kalshi đã xoá.
+   - **Jupiter Prediction API** (`https://api.jup.ag/prediction/v1`, header `x-api-key`): provider `polymarket` (mặc định) và `bisonfi` = **Jupiter Forecast** (vòng lên/xuống 5 và 15 phút, BTC 24/7, SPCX theo giờ sàn Mỹ; 5–1.000 USDC; tự trả thưởng). `depositMint` luôn gửi **USDC**. Báo giá trừ `estimatedTotalFeeUsd`. Lệnh tối thiểu $5. Một số khu vực bị từ chối → "Not open in your region". Free 1 RPS, keyless 0.5 RPS.
+   - **pm-AMM chạy mainnet** (bounty chấm traction on-chain thật), loại kèo có đường huỷ/hoàn tiền (xem `docs/DECISIONS.md`); keeper giữ khoá resolver chốt theo Pyth hoặc nguồn công khai + dispute 24h; quá hạn không ai chốt → huỷ/hoàn tiền. Mục Crew chỉ hiện kèo tạo qua Forefi.
+   - **1 chạm với tiền thật tắt mặc định** (`ONE_TAP_REAL_MONEY`) cho tới khi smoke test tiền thật (`scripts/smoke/`) qua hết.
 
 ---
 
@@ -47,7 +52,7 @@ Mọi venue đều **trade được** (mua, bán, redeem) — không có venue c
 | Venue | Chain | Collateral | Đường vào | Ghi chú |
 |---|---|---|---|---|
 | **Polymarket** | Solana (qua Jupiter) + Polygon (direct) | USDC / collateral Polygon của Polymarket | Jupiter Prediction API; CLOB V2 + builder code + relayer gasless | Direct để phủ phần Jupiter thiếu + lấy builder fee |
-| **Kalshi** | Solana | USDC (SPL token thật) | Jupiter Prediction API; DFlow Prediction Markets API | Hai nguồn → so giá, dự phòng. Kalshi builder code |
+| **Jupiter Forecast** | Solana | USDC | Jupiter Prediction API, `provider=bisonfi` | Vòng lên/xuống 5/15 phút (BTC, SPCX). Khớp ngay trong `/execute`, tự trả thưởng |
 | **World (world.xyz)** | Solana | **CASH** | Order/Metadata API + TS SDK (`docs.world.xyz`) | Resolve bằng Chainlink. **Giám khảo main track** |
 | **predict.fun** | BNB | **USDT BSC (18 decimals)** — TODO-verify (nguồn khác ghi USDC) | REST + WS + TS/Python SDK, API key tự tạo ở `developers.predict.fun`, EIP-712, Predict Account (Kernel smart wallet) | Cùng thiết kế CTF với Polymarket v1 → tái dùng adapter CTF. Collateral có yield Venus |
 | **Opinion** | BNB | TODO-verify | Open API + CLOB SDK | |
@@ -270,7 +275,7 @@ Chạy song song tối đa: C (mỗi venue một agent/nhánh), G, H, L (UI vớ
 ## 18. TODO-verify trước khi code (đọc docs thật, không đoán)
 - [ ] Privy: tính năng session signer / delegated signing + policy engine cho **cả Solana và EVM**; giới hạn hiện tại.
 - [ ] Jupiter Prediction API: endpoint đặt lệnh/bán/redeem, % kèo Polymarket được phủ, phí, điều kiện khu vực, builder program.
-- [ ] DFlow: auth, flow trade/redeem, Kalshi builder code.
+- [x] ~~DFlow~~ — không còn sản phẩm (§0.12).
 - [ ] World: program ID, API key/whitelist, builder fee, flow CASH.
 - [ ] Polymarket CLOB V2: collateral hiện tại trên Polygon, builder fee limits, relayer tiers.
 - [ ] predict.fun: collateral thật (USDT vs USDC), Predict Account flow, rate limit.
@@ -287,15 +292,15 @@ Chi tiết + nguồn: `docs/venues/*.md`. Fixture response thật: `packages/ven
 
 | # | SPEC cũ nói | Thực tế đã xác minh | Quyết định trong code |
 |---|---|---|---|
-| 1 | DFlow là nguồn Kalshi dự phòng | DFlow đã gỡ sản phẩm Kalshi/Proof (7/2026): docs 404, host dev NXDOMAIN, prod 403 | **Không viết adapter DFlow.** `venues.dflow.enabled = false`. Mở lại khi DFlow xác nhận còn bán |
-| 2 | Jupiter phủ Polymarket + Kalshi | Jupiter Prediction API thực tế chỉ còn Polymarket; mua Kalshi trả `kalshi_buys_disabled` | Adapter `jupiter` bỏ qua market Kalshi. Coverage tính trên những gì trade được |
-| 3 | Bán/thắng → USDC | Jupiter trả **JupUSD**; lệnh mua tối thiểu **$5**; phí thực 2–5% notional (đọc từ `estimatedTotalFeeUsd`) | Số dư `$` = USDC + JupUSD. Keeper tự đổi JupUSD→USDC khi rảnh. Báo giá all-in lấy phí từ response |
+| 1 | DFlow là nguồn Kalshi dự phòng | DFlow không còn sản phẩm prediction market; Kalshi đóng trên Solana | **Không có adapter DFlow**, venue `dflow` đã xoá khỏi schema. Không dùng dữ liệu Kalshi (điều khoản cấm) |
+| 2 | Jupiter phủ Polymarket + Kalshi | Jupiter Prediction API thực tế chỉ còn Polymarket; mua Kalshi trả `kalshi_buys_disabled` | Indexer không bao giờ gọi `provider=kalshi`. Thêm Jupiter Forecast (`bisonfi`). Coverage = số kèo trade được theo từng nguồn |
+| 3 | Bán/thắng → USDC | Jupiter trả **JupUSD**; lệnh mua tối thiểu **$5**; phí thực 2–5% notional (đọc từ `estimatedTotalFeeUsd`) | Luôn gửi `depositMint` = USDC. Số dư `$` = USDC + JupUSD (nếu tiền thắng về JupUSD, keeper đổi sang USDC). Báo giá all-in trừ `estimatedTotalFeeUsd` |
 | 4 | "Không có bước claim" | Jupiter `claim` và pm-AMM `claim_winnings` đều cần chữ ký của người giữ | Keeper ký claim qua session signer của user (trong allowlist) → user vẫn không thấy bước claim. Chưa bật 1-tap → app tự bật ký trên máy |
 | 5 | World có TS SDK, mở sẵn | Không có SDK; mọi call cần `x-api-key` (Google Form, 2–5 ngày); `/order` trả tx v1, phải gửi qua `lander.world.xyz`; không cần swap USDC↔CASH riêng (router của World tự làm) | Adapter `world` viết theo OpenAPI, **tắt cho tới khi có `WORLD_API_KEY`**. Cần xin key ngay |
 | 6 | pm-AMM: L_eff ∝ √(1−t/T) | L_eff = L₀·√(end_ts − now) (giây còn lại) | Dùng math của SDK `@pm-amm/sdk@0.2.0`; rescale reserves về "now" trước khi báo giá |
 | 7 | Creator "nhận phí" | Không có instruction thu phí: 50% phí vào thẳng ATA USDC của creator trong mỗi swap | Chỉ cần index để hiển thị |
-| 8 | Resolver của app giữ authority + dispute | `market.authority` = creator; chỉ resolve tay sau `end_ts`; không có oracle/dispute on-chain | Creator (qua session signer) gửi `resolve` **sau** cửa sổ dispute 24h do app quản lý off-chain. Bond off-chain ghi trong DB (§0.3: dispute nâng cao làm sau) |
-| 9 | Bounty chấm "traction on-chain" | `hackathon.md` chỉ yêu cầu app dùng được + URL đã deploy trên **devnet** + repo | `PM_AMM_CLUSTER=devnet\|mainnet`. Bản web (Expo web) để có URL deploy |
+| 8 | Resolver của app giữ authority + dispute | `market.authority` = creator; chỉ resolve tay sau `end_ts`; không có oracle/dispute on-chain | Thay bằng loại kèo có resolver riêng + đường huỷ (`docs/DECISIONS.md`); resolver keeper chốt theo Pyth hoặc đề xuất + dispute 24h off-chain |
+| 9 | Bounty chấm "traction on-chain" | `hackathon.md` chỉ yêu cầu app dùng được + URL đã deploy trên **devnet** + repo | Chủ dự án xác nhận bounty chấm traction on-chain thật → **mainnet** (`PM_AMM_CLUSTER=mainnet`), devnet chỉ để test. Bản web (Expo web) để có URL deploy |
 | 10 | Privy "session signer" | Tên hiện tại: **signers** (`useSigners().addSigners`); policy Solana không có hạn mức ngày/USD; `@privy-io/expo` cần dev build, không chạy web | Hạn mức $/lệnh và $/ngày do executor kiểm trước khi ký; policy Privy lo allowlist program + cấm chuyển ra ngoài. Web dùng `@privy-io/react-auth` |
 | 11 | Deposit: Unifold/Relay/deBridge | Unifold đóng docs; deBridge không có deposit address | **Relay deposit address** (crypto) + **Privy funding / MoonPay** (thẻ, Apple Pay) |
 

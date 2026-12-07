@@ -1,0 +1,275 @@
+{
+ "_fixture": {
+  "request": "GET /events?provider=bisonfi&includeMarkets=true&start=0&end=10",
+  "httpStatus": 200,
+  "capturedAt": "2026-12-07T02:58Z",
+  "note": "Untrimmed. The only 3 bisonfi events the API returned: BTC 15m rounds from 2026-06-10/11, still lifecycleStatus=resolving, result=null. No pricing object on Forecast markets."
+ },
+ "body": {
+  "data": [
+   {
+    "eventId": "BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH",
+    "isActive": true,
+    "isLive": false,
+    "category": "crypto",
+    "subcategory": "btc",
+    "tags": [
+     "crypto",
+     "15m"
+    ],
+    "metadata": {
+     "title": "Bitcoin Up/Down (15m)",
+     "isLive": false,
+     "series": "btc",
+     "eventId": "BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH",
+     "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+     "subtitle": "",
+     "closeTime": "2026-06-10T23:30:00.000Z"
+    },
+    "volumeUsd": "0",
+    "volume24hr": "0",
+    "beginAt": "1781133300",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "rulesPdf": "",
+    "markets": [
+     {
+      "provider": "bisonfi",
+      "marketId": "BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH-DOWN",
+      "status": "closed",
+      "lifecycleStatus": "resolving",
+      "tradable": false,
+      "result": null,
+      "marketResultPubkey": null,
+      "title": "Down",
+      "openTime": 1781133300,
+      "closeTime": 1781134200,
+      "isTeamMarket": true,
+      "marketOptions": [
+       {
+        "label": "Down",
+        "buyYes": true
+       }
+      ],
+      "outcomeSide": "down",
+      "sideLabel": "Down",
+      "rulesPrimary": "",
+      "rulesSecondary": "",
+      "resolveAt": null,
+      "imageUrl": null,
+      "outcomeMint": "BAyEWYVbPsi8n1prs9ZEjmUYpDhscHHUPkXrnczgPnuT",
+      "marketPda": "DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH",
+      "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "oracle": null
+     },
+     {
+      "provider": "bisonfi",
+      "marketId": "BISON-DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH-UP",
+      "status": "closed",
+      "lifecycleStatus": "resolving",
+      "tradable": false,
+      "result": null,
+      "marketResultPubkey": null,
+      "title": "Up",
+      "openTime": 1781133300,
+      "closeTime": 1781134200,
+      "isTeamMarket": true,
+      "marketOptions": [
+       {
+        "label": "Up",
+        "buyYes": true
+       }
+      ],
+      "outcomeSide": "up",
+      "sideLabel": "Up",
+      "rulesPrimary": "",
+      "rulesSecondary": "",
+      "resolveAt": null,
+      "imageUrl": null,
+      "outcomeMint": "6ffHXKCSV6vKCoPJcUCCg7tnGnWQad2PDANKKbChpPA1",
+      "marketPda": "DtrKKWUSnyVGWVNJs9GEyxwncnHMCKJLyazrA9dSityH",
+      "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "oracle": null
+     }
+    ],
+    "sportsMarketGroups": []
+   },
+   {
+    "eventId": "BISON-5xV8G8eUr3w2jfPx2L7zKf88b3Z5yQKY4FE8zMUjfdJr",
+    "isActive": true,
+    "isLive": false,
+    "category": "crypto",
+    "subcategory": "btc",
+    "tags": [
+     "crypto",
+     "15m"
+    ],
+    "metadata": {
+     "title": "Bitcoin Up/Down (15m)",
+     "isLive": false,
+     "series": "btc",
+     "eventId": "BISON-5xV8G8eUr3w2jfPx2L7zKf88b3Z5yQKY4FE8zMUjfdJr",
+     "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+     "subtitle": "",
+     "closeTime": "2026-06-11T01:45:00.000Z"
+    },
+    "volumeUsd": "0",
+    "volume24hr": "0",
+    "beginAt": "1781141400",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "rulesPdf": "",
+    "markets": [
+     {
+      "provider": "bisonfi",
+      "marketId": "BISON-5xV8G8eUr3w2jfPx2L7zKf88b3Z5yQKY4FE8zMUjfdJr-DOWN",
+      "status": "closed",
+      "lifecycleStatus": "resolving",
+      "tradable": false,
+      "result": null,
+      "marketResultPubkey": null,
+      "title": "Down",
+      "openTime": 1781141400,
+      "closeTime": 1781142300,
+      "isTeamMarket": true,
+      "marketOptions": [
+       {
+        "label": "Down",
+        "buyYes": true
+       }
+      ],
+      "outcomeSide": "down",
+      "sideLabel": "Down",
+      "rulesPrimary": "",
+      "rulesSecondary": "",
+      "resolveAt": null,
+      "imageUrl": null,
+      "outcomeMint": "EMiowi8cuTUK29tAmD8M4A77B25PrMbsYciJb9MBwQFz",
+      "marketPda": "5xV8G8eUr3w2jfPx2L7zKf88b3Z5yQKY4FE8zMUjfdJr",
+      "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "oracle": null
+     },
+     {
+      "provider": "bisonfi",
+      "marketId": "BISON-5xV8G8eUr3w2jfPx2L7zKf88b3Z5yQKY4FE8zMUjfdJr-UP",
+      "status": "closed",
+      "lifecycleStatus": "resolving",
+      "tradable": false,
+      "result": null,
+      "marketResultPubkey": null,
+      "title": "Up",
+      "openTime": 1781141400,
+      "closeTime": 1781142300,
+      "isTeamMarket": true,
+      "marketOptions": [
+       {
+        "label": "Up",
+        "buyYes": true
+       }
+      ],
+      "outcomeSide": "up",
+      "sideLabel": "Up",
+      "rulesPrimary": "",
+      "rulesSecondary": "",
+      "resolveAt": null,
+      "imageUrl": null,
+      "outcomeMint": "BJzRA8K2k4VxkjKcXbXDSiAMaNQ1fzKwqsqzez6Y2JSR",
+      "marketPda": "5xV8G8eUr3w2jfPx2L7zKf88b3Z5yQKY4FE8zMUjfdJr",
+      "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "oracle": null
+     }
+    ],
+    "sportsMarketGroups": []
+   },
+   {
+    "eventId": "BISON-5uTeTxta4gMZqsUYiy1XWbmG6wQQurpsnLZnd5vvWkCh",
+    "isActive": true,
+    "isLive": false,
+    "category": "crypto",
+    "subcategory": "btc",
+    "tags": [
+     "crypto",
+     "15m"
+    ],
+    "metadata": {
+     "title": "Bitcoin Up/Down (15m)",
+     "isLive": false,
+     "series": "btc",
+     "eventId": "BISON-5uTeTxta4gMZqsUYiy1XWbmG6wQQurpsnLZnd5vvWkCh",
+     "imageUrl": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+     "subtitle": "",
+     "closeTime": "2026-06-11T00:15:00.000Z"
+    },
+    "volumeUsd": "0",
+    "volume24hr": "0",
+    "beginAt": "1781136000",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "rulesPdf": "",
+    "markets": [
+     {
+      "provider": "bisonfi",
+      "marketId": "BISON-5uTeTxta4gMZqsUYiy1XWbmG6wQQurpsnLZnd5vvWkCh-DOWN",
+      "status": "closed",
+      "lifecycleStatus": "resolving",
+      "tradable": false,
+      "result": null,
+      "marketResultPubkey": null,
+      "title": "Down",
+      "openTime": 1781136000,
+      "closeTime": 1781136900,
+      "isTeamMarket": true,
+      "marketOptions": [
+       {
+        "label": "Down",
+        "buyYes": true
+       }
+      ],
+      "outcomeSide": "down",
+      "sideLabel": "Down",
+      "rulesPrimary": "",
+      "rulesSecondary": "",
+      "resolveAt": null,
+      "imageUrl": null,
+      "outcomeMint": "GdEUy8oXJi4pAQQqc7kcpbJWBwMMyFU4teKLmUtemNKb",
+      "marketPda": "5uTeTxta4gMZqsUYiy1XWbmG6wQQurpsnLZnd5vvWkCh",
+      "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "oracle": null
+     },
+     {
+      "provider": "bisonfi",
+      "marketId": "BISON-5uTeTxta4gMZqsUYiy1XWbmG6wQQurpsnLZnd5vvWkCh-UP",
+      "status": "closed",
+      "lifecycleStatus": "resolving",
+      "tradable": false,
+      "result": null,
+      "marketResultPubkey": null,
+      "title": "Up",
+      "openTime": 1781136000,
+      "closeTime": 1781136900,
+      "isTeamMarket": true,
+      "marketOptions": [
+       {
+        "label": "Up",
+        "buyYes": true
+       }
+      ],
+      "outcomeSide": "up",
+      "sideLabel": "Up",
+      "rulesPrimary": "",
+      "rulesSecondary": "",
+      "resolveAt": null,
+      "imageUrl": null,
+      "outcomeMint": "6RBH26WNiD7mqqmbFzMuUwd3TgKGcWfkX5j6MEa656wp",
+      "marketPda": "5uTeTxta4gMZqsUYiy1XWbmG6wQQurpsnLZnd5vvWkCh",
+      "outcomeTokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "oracle": null
+     }
+    ],
+    "sportsMarketGroups": []
+   }
+  ],
+  "pagination": {
+   "start": 0,
+   "end": 3,
+   "hasNext": false
+  }
+ }
+}

@@ -1,12 +1,14 @@
 import type { VenueAdapter, VenueId } from "@forefi/shared-types";
 import { Redis } from "ioredis";
 import { loadAdapters } from "./adapters.js";
+import { forefiAuthorities, forefiOnly } from "./forefi.js";
 import { createPool } from "./db.js";
 import { loadRootEnv, readConfig } from "./env.js";
+import { startHealthServer } from "./health.js";
 import { createLogger, errMsg } from "./log.js";
 import { createLiteLlm, Matcher } from "./matcher.js";
 import type { Publisher } from "./prices.js";
-import { syncVenue } from "./sync.js";
+import { refreshRounds, syncVenue } from "./sync.js";
 import { createTracked, every, runVenueWorker } from "./worker.js";
 
 /**
@@ -31,12 +33,14 @@ async function main(): Promise<void> {
   const pub: Publisher | null = redis;
 
   const all = await loadAdapters();
+  // Crew = Forefi markets only (docs/DECISIONS.md D4): pm_amm listings are filtered to our authorities + registered markets.
+  const authorities = forefiAuthorities();
   const enabled = await db.query<{ id: string }>("select id from venues where enabled");
   const on = new Set(enabled.rows.map((r) => r.id));
   const only = args.get("venue");
   const adapters = (Object.entries(all) as [VenueId, VenueAdapter][])
     .filter(([id, a]) => a && on.has(id) && (!only || only === id))
-    .map(([, a]) => a);
+    .map(([, a]) => forefiOnly(a, db, authorities));
   log.info("indexer starting", { venues: adapters.map((a) => a.id), fullSyncMinutes: cfg.fullSyncMinutes });
 
   const stop = new AbortController();
@@ -54,9 +58,13 @@ async function main(): Promise<void> {
       }
     } else if (args.has("once")) {
       for (const a of adapters) {
-        await syncVenue(db, a, { signal: stop.signal, log, recheckLimit: cfg.recheckLimit, pricePointMinMs: cfg.pricePointMinutes * 60_000 });
+        const o = { signal: stop.signal, log, recheckLimit: cfg.recheckLimit, pricePointMinMs: cfg.pricePointMinutes * 60_000 };
+        if (a.lanes?.includes("rounds")) log.info("rounds", { ...(await refreshRounds(db, a, { ...o, recheckLimit: cfg.roundsRecheckLimit })) });
+        await syncVenue(db, a, o);
       }
     } else {
+      // Container healthcheck (docs/DEPLOY.md): DB, Redis, last loop pass. Stale after 3 full-sync periods.
+      startHealthServer({ service: "indexer", port: Number(process.env.INDEXER_HEALTH_PORT ?? 8793), db, redis, staleMs: Math.max(15, cfg.fullSyncMinutes * 3) * 60_000 });
       const llm = createLiteLlm({ url: cfg.litellmUrl, key: cfg.litellmKey, model: cfg.litellmModel });
       if (!llm) log.info("LITELLM_URL not set: matcher is off, no markets will be grouped");
       const matcher = new Matcher(db, llm, { log });

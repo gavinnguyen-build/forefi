@@ -1,6 +1,6 @@
 /**
  * Venue registry. Every venue is reached through VenueAdapter and nowhere else
- * (CLAUDE.md #3). DFlow has no adapter: its Kalshi product was sunset (SPEC §19.1).
+ * (CLAUDE.md #3). Kalshi data may not be used in any form (SPEC §0.12).
  */
 import type { VenueAdapter, VenueId } from "@forefi/shared-types";
 import { createJupiterAdapter } from "./jupiter/index.js";
@@ -11,7 +11,10 @@ export interface VenueEnv {
   SOLANA_RPC_URL?: string;
   SOLANA_DEVNET_RPC_URL?: string;
   PM_AMM_CLUSTER?: string;
+  JUP_API_KEY?: string;
+  /** Older name of JUP_API_KEY. */
   JUPITER_API_KEY?: string;
+  JUP_RPS?: string;
   WORLD_API_KEY?: string;
 }
 

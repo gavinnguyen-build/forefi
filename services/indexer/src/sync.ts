@@ -1,4 +1,5 @@
-import type { NormalizedEvent, NormalizedMarket, VenueAdapter, VenueId } from "@forefi/shared-types";
+import { createHash } from "node:crypto";
+import type { ListLane, NormalizedEvent, NormalizedMarket, VenueAdapter, VenueId } from "@forefi/shared-types";
 import { type Db, type Queryable, toJson, withTx } from "./db.js";
 import { errMsg, type Logger, silentLogger } from "./log.js";
 
@@ -12,6 +13,10 @@ export interface SyncOptions {
   recheckLimit?: number;
   signal?: AbortSignal;
   log?: Logger;
+  /** Skips rewriting events that come back unchanged (shared across passes of one worker). */
+  cache?: EventCache;
+  /** Writes per-source coverage while the pass runs. */
+  coverage?: CoverageWriter;
 }
 
 export interface SyncResult {
@@ -23,6 +28,8 @@ export interface SyncResult {
   closed: number;
   /** false when the listing stopped early; nothing is closed in that case. */
   complete: boolean;
+  /** Listed again with no change: only `updated_at` was bumped. */
+  unchanged?: number;
   coverage?: CoverageRow;
 }
 
@@ -37,6 +44,136 @@ const DEFAULT_BATCH = 50;
 export const DEFAULT_PRICE_POINT_MS = 5 * 60_000;
 
 const s = (v: bigint | undefined): string | null => (v === undefined ? null : v.toString());
+
+/** `events.provider` when the adapter does not say: one book per venue except Jupiter. */
+const DEFAULT_PROVIDER: Record<VenueId, string> = { jupiter: "polymarket", pm_amm: "crew", world: "world" };
+
+export function eventProvider(venue: VenueId, e: NormalizedEvent): string {
+  if (e.provider) return e.provider;
+  const fromMeta = e.meta?.provider;
+  if (typeof fromMeta === "string" && fromMeta) return fromMeta;
+  return DEFAULT_PROVIDER[venue] ?? "";
+}
+
+/** Kalshi data may not be used in any form (SPEC §0.12): never stored, whatever an adapter yields. */
+const FORBIDDEN_PROVIDERS = new Set(["kalshi"]);
+
+/** The event without markets of a forbidden provider; null when nothing is left. */
+export function dropForbidden(venue: VenueId, e: NormalizedEvent): NormalizedEvent | null {
+  if (FORBIDDEN_PROVIDERS.has(eventProvider(venue, e).toLowerCase())) return null;
+  const markets = e.markets.filter((m) => !(typeof m.meta?.provider === "string" && FORBIDDEN_PROVIDERS.has(m.meta.provider.toLowerCase())));
+  if (markets.length === 0 && e.markets.length > 0) return null;
+  return markets.length === e.markets.length ? e : { ...e, markets };
+}
+
+/** `coverage_snapshots.by_source` keys: the app's MarketSource names (bisonfi = Jupiter Forecast). */
+const SOURCE_KEY: Record<string, string> = { polymarket: "polymarket", bisonfi: "forecast", crew: "crew", world: "world" };
+
+/**
+ * Remembers a digest of every event as last written, so a listing that returns the same
+ * event again only bumps `updated_at` (which is what marks it "still listed") instead of
+ * rewriting the event, its markets and its price points.
+ */
+export class EventCache {
+  private readonly seen = new Map<string, string>();
+  constructor(private readonly max = 50_000) {}
+
+  static digest(e: NormalizedEvent): string {
+    const { cursor: _c, ...meta } = e.meta ?? {};
+    return createHash("sha1").update(toJson({ ...e, meta })).digest("base64");
+  }
+  unchanged(e: NormalizedEvent): boolean {
+    return this.seen.get(`${e.venue}:${e.venueEventId}`) === EventCache.digest(e);
+  }
+  remember(events: NormalizedEvent[]): void {
+    for (const e of events) {
+      const k = `${e.venue}:${e.venueEventId}`;
+      this.seen.delete(k);
+      this.seen.set(k, EventCache.digest(e));
+    }
+    // Oldest first out (Map keeps insertion order).
+    for (const k of this.seen.keys()) {
+      if (this.seen.size <= this.max) break;
+      this.seen.delete(k);
+    }
+  }
+  forget(venue: VenueId, venueEventId: string): void {
+    this.seen.delete(`${venue}:${venueEventId}`);
+  }
+}
+
+/** Bumps `updated_at` of events listed again without any change. */
+async function touchEvents(db: Queryable, venue: VenueId, ids: string[], now: Date): Promise<void> {
+  if (ids.length === 0) return;
+  await db.query(`update events set updated_at = $3 where venue_id = $1 and venue_event_id = any($2::text[])`, [venue, ids, now]);
+}
+
+/**
+ * Upserts what changed and touches what did not. Events written are remembered in `cache`.
+ */
+async function writeBatch(db: Db, venue: VenueId, batch: NormalizedEvent[], now: Date, ppMs: number, cache?: EventCache): Promise<{ events: number; markets: number; pricePoints: number; unchanged: number }> {
+  const changed = cache ? batch.filter((e) => !cache.unchanged(e)) : batch;
+  const same = cache ? batch.filter((e) => cache.unchanged(e)).map((e) => e.venueEventId) : [];
+  const r = changed.length > 0 ? await upsertEvents(db, venue, changed, now, ppMs) : { events: 0, markets: 0, pricePoints: 0 };
+  await touchEvents(db, venue, same, now);
+  cache?.remember(changed);
+  return { ...r, unchanged: same.length };
+}
+
+export interface SourceCount {
+  markets: number;
+  updatedAt: string | null;
+}
+
+/** Open markets per source of one venue, with the newest write time. */
+export async function countBySource(db: Queryable, venue: VenueId): Promise<Record<string, SourceCount>> {
+  const r = await db.query<{ provider: string; markets: bigint; updated_at: Date | null }>(
+    `select e.provider, count(m.id) as markets, max(m.updated_at) as updated_at
+       from markets m join events e on e.id = m.event_id
+      where m.venue_id = $1 and m.status = 'open'
+      group by e.provider`,
+    [venue],
+  );
+  const out: Record<string, SourceCount> = {};
+  for (const row of r.rows) {
+    const key = SOURCE_KEY[row.provider] ?? (row.provider || venue);
+    const prev = out[key];
+    const updatedAt = row.updated_at ? row.updated_at.toISOString() : null;
+    out[key] = {
+      markets: (prev?.markets ?? 0) + Number(row.markets),
+      updatedAt: prev?.updatedAt && (!updatedAt || prev.updatedAt > updatedAt) ? prev.updatedAt : updatedAt,
+    };
+  }
+  return out;
+}
+
+/**
+ * Writes `coverage_snapshots` rows with `by_source` while a sync is still running, at most
+ * once per `minIntervalMs` per venue (forced writes ignore the interval), so coverage grows
+ * chunk by chunk instead of appearing only after a full pass.
+ */
+export class CoverageWriter {
+  private readonly last = new Map<VenueId, number>();
+  constructor(
+    private readonly minIntervalMs = 30_000,
+    private readonly clock: () => number = Date.now,
+  ) {}
+
+  async maybeWrite(db: Queryable, venue: VenueId, now: Date, opts: { force?: boolean; totals?: CoverageRow } = {}): Promise<boolean> {
+    const t = this.clock();
+    if (!opts.force && t - (this.last.get(venue) ?? -Infinity) < this.minIntervalMs) return false;
+    this.last.set(venue, t);
+    const bySource = await countBySource(db, venue);
+    const indexed = Object.values(bySource).reduce((n, x) => n + x.markets, 0);
+    const c = opts.totals;
+    await db.query(
+      `insert into coverage_snapshots (venue_id, total_active, indexed, volume_total_micros, volume_indexed_micros, by_source, ts)
+       values ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+      [venue, c?.totalActive ?? indexed, c?.indexed ?? indexed, (c?.volumeTotal ?? 0n).toString(), (c?.volumeIndexed ?? 0n).toString(), toJson(bySource), now],
+    );
+    return true;
+  }
+}
 
 function sumMarkets(markets: NormalizedMarket[], pick: (m: NormalizedMarket) => bigint | undefined): bigint {
   let t = 0n;
@@ -64,6 +201,8 @@ export async function upsertEvents(
 
   const eventRows = list.map((e) => ({
     venue_event_id: e.venueEventId,
+    provider: eventProvider(venue, e),
+    round: e.round ?? null,
     title: e.title,
     category: (e.category || "other").toLowerCase(),
     image_url: e.imageUrl ?? null,
@@ -79,15 +218,17 @@ export async function upsertEvents(
 
   return withTx(db, async (tx) => {
     const ev = await tx.query<{ id: string; venue_event_id: string; is_multi: boolean }>(
-      `insert into events (venue_id, venue_event_id, title, category, image_url, rules, resolution_source,
+      `insert into events (venue_id, venue_event_id, provider, round, title, category, image_url, rules, resolution_source,
                            close_time, status, is_multi, volume_24h_micros, volume_micros, meta, updated_at)
-       select $1, r.venue_event_id, r.title, r.category, r.image_url, r.rules, r.resolution_source,
+       select $1, r.venue_event_id, coalesce(r.provider, ''), r.round, r.title, r.category, r.image_url, r.rules, r.resolution_source,
               r.close_time::timestamptz, r.status, r.is_multi, r.volume_24h::bigint, r.volume::bigint,
               coalesce(r.meta, '{}'::jsonb), $3
          from jsonb_to_recordset($2::jsonb) as r(
-              venue_event_id text, title text, category text, image_url text, rules text, resolution_source text,
+              venue_event_id text, provider text, round jsonb, title text, category text, image_url text, rules text, resolution_source text,
               close_time text, status text, is_multi boolean, volume_24h text, volume text, meta jsonb)
        on conflict (venue_id, venue_event_id) do update set
+         provider          = case when excluded.provider <> '' then excluded.provider else events.provider end,
+         round             = coalesce(excluded.round, events.round),
          -- crew markets: the creator's wording (written by the API) wins over the 64-byte on-chain name
          title             = case when events.creator_user_id is not null then events.title else excluded.title end,
          category          = case when events.creator_user_id is not null then events.category else excluded.category end,
@@ -259,10 +400,11 @@ export async function snapshotCoverage(db: Queryable, adapter: VenueAdapter, now
       log.warn("countActive failed; coverage falls back to indexed", { venue: adapter.id, error: errMsg(e) });
     }
   }
+  const bySource = await countBySource(db, adapter.id);
   await db.query(
-    `insert into coverage_snapshots (venue_id, total_active, indexed, volume_total_micros, volume_indexed_micros, ts)
-     values ($1, $2, $3, $4, $5, $6)`,
-    [adapter.id, totalActive, indexed, volumeTotal.toString(), volumeIndexed.toString(), now],
+    `insert into coverage_snapshots (venue_id, total_active, indexed, volume_total_micros, volume_indexed_micros, by_source, ts)
+     values ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+    [adapter.id, totalActive, indexed, volumeTotal.toString(), volumeIndexed.toString(), toJson(bySource), now],
   );
   return { totalActive, indexed, volumeTotal, volumeIndexed };
 }
@@ -270,7 +412,8 @@ export async function snapshotCoverage(db: Queryable, adapter: VenueAdapter, now
 /**
  * Events that left the venue's active list. Those somebody holds are re-read
  * first (the redeem keeper needs their result), then the rest, up to `limit`.
- * Whatever is still stale afterwards is marked closed.
+ * Whatever is still stale afterwards is marked closed. Short rounds (`round`
+ * set) are not in the full listing: refreshRounds owns them.
  */
 async function reconcileDisappeared(
   db: Db,
@@ -280,11 +423,12 @@ async function reconcileDisappeared(
   limit: number,
   pricePointMinMs: number,
   log: Logger,
+  cache?: EventCache,
 ): Promise<{ rechecked: number; closed: number }> {
   const cand = await db.query<{ id: string; venue_event_id: string }>(
     `select e.id, e.venue_event_id
        from events e
-      where e.venue_id = $1 and e.updated_at < $2
+      where e.venue_id = $1 and e.updated_at < $2 and e.round is null
         and (e.status = 'open'
              or (e.status = 'closed' and exists (
                    select 1 from markets m join positions p on p.market_id = m.id
@@ -301,19 +445,24 @@ async function reconcileDisappeared(
     try {
       const fresh = await adapter.getEvent(c.venue_event_id);
       rechecked++;
-      if (fresh) await upsertEvents(db, adapter.id, [fresh], now(), pricePointMinMs);
+      if (fresh) {
+        await upsertEvents(db, adapter.id, [fresh], now(), pricePointMinMs);
+        cache?.remember([fresh]);
+      }
     } catch (e) {
       log.warn("getEvent failed during recheck", { venue: adapter.id, event: c.venue_event_id, error: errMsg(e) });
     }
   }
 
   const closed = await withTx(db, async (tx) => {
-    const r = await tx.query<{ id: string }>(
+    const r = await tx.query<{ id: string; venue_event_id: string }>(
       `update events set status = 'closed', updated_at = $3
-        where venue_id = $1 and status = 'open' and updated_at < $2 returning id`,
+        where venue_id = $1 and status = 'open' and updated_at < $2 and round is null returning id, venue_event_id`,
       [adapter.id, startedAt, now()],
     );
     const ids = r.rows.map((x) => x.id);
+    // Closed here, not by a listing: the next listing must rewrite it if it comes back.
+    for (const x of r.rows) cache?.forget(adapter.id, x.venue_event_id);
     if (ids.length > 0) {
       await tx.query(`update markets set status = 'closed', updated_at = $2 where event_id = any($1::uuid[]) and status = 'open'`, [
         ids,
@@ -338,18 +487,23 @@ export async function syncVenue(db: Db, adapter: VenueAdapter, opts: SyncOptions
   let batch: NormalizedEvent[] = [];
   const flush = async (): Promise<void> => {
     if (batch.length === 0) return;
-    const r = await upsertEvents(db, adapter.id, batch, now(), ppMs);
+    const r = await writeBatch(db, adapter.id, batch, now(), ppMs, opts.cache);
     out.events += r.events;
     out.markets += r.markets;
     out.pricePoints += r.pricePoints;
+    out.unchanged = (out.unchanged ?? 0) + r.unchanged;
     batch = [];
+    // Coverage grows chunk by chunk (throttled), not only after a full pass.
+    await opts.coverage?.maybeWrite(db, adapter.id, now()).catch((e: unknown) => log.warn("coverage write failed", { venue: adapter.id, error: errMsg(e) }));
   };
 
   try {
-    for await (const ev of adapter.listEvents({ signal: opts.signal })) {
+    for await (const raw of adapter.listEvents({ signal: opts.signal })) {
       if (opts.signal?.aborted) break;
-      if (ev.venue !== adapter.id || seen.has(ev.venueEventId)) continue;
-      seen.add(ev.venueEventId);
+      if (raw.venue !== adapter.id || seen.has(raw.venueEventId)) continue;
+      seen.add(raw.venueEventId);
+      const ev = dropForbidden(adapter.id, raw);
+      if (!ev) continue;
       batch.push(ev);
       if (batch.length >= batchSize) await flush();
     }
@@ -363,7 +517,7 @@ export async function syncVenue(db: Db, adapter: VenueAdapter, opts: SyncOptions
   }
 
   if (out.complete) {
-    const r = await reconcileDisappeared(db, adapter, startedAt, now, opts.recheckLimit ?? 20, ppMs, log);
+    const r = await reconcileDisappeared(db, adapter, startedAt, now, opts.recheckLimit ?? 20, ppMs, log, opts.cache);
     out.rechecked = r.rechecked;
     out.closed = r.closed;
     await refreshPrevPrices(db, adapter.id, now());
@@ -371,4 +525,110 @@ export async function syncVenue(db: Db, adapter: VenueAdapter, opts: SyncOptions
   }
   log.info("sync done", { ...out });
   return out;
+}
+
+export interface LaneResult {
+  venue: VenueId;
+  lane: ListLane;
+  listed: number;
+  events: number;
+  unchanged: number;
+}
+
+/**
+ * One pass over a prioritised lane (hot / new / rounds): upsert what changed, touch the
+ * rest. Never closes anything — a lane is a slice of the catalogue, not all of it.
+ */
+export async function syncLane(db: Db, adapter: VenueAdapter, lane: ListLane, opts: SyncOptions = {}): Promise<LaneResult> {
+  const now = opts.now ?? (() => new Date());
+  const ppMs = opts.pricePointMinMs ?? DEFAULT_PRICE_POINT_MS;
+  const out: LaneResult = { venue: adapter.id, lane, listed: 0, events: 0, unchanged: 0 };
+  const byId = new Map<string, NormalizedEvent>();
+  for await (const raw of adapter.listEvents({ lane, signal: opts.signal })) {
+    if (opts.signal?.aborted) break;
+    if (raw.venue !== adapter.id) continue;
+    const ev = dropForbidden(adapter.id, raw);
+    if (ev) byId.set(ev.venueEventId, ev);
+  }
+  const list = [...byId.values()];
+  out.listed = list.length;
+  for (let i = 0; i < list.length; i += DEFAULT_BATCH) {
+    const r = await writeBatch(db, adapter.id, list.slice(i, i + DEFAULT_BATCH), now(), ppMs, opts.cache);
+    out.events += r.events;
+    out.unchanged += r.unchanged;
+  }
+  return out;
+}
+
+export interface RoundsResult extends LaneResult {
+  /** Open rounds past their close time, marked closed without waiting for the venue. */
+  expired: number;
+  /** Rounds re-read one by one (overdue, or closed and still waiting for a result). */
+  rechecked: number;
+}
+
+/**
+ * Short up/down rounds (Jupiter Forecast) live 5–15 minutes, so they get their own fast
+ * loop: (1) list live rounds; (2) close every open round whose close time has passed (no
+ * request needed: trading stops at close); (3) re-read held rounds still without a result so
+ * the settle keeper and the win/loss screens see it promptly (capped by `recheckLimit`).
+ */
+export async function refreshRounds(db: Db, adapter: VenueAdapter, opts: SyncOptions & { graceMs?: number } = {}): Promise<RoundsResult> {
+  const now = opts.now ?? (() => new Date());
+  const log = opts.log ?? silentLogger;
+  const ppMs = opts.pricePointMinMs ?? DEFAULT_PRICE_POINT_MS;
+  const limit = opts.recheckLimit ?? 3;
+  let lane: LaneResult = { venue: adapter.id, lane: "rounds", listed: 0, events: 0, unchanged: 0 };
+  try {
+    lane = await syncLane(db, adapter, "rounds", opts);
+  } catch (e) {
+    if (!opts.signal?.aborted) log.warn("rounds listing failed", { venue: adapter.id, error: errMsg(e) });
+  }
+
+  const expired = await withTx(db, async (tx) => {
+    const r = await tx.query<{ id: string; venue_event_id: string }>(
+      `update events set status = 'closed', updated_at = $2
+        where venue_id = $1 and round is not null and status = 'open'
+          and close_time <= $2::timestamptz - ($3::bigint * interval '1 millisecond')
+        returning id, venue_event_id`,
+      [adapter.id, now(), String(opts.graceMs ?? 0)],
+    );
+    const ids = r.rows.map((x) => x.id);
+    if (ids.length > 0) {
+      await tx.query(`update markets set status = 'closed', updated_at = $2 where event_id = any($1::uuid[]) and status = 'open'`, [ids, now()]);
+    }
+    for (const x of r.rows) opts.cache?.forget(adapter.id, x.venue_event_id);
+    return ids.length;
+  });
+
+  // Closed, no result yet, and somebody holds it (only then does a result matter: settlement,
+  // win/loss screen). Least recently re-read first, so a round the venue leaves "resolving" for
+  // long cannot starve the others; `limit` caps the requests per cycle.
+  const due = await db.query<{ venue_event_id: string }>(
+    `select e.venue_event_id
+       from events e
+      where e.venue_id = $1 and e.round is not null and e.status = 'closed'
+        and exists (select 1 from markets m join positions p on p.market_id = m.id where m.event_id = e.id and p.shares > 0)
+      order by e.updated_at asc
+      limit $2`,
+    [adapter.id, limit],
+  );
+  let rechecked = 0;
+  for (const row of due.rows) {
+    if (opts.signal?.aborted) break;
+    try {
+      const fresh = await adapter.getEvent(row.venue_event_id);
+      rechecked++;
+      if (fresh) {
+        await upsertEvents(db, adapter.id, [fresh], now(), ppMs);
+        opts.cache?.remember([fresh]);
+      } else {
+        await touchEvents(db, adapter.id, [row.venue_event_id], now()); // rotate to the back
+      }
+    } catch (e) {
+      log.warn("round recheck failed", { venue: adapter.id, event: row.venue_event_id, error: errMsg(e) });
+    }
+  }
+  await opts.coverage?.maybeWrite(db, adapter.id, now()).catch((e: unknown) => log.warn("coverage write failed", { venue: adapter.id, error: errMsg(e) }));
+  return { ...lane, expired, rechecked };
 }
