@@ -1,20 +1,26 @@
 /** 02 Add money — design/Deposit.dc.html */
 import React from "react";
-import { ScrollView, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import type { DepositIntent, DepositMethod } from "@forefi/shared-types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { refreshMoney } from "@/lib/queries";
+import { toMicros } from "@/lib/format";
 import { Btn, Chip, Header, Screen, Txt, goBack, useBottomPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
+import { Keypad, Sheet, applyKey } from "@/ui/trade";
 import { C } from "@/ui/theme";
 import { CryptoDepositSheet, useDepositStatus } from "@/features/money/CryptoDepositSheet";
 import { Gradient, MethodRow, Tile, errText } from "@/features/money/parts";
-import { dollarsToMicros } from "@/features/start/limits";
 
-const AMOUNTS = [25, 50, 100, 250] as const;
+const AMOUNTS = ["50", "100", "200"] as const;
+/** Bounds for a typed amount, in dollars. */
+const MIN_USD = 5n;
+const MAX_USD = 10_000n;
+
+const dollarsLabel = (amount: string) => `$${amount.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 
 export default function Deposit() {
   const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
@@ -22,7 +28,18 @@ export default function Deposit() {
   const auth = useAuth();
   const bottom = useBottomPad(30);
 
-  const [amount, setAmount] = React.useState<number>(100);
+  const [amount, setAmount] = React.useState<string>("100");
+  /** The "Custom" chip is on: the amount was typed on the keypad. */
+  const [custom, setCustom] = React.useState(false);
+  const [keypad, setKeypad] = React.useState(false);
+  /** The first key after opening the keypad replaces the amount instead of appending to it. */
+  const fresh = React.useRef(false);
+  const openKeypad = () => {
+    setCustom(true);
+    setError(null);
+    fresh.current = true;
+    setKeypad(true);
+  };
   const [method, setMethod] = React.useState<DepositMethod>("apple_pay");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -60,7 +77,11 @@ export default function Deposit() {
     }
   }, [payState, finish]);
 
-  const dollars = `$${amount}`;
+  const dollars = dollarsLabel(amount);
+  const micros = BigInt(toMicros(amount));
+  const tooSmall = micros < MIN_USD * 1_000_000n;
+  const tooBig = micros > MAX_USD * 1_000_000n;
+  const bounds = tooSmall ? `Minimum $${MIN_USD}` : tooBig ? `Maximum $${MAX_USD.toLocaleString("en-US")}` : null;
   const label = method === "apple_pay" ? `Pay ${dollars} with Apple Pay` : method === "card" ? `Pay ${dollars} with card` : `Add ${dollars} with crypto`;
 
   const pay = async () => {
@@ -68,7 +89,8 @@ export default function Deposit() {
     setPaying(null);
     setBusy(true);
     try {
-      const intent = await api.depositIntent(method, dollarsToMicros(amount));
+      if (bounds) return openKeypad();
+      const intent = await api.depositIntent(method, micros.toString());
       if (method === "crypto") {
         if (!intent.address) throw new Error("no address");
         setCrypto(intent);
@@ -89,18 +111,38 @@ export default function Deposit() {
     <Screen>
       <Header title="Add money" onBack={back} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: 20, paddingBottom: bottom, gap: 18 }} keyboardShouldPersistTaps="handled">
-        <View style={{ paddingTop: 28, paddingBottom: 8, alignItems: "center", gap: 6 }}>
-          <Txt w="display" s={64} lh={1} style={{ letterSpacing: -1 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Amount, ${dollars}`}
+          accessibilityHint="Type another amount"
+          onPress={openKeypad}
+          style={{ paddingTop: 28, paddingBottom: 8, alignItems: "center", gap: 6 }}
+        >
+          <Txt w="display" s={64} lh={1} c={micros > 0n ? C.text : C.faint} style={{ letterSpacing: -1 }}>
             {dollars}
           </Txt>
-          <Txt s={14} c={error ? C.noText : C.muted} center accessibilityLiveRegion="polite">
-            {error ?? (paying ? "Waiting for your payment…" : "Arrives in seconds")}
+          <Txt s={14} c={error || bounds ? C.noText : C.muted} center accessibilityLiveRegion="polite">
+            {error ?? bounds ?? (paying ? "Waiting for your payment…" : "Arrives in seconds")}
           </Txt>
-        </View>
+        </Pressable>
         <View style={{ flexDirection: "row", gap: 8 }}>
           {AMOUNTS.map((a) => (
-            <Chip key={a} label={`$${a}`} selected={a === amount} onPress={() => setAmount(a)} />
+            <Chip
+              key={a}
+              label={`$${a}`}
+              selected={!custom && a === amount}
+              onPress={() => {
+                setCustom(false);
+                setError(null);
+                setAmount(a);
+              }}
+            />
           ))}
+          <Chip
+            label="Custom"
+            selected={custom}
+            onPress={openKeypad}
+          />
         </View>
         <View accessibilityRole="radiogroup" style={{ backgroundColor: C.card, borderRadius: 20 }}>
           <MethodRow
@@ -127,10 +169,31 @@ export default function Deposit() {
         </View>
         <View style={{ flex: 1 }} />
         <View style={{ gap: 12 }}>
-          <Btn label={label} kind="light" h={58} bold loading={busy} onPress={() => void pay()} />
+          <Btn label={label} kind="light" h={58} bold loading={busy} disabled={!!bounds} onPress={() => void pay()} />
           {starting ? <Btn label="Skip" kind="text" h={48} r={16} fs={15} disabled={busy} onPress={next} /> : null}
         </View>
       </ScrollView>
+      <Modal visible={keypad} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setKeypad(false)}>
+        <Sheet onDismiss={() => setKeypad(false)}>
+          <View style={{ alignItems: "center", gap: 6, paddingTop: 6 }}>
+            <Txt w="display" s={52} lh={1} c={micros > 0n ? C.text : C.faint} style={{ letterSpacing: -1 }}>
+              {dollars}
+            </Txt>
+            <Txt s={14} c={bounds ? C.noText : C.muted}>
+              {bounds ?? "Arrives in seconds"}
+            </Txt>
+          </View>
+          <Keypad
+            onKey={(k) => {
+              setError(null);
+              const start = fresh.current && k !== "del" ? "0" : null;
+              fresh.current = false;
+              setAmount((a) => applyKey(start ?? a, k));
+            }}
+          />
+          <Btn label="Done" disabled={!!bounds} onPress={() => setKeypad(false)} />
+        </Sheet>
+      </Modal>
       <CryptoDepositSheet intent={crypto} amountLabel={dollars} onClose={() => setCrypto(null)} onDone={finish} />
     </Screen>
   );

@@ -1,6 +1,6 @@
 /** Pieces shared by the social screens (19–22, 28–30): stat tiles, list rows, form bits, crew-market lookup. */
 import React from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import type { ActivityRow, EventDetail, MadeRow, Order, Profile } from "@forefi/shared-types";
 import { api, ApiError, newIdempotencyKey } from "@/lib/api";
@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { K, refreshMoney, useEvent, useMe, useUser } from "@/lib/queries";
 import { pct, relDay, usd, usdCompact } from "@/lib/format";
 import { C, F } from "@/ui/theme";
-import { Btn, Fi, Txt, hair, useBottomPad } from "@/ui/kit";
+import { AvatarFace, Btn, Fi, Txt, hair, useBottomPad } from "@/ui/kit";
 import { MarketIcon } from "@/ui/market";
 
 /** Other groups' routes are plain path strings (typed routes are off). */
@@ -212,11 +212,11 @@ export function Muted({ children }: { children: string }) {
   );
 }
 
-/** Plain colour circle (leaderboard rows, challenge chips) — the canvas draws these without a letter. */
-export function Dot({ user, size }: { user: { avatarColor: string; avatarUrl?: string | null }; size: number }) {
+/** Small avatar circle without a letter (leaderboard rows, challenge chips): uploaded photo or the generated fox. */
+export function Dot({ user, size }: { user: { id?: string; handle?: string; avatarColor: string; avatarUrl?: string | null }; size: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: user.avatarColor, overflow: "hidden" }}>
-      {user.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={{ width: size, height: size }} /> : null}
+      <AvatarFace user={{ ...user, handle: user.handle ?? "" }} size={size} />
     </View>
   );
 }

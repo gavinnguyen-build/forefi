@@ -69,7 +69,7 @@ export function MarketMulti({ event }: { event: EventDetail }) {
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 16, gap: 16 }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <MarketIcon imageUrl={event.imageUrl} category={event.category} size={60} r={15} />
+          <MarketIcon imageUrl={event.imageUrl} category={event.category} size={60} r={15} scene={event.crew ? event.id : null} />
           <Txt w="display" s={24} lh={1.15} accessibilityRole="header" style={{ flex: 1 }}>
             {event.title}
           </Txt>

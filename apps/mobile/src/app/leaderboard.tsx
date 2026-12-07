@@ -1,11 +1,11 @@
 /** 22 Leaderboard. */
 import React from "react";
-import { Image, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import type { LeaderRow, Leaderboard } from "@forefi/shared-types";
 import { useLeaderboard } from "@/lib/queries";
 import { count, usdCompact } from "@/lib/format";
 import { C } from "@/ui/theme";
-import { Avatar, Header, Screen, SkeletonRow, Txt, hair, useBottomPad } from "@/ui/kit";
+import { Avatar, AvatarFace, Header, Screen, SkeletonRow, Txt, hair, useBottomPad } from "@/ui/kit";
 import { Dot, Muted, Oops, Segmented, go, pnlColor } from "@/features/social/parts";
 
 type Period = Leaderboard["period"];
@@ -16,7 +16,6 @@ const PERIODS: { key: Period; label: string }[] = [
 ];
 
 const open = (r: LeaderRow) => go(r.isMe ? "/me" : `/user/${encodeURIComponent(r.user.id)}`);
-const initial = (h: string) => (h.replace(/^whale\s+/i, "").charAt(0) || "?").toUpperCase();
 
 /** Podium column: 2nd and 3rd are 96 wide with a 56 avatar; 1st is 104 wide, 68 avatar with a purple ring. */
 function Step({ row }: { row: LeaderRow }) {
@@ -24,13 +23,7 @@ function Step({ row }: { row: LeaderRow }) {
   const size = first ? 68 : 56;
   const face = (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: row.user.avatarColor, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-      {row.user.avatarUrl ? (
-        <Image source={{ uri: row.user.avatarUrl }} style={{ width: size, height: size }} />
-      ) : (
-        <Txt s={first ? 24 : 20} w="bold" c={C.night}>
-          {initial(row.user.handle)}
-        </Txt>
-      )}
+      <AvatarFace user={row.user} size={size} />
     </View>
   );
   return (

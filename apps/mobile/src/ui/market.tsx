@@ -6,6 +6,7 @@ import type { Category } from "@forefi/shared-types";
 import { C, F, sideText, sideTint } from "./theme";
 import { Txt } from "./kit";
 import { cents } from "@/lib/format";
+import { CoverScene, SceneTile } from "./covers";
 
 /** Tile backgrounds per category, from the canvas. */
 const TILE: Record<string, string> = {
@@ -65,38 +66,27 @@ function Glyph({ category, size }: { category: string; size: number }) {
   );
 }
 
-/** Square icon tile. Canvas sizes: 40 (r10) cards/portfolio, 44 (r12) lists, 60 (r16) market header; `r` for the two artboards that differ (08 Search r11, 10 Market · many answers r15). */
-export function MarketIcon({ imageUrl, category, size = 44, r: radius }: { imageUrl?: string | null; category: Category | string; size?: number; r?: number }) {
+/** Square icon tile. Canvas sizes: 40 (r10) cards/portfolio, 44 (r12) lists, 60 (r16) market header; `r` for the two artboards that differ (08 Search r11, 10 Market · many answers r15).
+ * `scene` (market id): draw the cover scene instead of the glyph when there is no photo — crew market headers. */
+export function MarketIcon({ imageUrl, category, size = 44, r: radius, scene }: { imageUrl?: string | null; category: Category | string; size?: number; r?: number; scene?: string | null }) {
   const r = radius ?? (size >= 60 ? 16 : size >= 44 ? 12 : 10);
   const [broken, setBroken] = React.useState(false);
   return (
     <View style={{ width: size, height: size, borderRadius: r, backgroundColor: TILE[category] ?? TILE.other, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: size, height: size }} onError={() => setBroken(true)} /> : <Glyph category={category} size={size} />}
+      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: size, height: size }} onError={() => setBroken(true)} /> : scene ? <SceneTile seed={scene} category={category} size={size} /> : <Glyph category={category} size={size} />}
     </View>
   );
 }
 
-/** Cover photo block for crew markets (124 on feed, 96 on explore). Falls back to the canvas skyline illustration. */
-export function Cover({ imageUrl, h = 124 }: { imageUrl?: string | null; h?: number }) {
+/**
+ * Cover photo block for crew markets (124 on feed, 96 on explore). Without a photo it draws one of the
+ * hand-built category scenes, picked by `seed` (market id) — no seed = the canvas skyline.
+ */
+export function Cover({ imageUrl, h = 124, seed, category }: { imageUrl?: string | null; h?: number; seed?: string | null; category?: Category | string | null }) {
   const [broken, setBroken] = React.useState(false);
   return (
     <View style={{ height: h, borderRadius: 16, backgroundColor: "#13304A", overflow: "hidden" }}>
-      {imageUrl && !broken ? (
-        <Image source={{ uri: imageUrl }} style={{ width: "100%", height: h }} resizeMode="cover" onError={() => setBroken(true)} />
-      ) : (
-        <Svg width="100%" height={h} viewBox="0 0 318 124" preserveAspectRatio="xMidYMid slice">
-          <Rect x={20} y={64} width={22} height={60} fill="#0E2438" />
-          <Rect x={48} y={44} width={18} height={80} fill="#0E2438" />
-          <Rect x={72} y={72} width={26} height={52} fill="#0E2438" />
-          <Path d="M120 124 V40 L132 20 L144 40 V124 Z" fill="#0E2438" />
-          <Rect x={156} y={58} width={24} height={66} fill="#0E2438" />
-          <Rect x={190} y={80} width={30} height={44} fill="#0E2438" />
-          <Rect x={230} y={50} width={20} height={74} fill="#0E2438" />
-          <Rect x={260} y={68} width={34} height={56} fill="#0E2438" />
-          <Path d="M200 40a14 14 0 0 1 2-28 18 18 0 0 1 34 6 12 12 0 0 1-2 22z" fill="#CFEFFF" opacity={0.9} />
-          <Path d="M30 10l-6 14M70 4l-6 14M110 14l-6 14M160 6l-6 14M210 52l-6 14M240 50l-6 14M280 8l-6 14M60 40l-6 14M180 30l-6 14" stroke="#5CE1FF" strokeWidth={2.4} strokeLinecap="round" opacity={0.8} />
-        </Svg>
-      )}
+      {imageUrl && !broken ? <Image source={{ uri: imageUrl }} style={{ width: "100%", height: h }} resizeMode="cover" onError={() => setBroken(true)} /> : <CoverScene seed={seed} category={category ?? "crew"} h={h} />}
     </View>
   );
 }

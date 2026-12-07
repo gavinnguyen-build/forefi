@@ -9,11 +9,11 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C } from "./theme";
 import { Icon } from "./icons";
-import { Txt } from "./kit";
+import { AvatarFace } from "./kit";
 
 export type NavKey = "home" | "explore" | "portfolio" | "me";
 
-export function NavBar({ active, me, onNavigate }: { active: NavKey; me?: { handle: string; avatarColor: string } | null; onNavigate: (k: NavKey) => void }) {
+export function NavBar({ active, me, onNavigate }: { active: NavKey; me?: { id?: string; handle: string; avatarColor: string; avatarUrl?: string | null } | null; onNavigate: (k: NavKey) => void }) {
   const insets = useSafeAreaInsets();
   const padBottom = Math.max(insets.bottom, 24);
   const item = (k: NavKey, label: string, child: React.ReactNode) => (
@@ -33,10 +33,8 @@ export function NavBar({ active, me, onNavigate }: { active: NavKey; me?: { hand
       {item(
         "me",
         "Profile",
-        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: me?.avatarColor ?? C.yes, alignItems: "center", justifyContent: "center" }}>
-          <Txt s={13} w="bold" c={C.night}>
-            {(me?.handle.charAt(0) ?? "").toUpperCase()}
-          </Txt>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: me?.avatarColor ?? C.yes, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          {me ? <AvatarFace user={me} size={28} /> : null}
         </View>,
       )}
     </View>

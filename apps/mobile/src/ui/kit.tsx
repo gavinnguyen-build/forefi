@@ -21,6 +21,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C, F } from "./theme";
 import { Icon, type IconName } from "./icons";
+import { FoxAvatar } from "./foxAvatar";
 
 export const FI = require("../../assets/fi.png");
 export const LOGO = require("../../assets/logo.png");
@@ -220,27 +221,38 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 }
 
 // ───────────── people ─────────────
-export function Avatar({ user, size = 40, fs, ring }: { user: { handle: string; avatarColor: string; avatarUrl?: string | null }; size?: number; fs?: number; ring?: string }) {
+type AvatarUser = { id?: string; handle: string; avatarColor: string; avatarUrl?: string | null };
+
+/**
+ * Round user picture. Uploaded `avatarUrl` wins; otherwise a generated fox (seed = user id, base hue = avatarColor).
+ * `fs` is kept for callers from the letter-avatar days and no longer used.
+ */
+export function Avatar({ user, size = 40, ring }: { user: AvatarUser; size?: number; fs?: number; ring?: string }) {
   const base: ViewStyle = { width: size, height: size, borderRadius: size / 2, backgroundColor: user.avatarColor, alignItems: "center", justifyContent: "center", overflow: "hidden" };
   const ringStyle: ViewStyle | null = ring ? { borderWidth: 2, borderColor: ring } : null;
-  const letter = (user.handle.replace(/^whale\s+/i, "").charAt(0) || "?").toUpperCase();
+  const inner = ring ? size - 4 : size;
   return (
-    <View style={[base, ringStyle]}>
-      {user.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={{ width: size, height: size }} /> : size >= 24 ? (
-        <Txt s={fs ?? Math.round(size * 0.4)} w={size >= 60 ? "display" : "bold"} c={C.night}>
-          {letter}
-        </Txt>
-      ) : null}
+    <View style={[base, ringStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <AvatarFace user={user} size={inner} />
     </View>
   );
 }
 
+/** Just the picture (no circle) — for screens that draw their own circle (podium, rows, chips). */
+export function AvatarFace({ user, size }: { user: AvatarUser; size: number }) {
+  const [broken, setBroken] = React.useState(false);
+  if (user.avatarUrl && !broken) return <Image source={{ uri: user.avatarUrl }} style={{ width: size, height: size }} onError={() => setBroken(true)} />;
+  return <FoxAvatar seed={user.id || user.handle} color={user.avatarColor} size={size} />;
+}
+
 /** Overlapping avatars ("9 friends in", "7 friends hold YES"). */
-export function AvatarStack({ users, size = 20, ring = C.card }: { users: { handle: string; avatarColor: string }[]; size?: number; ring?: string }) {
+export function AvatarStack({ users, size = 20, ring = C.card }: { users: AvatarUser[]; size?: number; ring?: string }) {
   return (
     <View style={{ flexDirection: "row" }}>
       {users.slice(0, 3).map((u, i) => (
-        <View key={u.handle + i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: u.avatarColor, borderWidth: 2, borderColor: ring, marginLeft: i === 0 ? 0 : size >= 28 ? -8 : -6 }} />
+        <View key={u.handle + i} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: u.avatarColor, borderWidth: 2, borderColor: ring, marginLeft: i === 0 ? 0 : size >= 28 ? -8 : -6, overflow: "hidden" }}>
+          <AvatarFace user={u} size={size - 4} />
+        </View>
       ))}
     </View>
   );

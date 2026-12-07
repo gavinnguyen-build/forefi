@@ -108,7 +108,7 @@ function CreatedCard({ item }: { item: CreatedItem }) {
         </Txt>
       </Who>
       <Pressable accessibilityRole="button" accessibilityLabel={event.title} onPress={() => toEvent(event.id)} style={{ gap: 12 }}>
-        <Cover imageUrl={event.imageUrl} h={124} />
+        <Cover imageUrl={event.imageUrl} h={124} seed={event.id} category={event.category} />
         <Txt s={17} w="semi" lh={1.35}>
           {event.title}
         </Txt>

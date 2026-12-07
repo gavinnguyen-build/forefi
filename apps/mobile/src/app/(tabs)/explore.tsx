@@ -3,7 +3,7 @@ import React from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import type { Category, EventCard } from "@forefi/shared-types";
 import { C } from "@/ui/theme";
-import { EmptyCard, Pill, Screen, SkeletonRow, Txt, useTopPad } from "@/ui/kit";
+import { AvatarFace, EmptyCard, Pill, Screen, SkeletonRow, Txt, useTopPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { Cover, TintSide } from "@/ui/market";
 import { useEvents, useRounds } from "@/lib/queries";
@@ -38,12 +38,12 @@ function CrewCard({ event, first }: { event: EventCard; first: boolean }) {
     <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 12, marginTop: first ? 0 : 8 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={event.title} onPress={() => toEvent(event.id)} style={({ pressed }) => ({ gap: 12, opacity: pressed ? 0.85 : 1 })}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: event.creator?.avatarColor ?? C.cardHi }} />
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: event.creator?.avatarColor ?? C.cardHi, overflow: "hidden" }}>{event.creator ? <AvatarFace user={event.creator} size={22} /> : null}</View>
           <Txt s={13} c={C.text2} numberOfLines={1} style={{ flex: 1 }}>
             {who}
           </Txt>
         </View>
-        <Cover imageUrl={event.imageUrl} h={96} />
+        <Cover imageUrl={event.imageUrl} h={96} seed={event.id} category={event.category} />
         <Txt s={15} w="semi" lh={1.35}>
           {event.title}
         </Txt>
@@ -100,7 +100,8 @@ export default function Explore() {
 
   return (
     <Screen>
-      <View style={{ paddingTop: top, paddingHorizontal: 20, gap: 14 }}>
+      {/* paddingBottom keeps a clear gap above the list, so rows scrolling up never touch the category pills. */}
+      <View style={{ paddingTop: top, paddingHorizontal: 20, paddingBottom: 16, gap: 14 }}>
         <Txt w="display" s={28} accessibilityRole="header">
           Explore
         </Txt>
@@ -142,7 +143,7 @@ export default function Explore() {
           )
         }
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 16, gap: 4 }}
+        contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 20, paddingBottom: 16, gap: 4 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void refresh()} tintColor={C.purpleText} colors={[C.purple]} progressBackgroundColor={C.card} />}
