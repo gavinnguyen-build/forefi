@@ -1,0 +1,27 @@
+{
+  "name": "@forefi/smoke",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-money smoke tests (developer's own test wallets only). See README.md.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke:1": "tsx 1-jupiter-polymarket.ts",
+    "smoke:2": "tsx 2-jupiter-forecast.ts",
+    "smoke:3": "tsx 3-pm-amm.ts",
+    "smoke:4": "tsx 4-one-tap-privy.ts",
+    "smoke:all": "tsx run-all.ts"
+  },
+  "dependencies": {
+    "@forefi/shared-types": "workspace:*",
+    "@solana/web3.js": "^1.99.0",
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

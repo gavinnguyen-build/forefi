@@ -1,0 +1,188 @@
+# Production stack (Hetzner + Coolify, Cloudflare Tunnel in front). See docs/DEPLOY.md.
+#   docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
+# Only api (8787), admin (8796) and web (8080) publish ports, on BIND_ADDR (default 127.0.0.1 —
+# cloudflared / Coolify's proxy reach them there). Everything else talks on the private networks.
+name: forefi-prod
+
+x-node-env: &app-env
+  env_file: [../.env]
+  restart: unless-stopped
+  networks: [backend, data]
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-common-env: &common-env
+  ENV: production
+  DATABASE_URL: postgresql://forefi:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/forefi
+  REDIS_URL: redis://redis:6379
+  EXECUTOR_URL: http://executor:8790
+  ROUTER_URL: http://router:8791
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: forefi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: forefi
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forefi -d forefi"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    shm_size: 256mb
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: applies infra/supabase/migrations/*.sql once each (infra/migrate.sh). Everything waits for it.
+  migrate:
+    image: pgvector/pgvector:pg16
+    restart: "no"
+    entrypoint: ["sh", "/infra/migrate.sh", "/migrations"]
+    environment:
+      DATABASE_URL: postgresql://forefi:${POSTGRES_PASSWORD}@postgres:5432/forefi
+    volumes:
+      - ./migrate.sh:/infra/migrate.sh:ro
+      - ./supabase/migrations:/migrations:ro
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  router:
+    build: { context: .., dockerfile: services/router/Dockerfile }
+    image: forefi/router:${TAG:-latest}
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      ROUTER_PORT: "8791"
+      RUST_LOG: info
+
+  executor:
+    <<: *app-env
+    build: { context: .., dockerfile: services/executor/Dockerfile }
+    image: forefi/executor:${TAG:-latest}
+    environment:
+      <<: *common-env
+      EXECUTOR_PORT: "8790"
+      # Off until every scripts/smoke step passed on mainnet (scripts/smoke/README.md).
+      ONE_TAP_REAL_MONEY: ${ONE_TAP_REAL_MONEY:-false}
+      # Never in production (the executor refuses it anyway).
+      FOREFI_DEV_SIGNER_KEYPAIR: ""
+    # Keypair files live in infra/secrets on the host (chmod 600), mounted read-only; point
+    # PM_AMM_RESOLVER_KEY in .env at /run/forefi-secrets/<file>.json.
+    volumes: ["${SECRETS_DIR:-./secrets}:/run/forefi-secrets:ro"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      router: { condition: service_started }
+
+  api:
+    <<: *app-env
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    image: forefi/api:${TAG:-latest}
+    environment:
+      <<: *common-env
+      API_PORT: "8787"
+      FOREFI_DEV_AUTH: "0"
+      ONE_TAP_REAL_MONEY: ${ONE_TAP_REAL_MONEY:-false}
+    ports: ["${BIND_ADDR:-127.0.0.1}:8787:8787"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      executor: { condition: service_healthy }
+
+  indexer:
+    <<: *app-env
+    build: { context: .., dockerfile: services/indexer/Dockerfile }
+    image: forefi/indexer:${TAG:-latest}
+    environment:
+      <<: *common-env
+      INDEXER_HEALTH_PORT: "8793"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  keepers:
+    <<: *app-env
+    build: { context: .., dockerfile: services/keepers/Dockerfile }
+    image: forefi/keepers:${TAG:-latest}
+    environment:
+      <<: *common-env
+      KEEPERS_HEALTH_PORT: "8794"
+    # KEEPER_KEYPAIR in .env → /run/forefi-secrets/<file>.json
+    volumes: ["${SECRETS_DIR:-./secrets}:/run/forefi-secrets:ro"]
+    depends_on:
+      executor: { condition: service_healthy }
+
+  positions:
+    <<: *app-env
+    build: { context: .., dockerfile: services/positions/Dockerfile }
+    image: forefi/positions:${TAG:-latest}
+    environment:
+      <<: *common-env
+      POSITIONS_PORT: "8792"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  admin:
+    <<: *app-env
+    build: { context: .., dockerfile: apps/admin/Dockerfile }
+    image: forefi/admin:${TAG:-latest}
+    networks: [backend, data]
+    environment:
+      <<: *common-env
+      PORT: "8796"
+    ports: ["${BIND_ADDR:-127.0.0.1}:8796:8796"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/mobile/Dockerfile
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-}
+        EXPO_PUBLIC_PRIVY_APP_ID: ${EXPO_PUBLIC_PRIVY_APP_ID:-}
+        EXPO_PUBLIC_PRIVY_CLIENT_ID: ${EXPO_PUBLIC_PRIVY_CLIENT_ID:-}
+        EXPO_PUBLIC_PRIVY_SIGNER_ID: ${EXPO_PUBLIC_PRIVY_SIGNER_ID:-}
+        EXPO_PUBLIC_PRIVY_POLICY_ID: ${EXPO_PUBLIC_PRIVY_POLICY_ID:-}
+    image: forefi/web:${TAG:-latest}
+    restart: unless-stopped
+    networks: [backend]
+    ports: ["${BIND_ADDR:-127.0.0.1}:8080:8080"]
+
+  # Optional: Cloudflare Tunnel as a container (docker compose --profile tunnel up -d).
+  # Public hostnames → http://api:8787, http://admin:8796, http://web:8080 (set in the Cloudflare dashboard).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks: [backend]
+
+networks:
+  # Services + egress (venue APIs, RPC, Privy). Nothing here is published except the three ports above.
+  backend: {}
+  # Postgres + Redis only; no route to the internet.
+  data:
+    internal: true
+
+volumes:
+  pgdata: {}
+  redisdata: {}

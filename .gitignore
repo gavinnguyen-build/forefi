@@ -22,3 +22,6 @@ keypair*.json
 coverage/
 ios/
 android/
+infra/secrets/
+scripts/smoke/results/*
+!scripts/smoke/results/.gitignore

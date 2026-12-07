@@ -3,6 +3,7 @@ packages:
   - "apps/admin"
   - "services/*"
   - "packages/*"
+  - "scripts/smoke"
 allowBuilds:
   '@reown/appkit': set this to true or false
   bigint-buffer: false
