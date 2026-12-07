@@ -7,8 +7,8 @@
 
 Prediction markets are scattered across venues, and the one your friends actually care about often doesn't exist. Forefi is a mobile app on Solana that fixes both.
 
-- **Trade in seconds.** Hold one dollar balance. Type an amount, see your shares, slide to buy. Forefi routes each order to the venue with the best all-in price.
-- **Make your own market.** Your crew can open a market on anything with a clear outcome and an end time, powered by PREDICT's pm-AMM.
+- **Trade in seconds.** Hold one dollar balance. Type an amount, see your shares, slide to buy. Forefi routes each order to the venue with the best all-in price, fees included.
+- **Make your own market.** Your crew can open a market on anything with a clear, data-backed outcome and an end time (a price, the weather, an economic release, a match result), powered by PREDICT's pm-AMM. Forefi settles it automatically from that data.
 
 | Feed | Explore | Market |
 |---|---|---|
@@ -16,7 +16,7 @@ Prediction markets are scattered across venues, and the one your friends actuall
 | **Buy** | **Open a crew market** | **Coverage** |
 | <img src="docs/media/buy.png" width="220"> | <img src="docs/media/crew-create.png" width="220"> | <img src="docs/media/coverage.png" width="220"> |
 
-Screenshots: the Expo web build running on real indexed data (Jupiter Prediction API).
+Screenshots: the Expo web build running on real indexed data from the Jupiter Prediction API.
 
 ---
 
@@ -26,9 +26,9 @@ A crew bet lives or dies in the moment. Someone says "no way that happens", and 
 
 - **Speed that keeps up with the chat.** Sub-second block times mean your friends see the price move while they're still arguing.
 - **Fees that respect a $2 opinion.** Network fees are typically a fraction of a cent, so small calls stay worth making.
-- **Infrastructure we can plug into.** Stablecoins, wallets, oracles and trading venues are already here, so we spend our time on the product.
+- **Infrastructure we can plug into.** Stablecoins (USDC), embedded wallets (Privy), oracles (Pyth) and trading venues (Jupiter, PREDICT) are already here, so we spend our time on the product.
 - **A crowd that shows up for consumer apps.** Solana users have embraced social, community-driven products such as pump.fun. Forefi is built for that habit.
-- **Open by default.** Crew markets live on-chain, where other apps can build on them.
+- **Open by default.** Crew markets live on-chain as pm-AMM markets, where any wallet or app can trade them.
 - **Convenience without giving up control.** One embedded wallet (Privy) holds your USDC. Approve per-trade and daily limits once, then trade with a tap. See [Security](#security).
 
 Other chains can offer some of these. Solana gives Forefi all of them in the same place as the venues it routes to.
@@ -117,11 +117,11 @@ Requires Node 24 (or ≥20), pnpm 12, [uv](https://docs.astral.sh/uv/), Rust sta
 
 ```bash
 git clone https://github.com/gavinnguyen-build/forefi.git forefi && cd forefi
-cp .env.example .env          # works as is for the demo; dev sign-in needs no Privy keys
+cp .env.example .env          # works as is: dev sign-in, no API keys needed
 pnpm install
 pnpm dev:infra                # Postgres :5442 + Redis :6389
-pnpm demo:seed                # seed the local DB with demo data
-pnpm demo:run                 # start router, executor, API, workers and the Expo web app
+pnpm demo:seed                # reset the LOCAL dev DB and load demo data
+pnpm demo:run                 # start the whole stack in demo mode + the Expo web app
 ```
 
 Then open `http://localhost:8095` (press `w` in Expo for web, `i` for the iOS simulator). For deployment (Hetzner + Coolify + Cloudflare Tunnel), see [`docs/DEPLOY.md`](docs/DEPLOY.md).
@@ -191,9 +191,9 @@ Services and APIs (not open source): Jupiter Prediction API, PREDICT pm-AMM prog
 
 - Weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Includes Copernicus C3S / ECMWF reanalysis and the GeoNames location database (CC BY). The free API is non-commercial: a commercial launch needs an Open-Meteo subscription ([`docs/venues/weather.md`](docs/venues/weather.md)).
 - This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. [FRED API Terms of Use](https://fred.stlouisfed.org/docs/api/terms_of_use.html).
-- Price data: [Pyth Network](https://pyth.network) (Hermes). Sports results: API-Sports ([`docs/venues/sports.md`](docs/venues/sports.md)).
+- Price data: [Pyth Network](https://pyth.network). Sports results: API-Sports ([`docs/venues/sports.md`](docs/venues/sports.md)).
 - Market data and trading: Jupiter Prediction API (Polymarket, Jupiter Forecast). Forefi does not use Kalshi data in any form.
-- RPC: Helius / OrbitFlare.
+- RPC: Solana public RPC endpoints by default; any provider (e.g. Helius, OrbitFlare) via `SOLANA_RPC_URL`.
 
 ## License
 
