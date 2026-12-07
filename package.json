@@ -2,7 +2,9 @@
   "name": "forefi",
   "private": true,
   "packageManager": "pnpm@12.5.1",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
@@ -13,6 +15,9 @@
     "dev:executor": "pnpm --filter @forefi/executor dev",
     "dev:indexer": "pnpm --filter @forefi/indexer dev",
     "dev:mobile": "pnpm --filter @forefi/mobile start",
-    "seed:featured": "pnpm --filter @forefi/keepers exec tsx ../../scripts/seed-featured.ts"
+    "seed:featured": "pnpm --filter @forefi/keepers exec tsx ../../scripts/seed-featured.ts",
+    "demo:seed": "pnpm --filter @forefi/demo seed",
+    "demo:run": "pnpm --filter @forefi/demo run-stack",
+    "demo:record": "pnpm --filter @forefi/demo record"
   }
 }

@@ -90,6 +90,8 @@ export interface EventCard {
   source?: MarketSource;
   /** Present only for Quick rounds (Jupiter Forecast). */
   round?: RoundInfo | null;
+  /** True for World markets served by the local mock (WORLD_MODE=mock): the app shows a small "Demo" tag. */
+  demo?: boolean;
 }
 
 export type MarketSource = "polymarket" | "forecast" | "crew" | "world";

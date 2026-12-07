@@ -8,6 +8,7 @@ import { createFred } from "./data/fred.js";
 import { createApiSports } from "./data/sports.js";
 import { createOpenMeteo } from "./data/weather.js";
 import { createPool } from "./db.js";
+import { demoSettings, resolveDemoDue } from "./demo.js";
 import { loadRootEnv, readConfig } from "./env.js";
 import { Backoff, createExecutorClient } from "./executor.js";
 import { beat, startHealthServer } from "./health.js";
@@ -47,6 +48,9 @@ async function main(): Promise<void> {
   loadRootEnv();
   const log = createLogger("keepers");
   const cfg = readConfig();
+  // Throws (process exits) when DEMO_MODE is set in production.
+  const demo = demoSettings();
+  if (demo) log.warn("DEMO MODE: demo crew markets settle in the DB on an accelerated clock (no transactions). Never in production.", { timeScale: demo.timeScale });
   const db = createPool(cfg.databaseUrl);
   const redis = cfg.redisUrl ? new Redis(cfg.redisUrl, { maxRetriesPerRequest: 2 }) : null;
   redis?.on("error", (e: Error) => log.warn("redis error", { error: e.message }));
@@ -78,6 +82,10 @@ async function main(): Promise<void> {
       return { closing: closing.notified, priceMoves: moves.notified };
     }),
   ];
+  if (demo) {
+    const startedAt = new Date();
+    loops.push(loop("demo", Math.min(cfg.resolverSeconds, 5), stop.signal, log, () => resolveDemoDue({ db, settings: demo, startedAt })));
+  }
 
   // pm-AMM accrue needs the adapter and a keeper-owned fee payer.
   let pmAmm: Awaited<ReturnType<typeof loadAdapters>>["pm_amm"];

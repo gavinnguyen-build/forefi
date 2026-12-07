@@ -8,6 +8,7 @@ import type { Adapters } from "./adapters.js";
 import type { BalanceService } from "./balance.js";
 import { type Chains, chainForVenue } from "./chain.js";
 import { getMarket, getPosition, getVerifiedSiblings, getWallet, marketRef, type Pool } from "./db.js";
+import type { DemoBook } from "./demo.js";
 import type { DirectExec } from "./direct.js";
 import { ApiError, notFound } from "./errors.js";
 import type { Publisher } from "./realtime.js";
@@ -21,6 +22,8 @@ export interface RedeemDeps {
   balance: BalanceService;
   publisher: Publisher;
   pmAmmCluster: "devnet" | "mainnet";
+  /** Demo mode only (demo.ts): demo markets settle in the DB; there is nothing on chain to collect. */
+  demo?: DemoBook | null;
 }
 
 export class RedeemService {
@@ -39,6 +42,11 @@ export class RedeemService {
 
   private async doRedeem(input: { userId: string; marketId: string; outcome: Outcome }): Promise<{ tx: string | null }> {
     const { pool } = this.d;
+    if (this.d.demo && (await this.d.demo.isDemoMarket(input.marketId))) {
+      await this.d.balance.invalidate(input.userId);
+      await this.d.publisher.publish(input.userId, { type: "balance" });
+      return { tx: null };
+    }
     const [market, wallet, position] = await Promise.all([getMarket(pool, input.marketId), getWallet(pool, input.userId), getPosition(pool, input.userId, input.marketId, input.outcome)]);
     if (!market) throw notFound("Market");
     if (!wallet) throw notFound("Wallet");

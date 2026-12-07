@@ -891,6 +891,31 @@ async def test_coverage_counts_tradable_markets_per_source(client: httpx.AsyncCl
     assert_no_floats(cov)
 
 
+async def test_world_mock_events_are_tagged_demo_and_never_counted(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    real_eid, _ = await seed_event(ctx.db, "Real market", markets=[("A", 500_000, None)])
+    demo_eid, _ = await seed_event(ctx.db, "Arsenal vs Chelsea", venue="world", category="sports",
+                                   markets=[("Arsenal", 470_000, None), ("Draw", 270_000, None)])
+    await ctx.db.execute(
+        """update events set provider = 'world', meta = meta || '{"demo": true}'::jsonb
+           where id = $1::uuid""", demo_eid)
+
+    cards = {c["id"]: c for c in (await client.get("/v1/events")).json()["items"]}
+    assert cards[demo_eid]["demo"] is True and cards[demo_eid]["source"] == "world"
+    assert "demo" not in cards[real_eid]  # omitted, not false
+    detail = (await client.get(f"/v1/events/{demo_eid}")).json()
+    assert detail["demo"] is True
+
+    cov = (await client.get("/v1/coverage")).json()
+    world = next(x for x in cov["sources"] if x["source"] == "world")
+    assert world["markets"] == 0 and world["note"] == "Demo"
+    assert cov["total"] == 1  # only the real market
+
+    # A stale demo flag is cleared by the live indexer writing demo=false.
+    await ctx.db.execute("""update events set meta = meta || '{"demo": false}'::jsonb where id = $1::uuid""", demo_eid)
+    cards = {c["id"]: c for c in (await client.get("/v1/events")).json()["items"]}
+    assert "demo" not in cards[demo_eid]
+
+
 # ───────────── Quick rounds ─────────────
 async def seed_round(db: Any, asset: str = "BTC", duration: int = 5, closes_in: timedelta = timedelta(minutes=3),
                      up_price: int = 520_000) -> tuple[str, str]:

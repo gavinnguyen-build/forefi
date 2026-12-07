@@ -4,6 +4,7 @@ import { createServices } from "./app.js";
 import { dollarTokensOf } from "./balance.js";
 import { type Chains, lookupResolver, RpcChain } from "./chain.js";
 import { configFromEnv, loadEnvFile } from "./config.js";
+import { demoConfigFromEnv } from "./demo.js";
 import { createPool } from "./db.js";
 import { startWorker } from "./orders.js";
 import { connectRedis, MemoryBus, RedisBus } from "./realtime.js";
@@ -17,6 +18,9 @@ import { JupiterSwap } from "./sweep.js";
 async function main(): Promise<void> {
   loadEnvFile();
   const config = configFromEnv();
+  // Throws (process exits) when DEMO_MODE is set in production.
+  const demo = demoConfigFromEnv(process.env, config.production);
+  if (demo) console.warn(`[executor] DEMO MODE: demo markets fill in the DB (no transactions); demo user "${demo.userHandle}"${demo.realBalance ? " shows the dev wallet's real balance" : " has a demo balance"}. Never in production.`);
   const pool = createPool(config.databaseUrl);
 
   const chains: Chains = { mainnet: new RpcChain("mainnet", config.solanaRpcUrl) };
@@ -62,6 +66,7 @@ async function main(): Promise<void> {
     timing: config.timing,
     authority,
     creatorPayouts: config.creatorPayouts,
+    demo,
   });
 
   const app = createApp({
@@ -93,6 +98,7 @@ async function main(): Promise<void> {
         pmAmmCluster: config.pmAmmCluster,
         pmAmmAuthority: authority?.publicKey ?? null,
         creatorPayouts: config.creatorPayouts,
+        demoMode: !!demo,
       };
     },
   });

@@ -172,6 +172,18 @@ SOURCE_SQL = (
 )
 
 
+# Demo data (World served by the local mock, `events.meta.demo`): tagged in the app, never counted as coverage.
+DEMO_SQL = "(coalesce(e.meta->>'demo', '') = 'true')"
+
+
+def is_demo(row: Any) -> bool:
+    """True for an event row selected with `DEMO_SQL as demo` whose event is demo data."""
+    try:
+        return bool(row["demo"])
+    except (KeyError, IndexError):
+        return False
+
+
 def event_source(provider: Any, venue_id: Any) -> s.MarketSource | None:
     if provider:
         return PROVIDER_SOURCE.get(str(provider))

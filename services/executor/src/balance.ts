@@ -2,6 +2,7 @@ import type { TokenRef, VenueId } from "@forefi/shared-types";
 import type { Adapters } from "./adapters.js";
 import type { Chains } from "./chain.js";
 import { DEVNET_USDC_MINT, JUPUSD_MINT, USDC_MINT } from "./config.js";
+import type { DemoBook } from "./demo.js";
 import { getWallet, pendingWithdrawals, type Queryable, reservedByVenue } from "./db.js";
 import { ApiError } from "./errors.js";
 import type { Cache } from "./realtime.js";
@@ -50,6 +51,8 @@ export interface BalanceDeps {
   pmAmmCluster: "devnet" | "mainnet";
   cacheSec: number;
   payoutTokens: PayoutToken[];
+  /** Demo mode only (demo.ts): the demo user's balance is the demo ledger unless a dev wallet is set. */
+  demo?: DemoBook | null;
 }
 
 /**
@@ -104,6 +107,7 @@ export class BalanceService {
 
   /** `GET /internal/balance`: everything spendable, minus funds reserved by running orders. */
   async getAvailable(userId: string, db: Queryable = this.d.db): Promise<bigint> {
+    if (this.d.demo && (await this.d.demo.usesLedger(userId, db))) return this.d.demo.ledger(userId, db);
     const [chain, reserved] = await Promise.all([this.onChain(userId), reservedByVenue(db, userId)]);
     let held = 0n;
     for (const v of reserved.values()) held += v;
@@ -113,6 +117,7 @@ export class BalanceService {
 
   /** What one venue can actually spend (devnet pm-AMM only sees devnet test USDC). */
   async availableFor(userId: string, venue: VenueId, db: Queryable = this.d.db): Promise<bigint> {
+    if (this.d.demo && (await this.d.demo.usesLedger(userId, db))) return 0n; // demo money never pays a real venue
     const [chain, reserved] = await Promise.all([this.onChain(userId), reservedByVenue(db, userId)]);
     const devnet = this.isDevnetVenue(venue);
     let held = 0n;

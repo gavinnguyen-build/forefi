@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     fred_api_url: str = "https://api.stlouisfed.org"
     sports_api_key: str = ""
 
+    # Demo mode (docs/DEMO_SCRIPT.md). Same variables the executor and keepers read. Refused in production:
+    # the API will not start with DEMO_MODE set when ENV is production.
+    demo_mode: bool = False
+    demo_user_handle: str = "tun"
+
     one_tap_days: int = 30
     # 1-tap (server-side signing within the user's limits) with real money. Off by default: every trade is
     # signed on the device until the executor's signer path is cleared. Same flag the executor reads.
@@ -58,6 +63,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env.strip().lower() in ("production", "prod")
+
+    @property
+    def demo_enabled(self) -> bool:
+        if self.demo_mode and self.is_production:
+            raise RuntimeError("DEMO_MODE is refused when ENV is production")
+        return self.demo_mode
 
     @property
     def dev_auth_enabled(self) -> bool:

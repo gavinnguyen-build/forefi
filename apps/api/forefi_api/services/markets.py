@@ -17,7 +17,7 @@ from ..errors import ApiError, invalid, not_found
 EVENT_COLS = (
     "e.id, e.venue_id, e.title, e.category, e.image_url, e.rules, e.resolution_source, e.close_time, e.status, "
     "e.is_multi, e.volume_24h_micros, e.volume_micros, e.creator_user_id, e.created_at, e.updated_at, "
-    "e.provider, e.round"
+    "e.provider, e.round, " + mapping.DEMO_SQL + " as demo"
 )
 MARKET_COLS = (
     "m.id, m.event_id, m.venue_id, m.title, m.status, m.result, m.close_time, m.yes_price_micros, "
@@ -151,6 +151,7 @@ async def build_bundles(db: Pool, events: Sequence[Any], viewer_id: str | None) 
             volume=int(e["volume_micros"]),
             source=mapping.event_source(e["provider"], e["venue_id"]),
             round=mapping.round_info(e["round"], rows) if e["round"] is not None else None,
+            demo=True if mapping.is_demo(e) else None,
         )
         bundles.append(Bundle(card=card, markets={m.id: m for m in lites}, ordered=lites))
         if lites:

@@ -45,10 +45,18 @@ async def open_positions(db: Pool, user_id: str, *, event_id: str | None = None)
     return [mapping.position_row(r) for r in rows]
 
 
+async def _demo_user(ctx: Ctx, user_id: str) -> bool:
+    """Demo mode only: the demo user has a demo balance (kept by the executor) even without a wallet."""
+    if not ctx.settings.demo_enabled:
+        return False
+    handle = await ctx.db.fetchval("select handle from users where id = $1::uuid", user_id)
+    return handle == ctx.settings.demo_user_handle.strip().lower()
+
+
 async def available(ctx: Ctx, user_id: str) -> int:
     """Spendable now — the executor is the source of truth; last known value if it is down."""
     has_wallet = await ctx.db.fetchval("select 1 from wallets where user_id = $1::uuid", user_id)
-    if not has_wallet:
+    if not has_wallet and not await _demo_user(ctx, user_id):
         return 0
     key = f"forefi:api:balance:{user_id}"
     try:

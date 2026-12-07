@@ -94,7 +94,15 @@ async def coverage(ctx: CtxDep) -> s.CoverageView:
         f"""select {mapping.SOURCE_SQL} as source, count(*) as n, max(m.updated_at) as ts
             from markets m join events e on e.id = m.event_id
             where m.status = 'open' and e.status = 'open' and (e.close_time is null or e.close_time > now())
+              and not {mapping.DEMO_SQL}
             group by 1""")
+    # Demo markets (World mock) are shown as "Demo" and never added to the total.
+    demo_sources = {
+        mapping.PROVIDER_SOURCE.get(str(r["source"]))
+        for r in await ctx.db.fetch(
+            f"""select distinct {mapping.SOURCE_SQL} as source from events e
+                where e.status = 'open' and {mapping.DEMO_SQL}""")
+    }
     counted = {mapping.PROVIDER_SOURCE.get(str(r["source"]), None): r for r in live if r["source"]}
     out: list[s.CoverageSource] = []
     for source in _COVERAGE_ORDER:
@@ -105,6 +113,8 @@ async def coverage(ctx: CtxDep) -> s.CoverageView:
         elif source in counted:
             r = counted[source]
             out.append(s.CoverageSource(source=source, label=label, markets=int(r["n"]), updated_at=r["ts"]))
+        elif source in demo_sources:
+            out.append(s.CoverageSource(source=source, label=label, markets=0, updated_at=None, note="Demo"))
         elif source == "world":
             out.append(s.CoverageSource(source=source, label=label, markets=0, updated_at=None, note="Coming soon"))
         else:

@@ -9,7 +9,11 @@ export type Tx = pg.PoolClient;
 export type Queryable = Pick<pg.Pool, "query">;
 
 export function createPool(connectionString: string, max = 8): Db {
-  return new pg.Pool({ connectionString, max });
+  const pool = new pg.Pool({ connectionString, max });
+  // An idle client dropped by the server (restart, `pnpm demo:seed` reset) must not crash the process;
+  // the pool opens a new connection on the next query.
+  pool.on("error", (err) => console.warn(`[keepers] pg pool: ${err.message}`));
+  return pool;
 }
 
 export async function withTx<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {

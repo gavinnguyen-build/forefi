@@ -1,0 +1,25 @@
+{
+  "name": "@forefi/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Repeatable, filmable demo: seed the local dev DB, run the stack in demo mode, record the walkthrough. Never for production (docs/DEMO_SCRIPT.md).",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "seed": "tsx seed.ts",
+    "run-stack": "tsx run.ts",
+    "record": "tsx record.ts"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "playwright-core": "1.65.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,3525 @@
+{
+ "capturedAt": "2026-12-07T06:14:00.419Z",
+ "note": "Real Jupiter leaderboard wallets and their real public trades, captured from a live indexer run (services/indexer tracked.ts). Loaded by pnpm demo:seed; never edited by hand.",
+ "users": [
+  {
+   "handle": "whale 23x…JU",
+   "display_name": "whale 23x…JU",
+   "avatar_color": "#9FE7FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "23xqz3KEe4Q3F4wCfFaz3To5PDermSHwniU9Yru2UjJU"
+  },
+  {
+   "handle": "whale 2xG…rC",
+   "display_name": "whale 2xG…rC",
+   "avatar_color": "#5CE1FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "2xGcfVFjqVeJTvjHQX6tYautbVaZwMrQbSmLh8JGGirC"
+  },
+  {
+   "handle": "whale 3aE…KF",
+   "display_name": "whale 3aE…KF",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF"
+  },
+  {
+   "handle": "whale 4RU…1P",
+   "display_name": "whale 4RU…1P",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P"
+  },
+  {
+   "handle": "whale 5GG…qV",
+   "display_name": "whale 5GG…qV",
+   "avatar_color": "#5CE1FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "5GG5ukaYGNXuWQ5m8dQiZDqz6ySxMEXdJ16cYd39V8qV"
+  },
+  {
+   "handle": "whale 6KB…Y9",
+   "display_name": "whale 6KB…Y9",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "6KBCkme8cgNfPXHVijj55iwKy6Jvv6FEPtrJ3x2WuY9"
+  },
+  {
+   "handle": "whale 85Y…uc",
+   "display_name": "whale 85Y…uc",
+   "avatar_color": "#14F195",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "85YLiTaec1fPPLWp2Rvzfh9BXVgga7e6VCfa6VVkmAuc"
+  },
+  {
+   "handle": "whale 89z…UH",
+   "display_name": "whale 89z…UH",
+   "avatar_color": "#9FE7FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "89za7Y7JMUAGLWNMv9QMS2sQy7DCLLsrj11XWhyGHKUH"
+  },
+  {
+   "handle": "whale 8EN…t6",
+   "display_name": "whale 8EN…t6",
+   "avatar_color": "#9FE7FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "8ENsLfnjCbGUrbUQextd3vEJw6Ccyyr79AAtpkfRqyt6"
+  },
+  {
+   "handle": "whale 9DT…62",
+   "display_name": "whale 9DT…62",
+   "avatar_color": "#5CE1FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "9DTJH6rRfvTstvufV7Bsc9z3HfQmEgaY6wadn6vWxE62"
+  },
+  {
+   "handle": "whale 9nY…ro",
+   "display_name": "whale 9nY…ro",
+   "avatar_color": "#5CE1FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "9nY6W3YeGeNLLLGRAxv3hthmuCGzQVTbZ96pDonGXYro"
+  },
+  {
+   "handle": "whale 9uc…Wo",
+   "display_name": "whale 9uc…Wo",
+   "avatar_color": "#14F195",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo"
+  },
+  {
+   "handle": "whale Arm…6Z",
+   "display_name": "whale Arm…6Z",
+   "avatar_color": "#9FE7FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z"
+  },
+  {
+   "handle": "whale B1x…Cj",
+   "display_name": "whale B1x…Cj",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "B1xuQPF6MZxr2emvDoeeLVRpxei1yho8y4QFopZYrECj"
+  },
+  {
+   "handle": "whale Ccq…S2",
+   "display_name": "whale Ccq…S2",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "CcqtyZpTcDg6rvA7BzSXhTwPuCixXBDZVFQ9NnrEyiS2"
+  },
+  {
+   "handle": "whale Cdz…5d",
+   "display_name": "whale Cdz…5d",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d"
+  },
+  {
+   "handle": "whale CPo…RU",
+   "display_name": "whale CPo…RU",
+   "avatar_color": "#B98AFF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "CPo76cw52gKMTyvCS9GpnnZfvmkQQxovLwQFxonZrCRU"
+  },
+  {
+   "handle": "whale Dd9…Zp",
+   "display_name": "whale Dd9…Zp",
+   "avatar_color": "#9FE7FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp"
+  },
+  {
+   "handle": "whale Deo…Em",
+   "display_name": "whale Deo…Em",
+   "avatar_color": "#14F195",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "Deo99eYqaMgV6YRd5bDsdWnL7eDxAwtyW6o4Wu2AGJEm"
+  },
+  {
+   "handle": "whale E22…Wq",
+   "display_name": "whale E22…Wq",
+   "avatar_color": "#B98AFF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "E22jD934Gm1rhph53ojeLxER8KQHhgUSpQMRhFF52rWq"
+  },
+  {
+   "handle": "whale EYd…hX",
+   "display_name": "whale EYd…hX",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "EYdEnNW438Dc3xWxBFFegkHnJQgrPDab524wJBVv94hX"
+  },
+  {
+   "handle": "whale FsC…d9",
+   "display_name": "whale FsC…d9",
+   "avatar_color": "#9FE7FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9"
+  },
+  {
+   "handle": "whale GKE…Nx",
+   "display_name": "whale GKE…Nx",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx"
+  },
+  {
+   "handle": "whale GxK…4U",
+   "display_name": "whale GxK…4U",
+   "avatar_color": "#14F195",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "GxKfHdhsKvz6boyAyPDMjzfsEUCBNrACczWdNvB5mb4U"
+  },
+  {
+   "handle": "whale H3g…s1",
+   "display_name": "whale H3g…s1",
+   "avatar_color": "#5CE1FF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "H3gffk3KcEVgApWHaWB652hAJ2Q2BVcpNPN369im4os1"
+  },
+  {
+   "handle": "whale H4D…rW",
+   "display_name": "whale H4D…rW",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "H4DksvnB2z66oY713R2femrhJehURY41DbXcNxVGk3rW"
+  },
+  {
+   "handle": "whale Han…uq",
+   "display_name": "whale Han…uq",
+   "avatar_color": "#B98AFF",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq"
+  },
+  {
+   "handle": "whale HVx…Bo",
+   "display_name": "whale HVx…Bo",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo"
+  },
+  {
+   "handle": "whale HYg…TN",
+   "display_name": "whale HYg…TN",
+   "avatar_color": "#FF8CB8",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN"
+  },
+  {
+   "handle": "whale HYJ…p4",
+   "display_name": "whale HYJ…p4",
+   "avatar_color": "#14F195",
+   "avatar_url": null,
+   "bio": null,
+   "topics": [],
+   "address": "HYJVZkx25eemKzVtGsLg5XTc3KdAowWZ3fFuFaCVFsp4"
+  }
+ ],
+ "stats": [
+  {
+   "address": "23xqz3KEe4Q3F4wCfFaz3To5PDermSHwniU9Yru2UjJU",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "23xqz3KEe4Q3F4wCfFaz3To5PDermSHwniU9Yru2UjJU",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "23xqz3KEe4Q3F4wCfFaz3To5PDermSHwniU9Yru2UjJU",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "23xqz3KEe4Q3F4wCfFaz3To5PDermSHwniU9Yru2UjJU",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "2xGcfVFjqVeJTvjHQX6tYautbVaZwMrQbSmLh8JGGirC",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "2xGcfVFjqVeJTvjHQX6tYautbVaZwMrQbSmLh8JGGirC",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "2xGcfVFjqVeJTvjHQX6tYautbVaZwMrQbSmLh8JGGirC",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "2xGcfVFjqVeJTvjHQX6tYautbVaZwMrQbSmLh8JGGirC",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF",
+   "period": "all",
+   "pnl_micros": "8182676",
+   "volume_micros": "18957398",
+   "wins": 1,
+   "losses": 1,
+   "roi_bps": 4316,
+   "top_category": "sports"
+  },
+  {
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF",
+   "period": "day",
+   "pnl_micros": "8182676",
+   "volume_micros": "18957398",
+   "wins": 1,
+   "losses": 1,
+   "roi_bps": 4316,
+   "top_category": "sports"
+  },
+  {
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF",
+   "period": "season",
+   "pnl_micros": "1063483804",
+   "volume_micros": "1616290057",
+   "wins": 22,
+   "losses": 32,
+   "roi_bps": 6579,
+   "top_category": "sports"
+  },
+  {
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF",
+   "period": "week",
+   "pnl_micros": "8182676",
+   "volume_micros": "18957398",
+   "wins": 1,
+   "losses": 1,
+   "roi_bps": 4316,
+   "top_category": "sports"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "period": "all",
+   "pnl_micros": "-11797140440",
+   "volume_micros": "24869422712",
+   "wins": 2,
+   "losses": 4,
+   "roi_bps": -5906,
+   "top_category": "sports"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "period": "day",
+   "pnl_micros": "-11797140440",
+   "volume_micros": "24869422712",
+   "wins": 2,
+   "losses": 4,
+   "roi_bps": -5906,
+   "top_category": "sports"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "period": "season",
+   "pnl_micros": "-11797140440",
+   "volume_micros": "24869422712",
+   "wins": 2,
+   "losses": 4,
+   "roi_bps": -5906,
+   "top_category": "sports"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "period": "week",
+   "pnl_micros": "-11797140440",
+   "volume_micros": "24869422712",
+   "wins": 2,
+   "losses": 4,
+   "roi_bps": -5906,
+   "top_category": "sports"
+  },
+  {
+   "address": "5GG5ukaYGNXuWQ5m8dQiZDqz6ySxMEXdJ16cYd39V8qV",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "5GG5ukaYGNXuWQ5m8dQiZDqz6ySxMEXdJ16cYd39V8qV",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "5GG5ukaYGNXuWQ5m8dQiZDqz6ySxMEXdJ16cYd39V8qV",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "5GG5ukaYGNXuWQ5m8dQiZDqz6ySxMEXdJ16cYd39V8qV",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "6KBCkme8cgNfPXHVijj55iwKy6Jvv6FEPtrJ3x2WuY9",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "6KBCkme8cgNfPXHVijj55iwKy6Jvv6FEPtrJ3x2WuY9",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "6KBCkme8cgNfPXHVijj55iwKy6Jvv6FEPtrJ3x2WuY9",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "6KBCkme8cgNfPXHVijj55iwKy6Jvv6FEPtrJ3x2WuY9",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "85YLiTaec1fPPLWp2Rvzfh9BXVgga7e6VCfa6VVkmAuc",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "85YLiTaec1fPPLWp2Rvzfh9BXVgga7e6VCfa6VVkmAuc",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "85YLiTaec1fPPLWp2Rvzfh9BXVgga7e6VCfa6VVkmAuc",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "85YLiTaec1fPPLWp2Rvzfh9BXVgga7e6VCfa6VVkmAuc",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "89za7Y7JMUAGLWNMv9QMS2sQy7DCLLsrj11XWhyGHKUH",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "89za7Y7JMUAGLWNMv9QMS2sQy7DCLLsrj11XWhyGHKUH",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "89za7Y7JMUAGLWNMv9QMS2sQy7DCLLsrj11XWhyGHKUH",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "89za7Y7JMUAGLWNMv9QMS2sQy7DCLLsrj11XWhyGHKUH",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "8ENsLfnjCbGUrbUQextd3vEJw6Ccyyr79AAtpkfRqyt6",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "8ENsLfnjCbGUrbUQextd3vEJw6Ccyyr79AAtpkfRqyt6",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "8ENsLfnjCbGUrbUQextd3vEJw6Ccyyr79AAtpkfRqyt6",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "8ENsLfnjCbGUrbUQextd3vEJw6Ccyyr79AAtpkfRqyt6",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9DTJH6rRfvTstvufV7Bsc9z3HfQmEgaY6wadn6vWxE62",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9DTJH6rRfvTstvufV7Bsc9z3HfQmEgaY6wadn6vWxE62",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9DTJH6rRfvTstvufV7Bsc9z3HfQmEgaY6wadn6vWxE62",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9DTJH6rRfvTstvufV7Bsc9z3HfQmEgaY6wadn6vWxE62",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9nY6W3YeGeNLLLGRAxv3hthmuCGzQVTbZ96pDonGXYro",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9nY6W3YeGeNLLLGRAxv3hthmuCGzQVTbZ96pDonGXYro",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9nY6W3YeGeNLLLGRAxv3hthmuCGzQVTbZ96pDonGXYro",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9nY6W3YeGeNLLLGRAxv3hthmuCGzQVTbZ96pDonGXYro",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo",
+   "period": "all",
+   "pnl_micros": "267780571",
+   "volume_micros": "1288687399",
+   "wins": 1,
+   "losses": 0,
+   "roi_bps": 5245,
+   "top_category": "sports"
+  },
+  {
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "778233300",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": "sports"
+  },
+  {
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo",
+   "period": "season",
+   "pnl_micros": "1443127804",
+   "volume_micros": "2764048936",
+   "wins": 3,
+   "losses": 1,
+   "roi_bps": 5221,
+   "top_category": "sports"
+  },
+  {
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo",
+   "period": "week",
+   "pnl_micros": "267780571",
+   "volume_micros": "1288687399",
+   "wins": 1,
+   "losses": 0,
+   "roi_bps": 5245,
+   "top_category": "sports"
+  },
+  {
+   "address": "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "ArmhM8HaamfqKGWQn2nT9qrT1QD5RGUEdPKqHZi3ft6Z",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "B1xuQPF6MZxr2emvDoeeLVRpxei1yho8y4QFopZYrECj",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "B1xuQPF6MZxr2emvDoeeLVRpxei1yho8y4QFopZYrECj",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "B1xuQPF6MZxr2emvDoeeLVRpxei1yho8y4QFopZYrECj",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "B1xuQPF6MZxr2emvDoeeLVRpxei1yho8y4QFopZYrECj",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CcqtyZpTcDg6rvA7BzSXhTwPuCixXBDZVFQ9NnrEyiS2",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CcqtyZpTcDg6rvA7BzSXhTwPuCixXBDZVFQ9NnrEyiS2",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CcqtyZpTcDg6rvA7BzSXhTwPuCixXBDZVFQ9NnrEyiS2",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CcqtyZpTcDg6rvA7BzSXhTwPuCixXBDZVFQ9NnrEyiS2",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CdzvU3te3u5jJpcKVp769Jcwr9Dd5HNeSh8AVWWSpS5d",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CPo76cw52gKMTyvCS9GpnnZfvmkQQxovLwQFxonZrCRU",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CPo76cw52gKMTyvCS9GpnnZfvmkQQxovLwQFxonZrCRU",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CPo76cw52gKMTyvCS9GpnnZfvmkQQxovLwQFxonZrCRU",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "CPo76cw52gKMTyvCS9GpnnZfvmkQQxovLwQFxonZrCRU",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "period": "all",
+   "pnl_micros": "27018374759",
+   "volume_micros": "80617511892",
+   "wins": 16,
+   "losses": 7,
+   "roi_bps": 3351,
+   "top_category": "sports"
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "period": "day",
+   "pnl_micros": "-362319918",
+   "volume_micros": "11168069658",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": -754,
+   "top_category": "sports"
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "period": "season",
+   "pnl_micros": "4381551052",
+   "volume_micros": "11534172572",
+   "wins": 1,
+   "losses": 0,
+   "roi_bps": 3798,
+   "top_category": "sports"
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "6721314735",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": "sports"
+  },
+  {
+   "address": "Deo99eYqaMgV6YRd5bDsdWnL7eDxAwtyW6o4Wu2AGJEm",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "Deo99eYqaMgV6YRd5bDsdWnL7eDxAwtyW6o4Wu2AGJEm",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "Deo99eYqaMgV6YRd5bDsdWnL7eDxAwtyW6o4Wu2AGJEm",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "Deo99eYqaMgV6YRd5bDsdWnL7eDxAwtyW6o4Wu2AGJEm",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "E22jD934Gm1rhph53ojeLxER8KQHhgUSpQMRhFF52rWq",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "E22jD934Gm1rhph53ojeLxER8KQHhgUSpQMRhFF52rWq",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "E22jD934Gm1rhph53ojeLxER8KQHhgUSpQMRhFF52rWq",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "E22jD934Gm1rhph53ojeLxER8KQHhgUSpQMRhFF52rWq",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "EYdEnNW438Dc3xWxBFFegkHnJQgrPDab524wJBVv94hX",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "EYdEnNW438Dc3xWxBFFegkHnJQgrPDab524wJBVv94hX",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "EYdEnNW438Dc3xWxBFFegkHnJQgrPDab524wJBVv94hX",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "EYdEnNW438Dc3xWxBFFegkHnJQgrPDab524wJBVv94hX",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "period": "all",
+   "pnl_micros": "7962456273",
+   "volume_micros": "37031316816",
+   "wins": 30,
+   "losses": 255,
+   "roi_bps": 2150,
+   "top_category": "crypto"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "18220580",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": "crypto"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "period": "season",
+   "pnl_micros": "3783707874",
+   "volume_micros": "9077357415",
+   "wins": 4,
+   "losses": 29,
+   "roi_bps": 4168,
+   "top_category": "crypto"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "12527200",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": "crypto"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "period": "all",
+   "pnl_micros": "12705754370",
+   "volume_micros": "20034934663",
+   "wins": 0,
+   "losses": 9,
+   "roi_bps": 6341,
+   "top_category": "crypto"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "period": "season",
+   "pnl_micros": "4846479665",
+   "volume_micros": "6692349830",
+   "wins": 0,
+   "losses": 3,
+   "roi_bps": 7241,
+   "top_category": "crypto"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "6692349830",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": "crypto"
+  },
+  {
+   "address": "GxKfHdhsKvz6boyAyPDMjzfsEUCBNrACczWdNvB5mb4U",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "GxKfHdhsKvz6boyAyPDMjzfsEUCBNrACczWdNvB5mb4U",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "GxKfHdhsKvz6boyAyPDMjzfsEUCBNrACczWdNvB5mb4U",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "GxKfHdhsKvz6boyAyPDMjzfsEUCBNrACczWdNvB5mb4U",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H3gffk3KcEVgApWHaWB652hAJ2Q2BVcpNPN369im4os1",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H3gffk3KcEVgApWHaWB652hAJ2Q2BVcpNPN369im4os1",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H3gffk3KcEVgApWHaWB652hAJ2Q2BVcpNPN369im4os1",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H3gffk3KcEVgApWHaWB652hAJ2Q2BVcpNPN369im4os1",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H4DksvnB2z66oY713R2femrhJehURY41DbXcNxVGk3rW",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H4DksvnB2z66oY713R2femrhJehURY41DbXcNxVGk3rW",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H4DksvnB2z66oY713R2femrhJehURY41DbXcNxVGk3rW",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "H4DksvnB2z66oY713R2femrhJehURY41DbXcNxVGk3rW",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq",
+   "period": "all",
+   "pnl_micros": "10613282299",
+   "volume_micros": "19300846209",
+   "wins": 2,
+   "losses": 0,
+   "roi_bps": 5498,
+   "top_category": "crypto"
+  },
+  {
+   "address": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq",
+   "period": "season",
+   "pnl_micros": "4788481759",
+   "volume_micros": "9693233540",
+   "wins": 1,
+   "losses": 0,
+   "roi_bps": 4940,
+   "top_category": "crypto"
+  },
+  {
+   "address": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "9693233540",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": "crypto"
+  },
+  {
+   "address": "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HVxUwxuEfCwh8G1qxFCVBE6pjua9f4vsvGrzETE6PqBo",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "period": "all",
+   "pnl_micros": "-510502755",
+   "volume_micros": "1258217327",
+   "wins": 0,
+   "losses": 2,
+   "roi_bps": -5772,
+   "top_category": "sports"
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "period": "day",
+   "pnl_micros": "-510502755",
+   "volume_micros": "1258217327",
+   "wins": 0,
+   "losses": 2,
+   "roi_bps": -5772,
+   "top_category": "sports"
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "period": "season",
+   "pnl_micros": "-510502755",
+   "volume_micros": "1258217327",
+   "wins": 0,
+   "losses": 2,
+   "roi_bps": -5772,
+   "top_category": "sports"
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "period": "week",
+   "pnl_micros": "-510502755",
+   "volume_micros": "1258217327",
+   "wins": 0,
+   "losses": 2,
+   "roi_bps": -5772,
+   "top_category": "sports"
+  },
+  {
+   "address": "HYJVZkx25eemKzVtGsLg5XTc3KdAowWZ3fFuFaCVFsp4",
+   "period": "all",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HYJVZkx25eemKzVtGsLg5XTc3KdAowWZ3fFuFaCVFsp4",
+   "period": "day",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HYJVZkx25eemKzVtGsLg5XTc3KdAowWZ3fFuFaCVFsp4",
+   "period": "season",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  },
+  {
+   "address": "HYJVZkx25eemKzVtGsLg5XTc3KdAowWZ3fFuFaCVFsp4",
+   "period": "week",
+   "pnl_micros": "0",
+   "volume_micros": "0",
+   "wins": 0,
+   "losses": 0,
+   "roi_bps": 0,
+   "top_category": null
+  }
+ ],
+ "events": [
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1331880:f1_race_winner",
+   "title": "Abu Dhabi Grand Prix: Driver Winner · Race winner",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/f1-constructors-champion-2025-PULWDiyoGXZ7.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-13T13:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "0",
+   "meta": {
+    "slug": "f1-abu-dhabi-grand-prix-winner-2026-12-06",
+    "tags": [
+     "props",
+     "formula1",
+     "f1",
+     "sports",
+     "grand-prix",
+     "hide-from-new"
+    ],
+    "cursor": "17",
+    "isLive": false,
+    "beginAt": "2026-12-06T13:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "f1",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1331880",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": "f1_race_winner"
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1440894",
+   "title": "Jaguars vs. Bears",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "3010806000000",
+   "meta": {
+    "slug": "nfl-jax-chi-2026-12-06",
+    "tags": [
+     "sports",
+     "nfl",
+     "games"
+    ],
+    "cursor": "3",
+    "isLive": false,
+    "beginAt": "2026-12-06T18:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nfl",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1440894",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1440897",
+   "title": "Packers vs. Saints",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "1822136000000",
+   "meta": {
+    "slug": "nfl-gb-no-2026-12-06",
+    "tags": [
+     "sports",
+     "nfl",
+     "games"
+    ],
+    "cursor": "5",
+    "isLive": false,
+    "beginAt": "2026-12-06T18:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nfl",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1440897",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1440898",
+   "title": "49ers vs. Giants",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "960609000000",
+   "meta": {
+    "slug": "nfl-sf-nyg-2026-12-06",
+    "tags": [
+     "sports",
+     "nfl",
+     "games"
+    ],
+    "cursor": "10",
+    "isLive": false,
+    "beginAt": "2026-12-06T18:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nfl",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1440898",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1440901",
+   "title": "Eagles vs. Cardinals",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T21:05:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "1722009000000",
+   "meta": {
+    "slug": "nfl-phi-ari-2026-12-06",
+    "tags": [
+     "sports",
+     "nfl",
+     "games"
+    ],
+    "cursor": "9",
+    "isLive": false,
+    "beginAt": "2026-12-06T21:05:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nfl",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1440901",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1440904",
+   "title": "Bills vs. Patriots",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T21:25:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "3539263000000",
+   "meta": {
+    "slug": "nfl-buf-ne-2026-12-06",
+    "tags": [
+     "sports",
+     "nfl",
+     "games"
+    ],
+    "cursor": "3",
+    "isLive": false,
+    "beginAt": "2026-12-06T21:25:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nfl",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1440904",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1440905",
+   "title": "Texans vs. Steelers",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/nfl.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T01:20:00.000Z",
+   "status": "closed",
+   "is_multi": true,
+   "volume_micros": "3260220000000",
+   "meta": {
+    "slug": "nfl-hou-pit-2026-12-07",
+    "tags": [
+     "sports",
+     "nfl",
+     "games"
+    ],
+    "cursor": "3",
+    "isLive": true,
+    "beginAt": "2026-12-07T01:20:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nfl",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1440905",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1472338",
+   "title": "Lakers vs. Thunder",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/super+cool+basketball+in+red+and+blue+wow.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T00:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "2082946000000",
+   "meta": {
+    "slug": "nba-lal-okc-2026-12-06",
+    "tags": [
+     "sports",
+     "nba",
+     "games",
+     "basketball"
+    ],
+    "cursor": "21",
+    "isLive": false,
+    "beginAt": "2026-12-07T00:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nba",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1472338",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1472339",
+   "title": "Kings vs. Nuggets",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/super+cool+basketball+in+red+and+blue+wow.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T02:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "1967471000000",
+   "meta": {
+    "slug": "nba-sac-den-2026-12-06",
+    "tags": [
+     "sports",
+     "nba",
+     "games",
+     "basketball"
+    ],
+    "cursor": "3",
+    "isLive": false,
+    "beginAt": "2026-12-07T02:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "nba",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1472339",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1475003",
+   "title": "Club Atlético de Madrid vs. Real Betis Balompié",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-lal.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T20:00:00.000Z",
+   "status": "resolved",
+   "is_multi": true,
+   "volume_micros": "946777000000",
+   "meta": {
+    "slug": "lal-mad-bet-2026-12-06",
+    "tags": [
+     "sports",
+     "games",
+     "soccer",
+     "la-liga",
+     "lal"
+    ],
+    "cursor": "15",
+    "isLive": false,
+    "beginAt": "2026-12-06T20:00:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "lal",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1475003",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1480653",
+   "title": "Alemannia Aachen vs. TSV Havelse",
+   "category": "sports",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/bl3.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:30:00.000Z",
+   "status": "closed",
+   "is_multi": true,
+   "volume_micros": "7847000000",
+   "meta": {
+    "slug": "bl3-aac-hav-2026-12-06",
+    "tags": [
+     "sports",
+     "games",
+     "soccer",
+     "bl3"
+    ],
+    "cursor": "333",
+    "isLive": false,
+    "beginAt": "2026-12-06T18:30:00.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "bl3",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1480653",
+    "skippedMarkets": 0,
+    "jupiterCategory": "sports",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1484732",
+   "title": "Bitcoin price on December 7?",
+   "category": "crypto",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T17:00:00.000Z",
+   "status": "open",
+   "is_multi": true,
+   "volume_micros": "90492000000",
+   "meta": {
+    "slug": "bitcoin-price-on-december-7-2026",
+    "tags": [
+     "crypto",
+     "bitcoin",
+     "weekly",
+     "neg-risk",
+     "crypto-prices",
+     "recurring",
+     "hide-from-new"
+    ],
+    "cursor": "158",
+    "isLive": false,
+    "beginAt": null,
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "btc",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1484732",
+    "skippedMarkets": 0,
+    "jupiterCategory": "crypto",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-1490569",
+   "title": "Bitcoin price on December 8?",
+   "category": "crypto",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2026-12-08T17:00:00.000Z",
+   "status": "open",
+   "is_multi": true,
+   "volume_micros": "19067000000",
+   "meta": {
+    "slug": "bitcoin-price-on-december-8-2026",
+    "tags": [
+     "crypto",
+     "bitcoin",
+     "weekly",
+     "neg-risk",
+     "crypto-prices",
+     "recurring",
+     "hide-from-new"
+    ],
+    "cursor": "1138",
+    "isLive": false,
+    "beginAt": null,
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "btc",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-1490569",
+    "skippedMarkets": 0,
+    "jupiterCategory": "crypto",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-89502",
+   "title": "What price will Bitcoin hit in 2026?",
+   "category": "crypto",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/BTC+fullsize.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2027-01-01T05:00:00.000Z",
+   "status": "open",
+   "is_multi": true,
+   "volume_micros": "114206053000000",
+   "meta": {
+    "slug": "what-price-will-bitcoin-hit-before-2027",
+    "tags": [
+     "bitcoin",
+     "yearly",
+     "hit-price",
+     "crypto-prices",
+     "crypto",
+     "earn-4"
+    ],
+    "cursor": "6",
+    "isLive": false,
+    "beginAt": "2025-11-24T19:13:13.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "btc",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-89502",
+    "skippedMarkets": 0,
+    "jupiterCategory": "crypto",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_event_id": "POLY-89525",
+   "title": "What price will Solana hit in 2026?",
+   "category": "crypto",
+   "image_url": "https://polymarket-upload.s3.us-east-2.amazonaws.com/SOL-logo.png",
+   "rules": "This market will close and expire after a winner is declared.",
+   "resolution_source": null,
+   "close_time": "2027-01-01T05:00:00.000Z",
+   "status": "open",
+   "is_multi": true,
+   "volume_micros": "3268755000000",
+   "meta": {
+    "slug": "what-price-will-solana-hit-before-2027",
+    "tags": [
+     "yearly",
+     "solana",
+     "hit-price",
+     "crypto",
+     "crypto-prices",
+     "earn-4"
+    ],
+    "cursor": "49",
+    "isLive": false,
+    "beginAt": "2025-11-24T19:43:06.000Z",
+    "provider": "polymarket",
+    "subtitle": "",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "subcategory": "sol",
+    "closeCondition": "This market will close and expire after a winner is declared.",
+    "jupiterEventId": "POLY-89525",
+    "skippedMarkets": 0,
+    "jupiterCategory": "crypto",
+    "sportsMarketType": null
+   },
+   "provider": "polymarket"
+  }
+ ],
+ "markets": [
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-1339767",
+   "venue_event_id": "POLY-89502",
+   "title": "↓ 50,000",
+   "resolution_rules": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) between November 24, 2025, 14:00 and December 31, 2026, 23:59 in the ET timezone has a final \"Low\" price equal to or lower than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Low\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+   "resolution_source": null,
+   "close_time": "2027-01-01T05:00:00.000Z",
+   "status": "resolved",
+   "result": "yes",
+   "yes_price_micros": null,
+   "no_price_micros": null,
+   "yes_bid_micros": null,
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 25,
+   "meta": {
+    "eventId": "POLY-89502",
+    "openTime": 1770302884,
+    "provider": "polymarket",
+    "rawTitle": "↓ 50,000",
+    "rawVolume": 11641340,
+    "resolveAt": "2026-12-04T20:02:57.688Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xce3c54c3e773e8b3bf73e4c12af93205b21195d03b9c386e22f274b9acfc2c56",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "13887983551129862992605123088744175927084435631400400451585519366058907542147",
+     "41832664285845832459030640969891483663884721696292020563915305291791682631668"
+    ],
+    "isTeamMarket": false,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": null,
+    "marketResultPubkey": "98TcTZu6RvQaXA9rEKzXHi3krpFoeGdXPtEzQRgNY4TM"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782271",
+   "venue_event_id": "POLY-1331880:f1_race_winner",
+   "title": "Lando Norris",
+   "resolution_rules": "This is a polymarket on the winner of the 2026 F1 Abu Dhabi Grand Prix, scheduled for Dec 6, 2026.\n\nIf the 2026 F1 Abu Dhabi Grand Prix is canceled or rescheduled to a date after Dec 13, 2026, this market will resolve to “Other.”\n\nThis market will resolve in favor of the driver who is officially listed in first place in the Final Classification published by the FIA following the conclusion of the race. The Final Classification is typically released 30-60 minutes after the race ends and includes any applied time penalties and official adjustments.\n\nDisqualifications or changes made after the publication of the Final Classification will not affect market resolution. The timing of the podium ceremony does not determine the result for this market — only the FIA's published classification will be used to resolve this market.\n\nThe resolution source will be the official Formula 1 website and a consensus of credible sports news reporting.",
+   "resolution_source": null,
+   "close_time": "2026-12-13T13:00:00.000Z",
+   "status": "resolved",
+   "result": "no",
+   "yes_price_micros": "1000",
+   "no_price_micros": "1000000",
+   "yes_bid_micros": null,
+   "no_bid_micros": "999000",
+   "volume_micros": "0",
+   "sort_order": 13,
+   "meta": {
+    "eventId": "POLY-1331880",
+    "openTime": 1794054632,
+    "provider": "polymarket",
+    "rawTitle": "Lando Norris",
+    "rawVolume": 68928,
+    "resolveAt": "2026-12-06T20:50:19.378Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xdad16084a3ec901c2bb03b95d673a691a89f3d53de2745dd38b4a85bd4f1f684",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "111562971154308710311811896866155266290251519791736415659676308720443365729245",
+     "75860161090206226790986308777798529054147604719811738785545497659169088699197"
+    ],
+    "isTeamMarket": false,
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "f1_race_winner",
+    "marketResultPubkey": "7wEoBosLNoM2U7U3P8NbKzDf4LmocMt2zGcrSrm1u8J5"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782289",
+   "venue_event_id": "POLY-1331880:f1_race_winner",
+   "title": "Oscar Piastri",
+   "resolution_rules": "This is a polymarket on the winner of the 2026 F1 Abu Dhabi Grand Prix, scheduled for Dec 6, 2026.\n\nIf the 2026 F1 Abu Dhabi Grand Prix is canceled or rescheduled to a date after Dec 13, 2026, this market will resolve to “Other.”\n\nThis market will resolve in favor of the driver who is officially listed in first place in the Final Classification published by the FIA following the conclusion of the race. The Final Classification is typically released 30-60 minutes after the race ends and includes any applied time penalties and official adjustments.\n\nDisqualifications or changes made after the publication of the Final Classification will not affect market resolution. The timing of the podium ceremony does not determine the result for this market — only the FIA's published classification will be used to resolve this market.\n\nThe resolution source will be the official Formula 1 website and a consensus of credible sports news reporting.",
+   "resolution_source": null,
+   "close_time": "2026-12-13T13:00:00.000Z",
+   "status": "resolved",
+   "result": "no",
+   "yes_price_micros": "1000",
+   "no_price_micros": "1000000",
+   "yes_bid_micros": null,
+   "no_bid_micros": "999000",
+   "volume_micros": "0",
+   "sort_order": 18,
+   "meta": {
+    "eventId": "POLY-1331880",
+    "openTime": 1794054632,
+    "provider": "polymarket",
+    "rawTitle": "Oscar Piastri",
+    "rawVolume": 64686,
+    "resolveAt": "2026-12-06T20:50:17.720Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x49f987ceb684258ac85093dc5dbc3b3ad815e8171c1a985a83de557fe928b895",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "4067132677755929712943783976652601341814941123969258494632585117573176762787",
+     "85127345287093537487491122624989818320215017219478483638019582060648950094005"
+    ],
+    "isTeamMarket": false,
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "f1_race_winner",
+    "marketResultPubkey": "6ATzcbMUexhafcBbMjVaaqbghqMJgioAXWCB6q9pwDwb"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701503",
+   "venue_event_id": "POLY-89502",
+   "title": "↓ 35,000",
+   "resolution_rules": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) between November 24, 2025, 14:00 and December 31, 2026, 23:59 in the ET timezone has a final \"Low\" price equal to or lower than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Low\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+   "resolution_source": null,
+   "close_time": "2027-01-01T05:00:00.000Z",
+   "status": "open",
+   "result": null,
+   "yes_price_micros": "169000",
+   "no_price_micros": "832000",
+   "yes_bid_micros": "168000",
+   "no_bid_micros": "831000",
+   "volume_micros": "0",
+   "sort_order": 1,
+   "meta": {
+    "eventId": "POLY-89502",
+    "openTime": 1764011239,
+    "provider": "polymarket",
+    "rawTitle": "↓ 35,000",
+    "rawVolume": 5710025,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x2745c38ff0617cb345c1d2df19b4f74ea777508e07411e88eeb6ab3affcda2a2",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "19830138103155427354579425893303398904208550475895360582465715721785944321950",
+     "106725919441008051918080506395399719013818419425017982342714970506626839446049"
+    ],
+    "isTeamMarket": false,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": null,
+    "marketResultPubkey": null
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701504",
+   "venue_event_id": "POLY-89502",
+   "title": "↓ 25,000",
+   "resolution_rules": "This market will immediately resolve to \"Yes\" if any Binance 1 minute candle for Bitcoin (BTC/USDT) between November 24, 2025, 14:00 and December 31, 2026, 23:59 in the ET timezone has a final \"Low\" price equal to or lower than the price specified in the title. Otherwise, this market will resolve to \"No.\"\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Low\" prices available at https://www.binance.com/en/trade/BTC_USDT, with the chart settings on \"1m\" for one-minute candles selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance BTC/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+   "resolution_source": null,
+   "close_time": "2027-01-01T05:00:00.000Z",
+   "status": "open",
+   "result": null,
+   "yes_price_micros": "50000",
+   "no_price_micros": "955000",
+   "yes_bid_micros": "45000",
+   "no_bid_micros": "950000",
+   "volume_micros": "0",
+   "sort_order": 3,
+   "meta": {
+    "eventId": "POLY-89502",
+    "openTime": 1764011237,
+    "provider": "polymarket",
+    "rawTitle": "↓ 25,000",
+    "rawVolume": 2302989,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xe326d1abf5fb59b82ecfdff3348e75f90561eace327ba1bdc8d38d045ddbe775",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "58908160299895538838177673280060816284346493901538403975218911918392404378292",
+     "44020894143429291435765313920570636537547227867267163638960074550696342100042"
+    ],
+    "isTeamMarket": false,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": null,
+    "marketResultPubkey": null
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701579",
+   "venue_event_id": "POLY-89525",
+   "title": "↓ 40",
+   "resolution_rules": "This market will immediately resolve to “Yes” if any Binance 1-minute candle for Solana (SOL/USDT) between November 24, 2025, 14:30 and December 31, 2026, 23:59 in the ET timezone has a final “Low” price equal to or lower than the price specified in the title. Otherwise, this market will resolve to “No.”\n\nThe resolution source for this market is Binance, specifically the SOL/USDT “Low” prices available at:\nhttps://www.binance.com/en/trade/SOL_USDT with the chart settings on “1m” (one-minute candles) selected on the top bar.\n\nPlease note that the outcome of this market depends solely on the price data from the Binance SOL/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market.",
+   "resolution_source": null,
+   "close_time": "2027-01-01T05:00:00.000Z",
+   "status": "open",
+   "result": null,
+   "yes_price_micros": "185000",
+   "no_price_micros": "843000",
+   "yes_bid_micros": "157000",
+   "no_bid_micros": "815000",
+   "volume_micros": "0",
+   "sort_order": 1,
+   "meta": {
+    "eventId": "POLY-89525",
+    "openTime": 1764013079,
+    "provider": "polymarket",
+    "rawTitle": "↓ 40",
+    "rawVolume": 370108,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x5c2f3ac4fe84f1a399f9f1e05de8e5cf1a5e80e2de32e92c084253972a3e7e67",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "60939283599971443205863441964389237273348599405730669904573366241715938687248",
+     "71290936611520034093626014449265441350381106650836604316273511063866041375457"
+    ],
+    "isTeamMarket": false,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": null,
+    "marketResultPubkey": null
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247813-1",
+   "venue_event_id": "POLY-1440894",
+   "title": "Bears",
+   "resolution_rules": "In the upcoming NFL football game between Jaguars and Bears, originally scheduled for Sunday, December 6, 2026 at 1:00 PM ET (as of creation of the first market related to the event):\nThis market will resolve to \"Jaguars\" if Jaguars win the game.\nThis market will resolve to \"Bears\" if Bears win the game.\nOvertime is included if played.\nIf the game ends in a tie, this market will resolve 50-50.\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:00:00.000Z",
+   "status": "resolved",
+   "result": "yes",
+   "yes_price_micros": "1000000",
+   "no_price_micros": null,
+   "yes_bid_micros": "998000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 0,
+   "meta": {
+    "eventId": "POLY-1440894",
+    "openTime": 1795324517,
+    "provider": "polymarket",
+    "rawTitle": "Bears",
+    "rawVolume": 1666343,
+    "resolveAt": "2026-12-06T21:32:26.550Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xe0f0d7dac6ac967cdd2a3002039db64e12a3762580842eb7a979f04ecb5e1857",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "53295699702255640431559048586064218067879065616603284232561004222368743679956",
+     "14367282847350211633991162880731273232441803908368522752653562262760028806627"
+    ],
+    "isTeamMarket": true,
+    "marketOptions": [
+     {
+      "label": "Bears",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "5ttecnBoFLtyfAEzynne8pM9Y6nDvDnqYnSjb7jkfqeG"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247819-1",
+   "venue_event_id": "POLY-1440897",
+   "title": "Saints",
+   "resolution_rules": "In the upcoming NFL football game between Packers and Saints, originally scheduled for Sunday, December 6, 2026 at 1:00 PM ET (as of creation of the first market related to the event):\nThis market will resolve to \"Packers\" if Packers win the game.\nThis market will resolve to \"Saints\" if Saints win the game.\nOvertime is included if played.\nIf the game ends in a tie, this market will resolve 50-50.\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:00:00.000Z",
+   "status": "resolved",
+   "result": "no",
+   "yes_price_micros": "1000000",
+   "no_price_micros": null,
+   "yes_bid_micros": "17000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 1,
+   "meta": {
+    "eventId": "POLY-1440897",
+    "openTime": 1795324517,
+    "provider": "polymarket",
+    "rawTitle": "Saints",
+    "rawVolume": 787745,
+    "resolveAt": "2026-12-06T21:32:51.282Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xfd25a61aff8b0608d163f5ef2c27d462538a37dc3d941d4a497623879a19a854",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "77397837681279801274285470396692974260007123967581748827019412332353317234353",
+     "75928560584025361948745051587134372083806650113938958218471991130020433299643"
+    ],
+    "isTeamMarket": true,
+    "marketOptions": [
+     {
+      "label": "Saints",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "HuZUEw7de7shx5d8s9L5fYo6xAP7iJm73QGLjQFKRVww"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247824-0",
+   "venue_event_id": "POLY-1440898",
+   "title": "49ers",
+   "resolution_rules": "In the upcoming NFL football game between 49ers and Giants, originally scheduled for Sunday, December 6, 2026 at 1:00 PM ET (as of creation of the first market related to the event):\nThis market will resolve to \"49ers\" if 49ers win the game.\nThis market will resolve to \"Giants\" if Giants win the game.\nOvertime is included if played.\nIf the game ends in a tie, this market will resolve 50-50.\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:00:00.000Z",
+   "status": "resolved",
+   "result": "yes",
+   "yes_price_micros": "1000000",
+   "no_price_micros": null,
+   "yes_bid_micros": "999000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 0,
+   "meta": {
+    "eventId": "POLY-1440898",
+    "openTime": 1795324517,
+    "provider": "polymarket",
+    "rawTitle": "49ers",
+    "rawVolume": 288371,
+    "resolveAt": "2026-12-06T21:24:16.231Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x9af6f5fe109b62382866f6c9d8b05e24d7da6d3a189e1eef79218fe0f0793e0b",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "50514095924159794241857677416980342738121273066626698526200082212098918141414",
+     "96062378652955706916502869876490667676411531826035780871223522142362431035410"
+    ],
+    "isTeamMarket": true,
+    "marketOptions": [
+     {
+      "label": "49ers",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "v8SsGpPBnPt9Fh982Ci1miEi2Ua4SEE7roDjZ2DwREu"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247830-1",
+   "venue_event_id": "POLY-1440901",
+   "title": "Cardinals",
+   "resolution_rules": "In the upcoming NFL football game between Eagles and Cardinals, originally scheduled for Sunday, December 6, 2026 at 4:05 PM ET (as of creation of the first market related to the event):\nThis market will resolve to \"Eagles\" if Eagles win the game.\nThis market will resolve to \"Cardinals\" if Cardinals win the game.\nOvertime is included if played.\nIf the game ends in a tie, this market will resolve 50-50.\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T21:05:00.000Z",
+   "status": "resolved",
+   "result": "yes",
+   "yes_price_micros": "1000000",
+   "no_price_micros": null,
+   "yes_bid_micros": "999000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 0,
+   "meta": {
+    "eventId": "POLY-1440901",
+    "openTime": 1795324522,
+    "provider": "polymarket",
+    "rawTitle": "Cardinals",
+    "rawVolume": 977857,
+    "resolveAt": "2026-12-07T00:26:16.399Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x6add09720e46f7439a377243a4678e2300ce50c16f0bd5e62ada7d61c26695a2",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "59082643901645254377844363767619788423973646236785548988730570997366093539094",
+     "50152820296057785975310894197477265076907253824207538073866706198688818088638"
+    ],
+    "isTeamMarket": true,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Cardinals",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "B6iJJNXmeq3cQYbznRv38QPtD7KSgdUvFAntdvvzprM7"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247833-0",
+   "venue_event_id": "POLY-1440904",
+   "title": "Bills",
+   "resolution_rules": "In the upcoming NFL football game between Bills and Patriots, originally scheduled for Sunday, December 6, 2026 at 4:25 PM ET (as of creation of the first market related to the event):\nThis market will resolve to \"Bills\" if Bills win the game.\nThis market will resolve to \"Patriots\" if Patriots win the game.\nOvertime is included if played.\nIf the game ends in a tie, this market will resolve 50-50.\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.",
+   "resolution_source": null,
+   "close_time": "2026-12-06T21:25:00.000Z",
+   "status": "resolved",
+   "result": "no",
+   "yes_price_micros": "640000",
+   "no_price_micros": null,
+   "yes_bid_micros": "630000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 0,
+   "meta": {
+    "eventId": "POLY-1440904",
+    "openTime": 1795324525,
+    "provider": "polymarket",
+    "rawTitle": "Bills",
+    "rawVolume": 2062825,
+    "resolveAt": "2026-12-07T00:47:47.683Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xc8f1e6417c20725c352687c360f76b00bf9cde06dac085e1ee7510d74062d465",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "65731603112410404200067182090355984434065482511410095664913434866178043260015",
+     "68899790108393249094032564882346261049560908526831110365818538198135962345597"
+    ],
+    "isTeamMarket": true,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Bills",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "BaQCKj8CXqHyLXtkfErnTim5ea1HMWnyiLHUf8DZ7tQg"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247834-1",
+   "venue_event_id": "POLY-1440905",
+   "title": "Steelers",
+   "resolution_rules": "In the upcoming NFL football game between Texans and Steelers, originally scheduled for Sunday, December 6, 2026 at 8:20 PM ET (as of creation of the first market related to the event):\nThis market will resolve to \"Texans\" if Texans win the game.\nThis market will resolve to \"Steelers\" if Steelers win the game.\nOvertime is included if played.\nIf the game ends in a tie, this market will resolve 50-50.\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T01:20:00.000Z",
+   "status": "closed",
+   "result": null,
+   "yes_price_micros": "963000",
+   "no_price_micros": null,
+   "yes_bid_micros": "961000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 0,
+   "meta": {
+    "eventId": "POLY-1440905",
+    "openTime": 1795324527,
+    "provider": "polymarket",
+    "rawTitle": "Steelers",
+    "rawVolume": 1185859,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x54eddb6bdbc055e3033d3eb3a69fd8ded359969e3a07080bff67f340d08c07f6",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "56449867126835857178752208547476863001594234139682971363688753848230150582938",
+     "73493269174060273767070000569269838850231569398961321690415125441776374604047"
+    ],
+    "isTeamMarket": true,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Steelers",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": null
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7415545-0",
+   "venue_event_id": "POLY-1472338",
+   "title": "Lakers",
+   "resolution_rules": "In the upcoming NBA game between Lakers and Thunder, originally scheduled for Sunday, December 6, 2026 at 7:00 PM ET (as of creation of the first market related to the event):\nIf the Lakers win, the market will resolve to \"Lakers\".\nIf the Thunder win, the market will resolve to \"Thunder\".\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.\nThe result will be determined based on the final score including any overtime periods.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T00:00:00.000Z",
+   "status": "resolved",
+   "result": "yes",
+   "yes_price_micros": "480000",
+   "no_price_micros": null,
+   "yes_bid_micros": "470000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 1,
+   "meta": {
+    "eventId": "POLY-1472338",
+    "openTime": 1795858173,
+    "provider": "polymarket",
+    "rawTitle": "Lakers",
+    "rawVolume": 1421824,
+    "resolveAt": "2026-12-07T02:42:16.924Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x20e339079c8bf8d7df526a74d72309e50cc400389457cf881ad112d26095d205",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "24996345117088448619292937230162757807185594830455055573802112500926088544771",
+     "100160450578681749041538774422853724394747542129208878773562160257114717644129"
+    ],
+    "isTeamMarket": true,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Lakers",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "8PaRdeRhAkXRMciMMTd7nkbDhZxtXXn55XAbyYgoybnU"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7415546-0",
+   "venue_event_id": "POLY-1472339",
+   "title": "Kings",
+   "resolution_rules": "In the upcoming NBA game between Kings and Nuggets, originally scheduled for Sunday, December 6, 2026 at 9:00 PM ET (as of creation of the first market related to the event):\nIf the Kings win, the market will resolve to \"Kings\".\nIf the Nuggets win, the market will resolve to \"Nuggets\".\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve 50-50.\nThe result will be determined based on the final score including any overtime periods.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T02:00:00.000Z",
+   "status": "resolved",
+   "result": "no",
+   "yes_price_micros": "1000",
+   "no_price_micros": null,
+   "yes_bid_micros": "1000",
+   "no_bid_micros": null,
+   "volume_micros": "0",
+   "sort_order": 1,
+   "meta": {
+    "eventId": "POLY-1472339",
+    "openTime": 1795858177,
+    "provider": "polymarket",
+    "rawTitle": "Kings",
+    "rawVolume": 499313,
+    "resolveAt": "2026-12-07T04:35:16.600Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x915a4a8338581dd5937e42995dc14dbc70d8dab1e77ef862acd1e24e79e12497",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "62636542522435526280752949330674683574902726031339628879461280128689299404230",
+     "24304942495374846718704884627841110601142347168398643770390713510897559729354"
+    ],
+    "isTeamMarket": true,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Kings",
+      "buyYes": true
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "2TXyUkEXre5XJAw5kburM7Xg46V4MG99DJbyXjAZeFRk"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7430555",
+   "venue_event_id": "POLY-1475003",
+   "title": "Real Betis Balompié",
+   "resolution_rules": "In the upcoming La Liga game between Club Atlético de Madrid and Real Betis Balompié, originally scheduled for Sunday, December 6, 2026 at 3:00 PM ET (as of creation of the first market related to the event):\nIf Real Betis Balompié wins, this market will resolve to \"Yes\".\nOtherwise, this market will resolve to \"No\".\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve to \"No\".\nThe following abandonment rules apply only when this market's outcome was not already definitively determined under its rules before abandonment. If the game is abandoned, this market will resolve according to the official ruling of the governing body or event organizers on the abandoned game. If a result is awarded by Tuesday, December 8, 2026, 11:59 PM ET that determines this market's outcome, this market will resolve based on the awarded result, regardless of the score as played. If no such result is awarded and the result as played at the time of abandonment is declared to stand by Tuesday, December 8, 2026, 11:59 PM ET, this market will resolve based on the game as played. If the game is replayed or resumed from the point of abandonment and has an official result by Tuesday, December 8, 2026, 11:59 PM ET, this market will resolve based on the completed result. In any other case, this market will resolve to \"No\".\nThis market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.\n\nRecognizable abbreviations, alternate or erroneous spellings, sponsor names, regional identifiers, and minor formatting differences in a team's or player's name will not affect resolution, provided the intended team or player can be clearly and uniquely identified as a participant in the listed fixture or competition. If a listed name has no reasonable connection to any participant, or could reasonably refer to more than one participant such that the intended team or player cannot be determined, this market will resolve as it would if the listed fixture had been canceled entirely; a listed participant who cannot be identified does not count as inactive or absent. The primary resolution source for this market will be official match information from La Liga (https://www.laliga.com/). If the governing body or event organizers have not published final statistics within 2 hours of the event's conclusion, data from Flashscore may be used; if Flashscore data is unavailable, data from Sofascore may be used; if neither is available, a consensus of credible reporting may be used. Revisions to officially declared final scores made after market resolution will not be accounted for in determining the outcome. If no acceptable data is available within 24 hours of the event's conclusion, this market will resolve to \"No\".",
+   "resolution_source": null,
+   "close_time": "2026-12-06T20:00:00.000Z",
+   "status": "resolved",
+   "result": "yes",
+   "yes_price_micros": "1000000",
+   "no_price_micros": "1000000",
+   "yes_bid_micros": "98000",
+   "no_bid_micros": "901000",
+   "volume_micros": "0",
+   "sort_order": 2,
+   "meta": {
+    "eventId": "POLY-1475003",
+    "openTime": 1795896393,
+    "provider": "polymarket",
+    "rawTitle": "Real Betis Balompié",
+    "rawVolume": 335040,
+    "resolveAt": "2026-12-06T22:20:14.008Z",
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x79e1f329fbd38883c8c608e16e07ee057d6c955d9c625b54305946d6a594fbcf",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "21474443892125392893377609064111280480642243819366306664212235514314835631772",
+     "109722244112285939998647642498631377448741066823214372848257396404092415765493"
+    ],
+    "isTeamMarket": false,
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": "DXLgvv5Sv3oWPWK27Qc9YoNbaC78v1eXjkfjh735LQcc"
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7459801",
+   "venue_event_id": "POLY-1480653",
+   "title": "TSV Havelse",
+   "resolution_rules": "In the upcoming 3. Liga game between Alemannia Aachen and TSV Havelse, originally scheduled for Sunday, December 6, 2026 at 1:30 PM ET (as of creation of the first market related to the event):\nIf TSV Havelse wins, this market will resolve to \"Yes\".\nOtherwise, this market will resolve to \"No\".\nIf this market's outcome was definitively determined under its rules by the listed resolution sources before abandonment, that outcome will stand. Otherwise, the following no-result provisions apply. If the game is canceled, does not start by Tuesday, December 8, 2026, 11:59 PM ET, or is abandoned with no official result by that time, this market will resolve to \"No\".\nThe following abandonment rules apply only when this market's outcome was not already definitively determined under its rules before abandonment. If the game is abandoned, this market will resolve according to the official ruling of the governing body or event organizers on the abandoned game. If a result is awarded by Tuesday, December 8, 2026, 11:59 PM ET that determines this market's outcome, this market will resolve based on the awarded result, regardless of the score as played. If no such result is awarded and the result as played at the time of abandonment is declared to stand by Tuesday, December 8, 2026, 11:59 PM ET, this market will resolve based on the game as played. If the game is replayed or resumed from the point of abandonment and has an official result by Tuesday, December 8, 2026, 11:59 PM ET, this market will resolve based on the completed result. In any other case, this market will resolve to \"No\".\nThis market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.\n\nRecognizable abbreviations, alternate or erroneous spellings, sponsor names, regional identifiers, and minor formatting differences in a team's or player's name will not affect resolution, provided the intended team or player can be clearly and uniquely identified as a participant in the listed fixture or competition. If a listed name has no reasonable connection to any participant, or could reasonably refer to more than one participant such that the intended team or player cannot be determined, this market will resolve as it would if the listed fixture had been canceled entirely; a listed participant who cannot be identified does not count as inactive or absent. The primary resolution source for this market will be official match information from 3. Liga (https://www.dfb.de/maenner/ligen/3-liga). If the governing body or event organizers have not published final statistics within 2 hours of the event's conclusion, data from Flashscore may be used; if Flashscore data is unavailable, data from Sofascore may be used; if neither is available, a consensus of credible reporting may be used. Revisions to officially declared final scores made after market resolution will not be accounted for in determining the outcome. If no acceptable data is available within 24 hours of the event's conclusion, this market will resolve to \"No\".",
+   "resolution_source": null,
+   "close_time": "2026-12-06T18:30:00.000Z",
+   "status": "closed",
+   "result": null,
+   "yes_price_micros": "1000",
+   "no_price_micros": "1000000",
+   "yes_bid_micros": "1000",
+   "no_bid_micros": "999000",
+   "volume_micros": "0",
+   "sort_order": 2,
+   "meta": {
+    "eventId": "POLY-1480653",
+    "openTime": 1795987529,
+    "provider": "polymarket",
+    "rawTitle": "TSV Havelse",
+    "rawVolume": 1672,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xa1ecf0e457ff055769cac4be54367662343fb057c842325bd4f4f63e83fab90a",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "115080644259040004048754380664984597503997735113309503467118814606438909198195",
+     "58472577979514638260959979109803455314216971222233047600057204345627341600444"
+    ],
+    "isTeamMarket": false,
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": "moneyline",
+    "marketResultPubkey": null
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "venue_event_id": "POLY-1484732",
+   "title": "54,000-56,000",
+   "resolution_rules": "This market will resolve according to the final \"Close\" price of the Binance 1 minute candle for BTC/USDT closing at 12:00 in the ET timezone (noon) on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Close\" prices currently available at https://www.binance.com/en/trade/BTC_USDT with \"1m\" and \"Candles\" selected on the top bar.\n\nIf the reported value falls exactly between two brackets, then this market will resolve to the higher range bracket.\n\nPlease note that this market is about the price according to Binance BTC/USDT, not according to other exchanges or trading pairs.",
+   "resolution_source": null,
+   "close_time": "2026-12-07T17:00:00.000Z",
+   "status": "open",
+   "result": null,
+   "yes_price_micros": "9000",
+   "no_price_micros": "996000",
+   "yes_bid_micros": "4000",
+   "no_bid_micros": "991000",
+   "volume_micros": "0",
+   "sort_order": 3,
+   "meta": {
+    "eventId": "POLY-1484732",
+    "openTime": 1796058020,
+    "provider": "polymarket",
+    "rawTitle": "54,000-56,000",
+    "rawVolume": 9258,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0xbd85c31f58d99dcab92cb458c2c08282f9b5a9b318fbb16befe779ac21d428eb",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "9334406130369869581643550986432127990677681448459304440904948049837006186095",
+     "76783029964587412997736957777346643656564774813129300082021458869666631631851"
+    ],
+    "isTeamMarket": false,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": null,
+    "marketResultPubkey": null
+   }
+  },
+  {
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "venue_event_id": "POLY-1490569",
+   "title": "56,000-58,000",
+   "resolution_rules": "This market will resolve according to the final \"Close\" price of the Binance 1 minute candle for BTC/USDT closing at 12:00 in the ET timezone (noon) on the date specified in the title. Otherwise, this market will resolve to \"No\".\n\nThe resolution source for this market is Binance, specifically the BTC/USDT \"Close\" prices currently available at https://www.binance.com/en/trade/BTC_USDT with \"1m\" and \"Candles\" selected on the top bar.\n\nIf the reported value falls exactly between two brackets, then this market will resolve to the higher range bracket.\n\nPlease note that this market is about the price according to Binance BTC/USDT, not according to other exchanges or trading pairs.",
+   "resolution_source": null,
+   "close_time": "2026-12-08T17:00:00.000Z",
+   "status": "open",
+   "result": null,
+   "yes_price_micros": "14000",
+   "no_price_micros": "998000",
+   "yes_bid_micros": "2000",
+   "no_bid_micros": "986000",
+   "volume_micros": "0",
+   "sort_order": 3,
+   "meta": {
+    "eventId": "POLY-1490569",
+    "openTime": 1796144479,
+    "provider": "polymarket",
+    "rawTitle": "56,000-58,000",
+    "rawVolume": 2913,
+    "resolveAt": null,
+    "payoutMint": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+    "sportsLine": null,
+    "conditionId": "0x025deb9a0a06125e3ea3d58ab4a86aff3e000b00000000000000000000000300",
+    "depositMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "clobTokenIds": [
+     "1070568537469825733076311768854201996645787162959996954372620300029599417088",
+     "1070568537469825733076311768854201996645787162959996954372620300029599417089"
+    ],
+    "isTeamMarket": false,
+    "minUsdMicros": "5000000",
+    "marketOptions": [
+     {
+      "label": "Yes",
+      "buyYes": true
+     },
+     {
+      "label": "No",
+      "buyYes": false
+     }
+    ],
+    "minOrderMicros": "5000000",
+    "sportsMarketType": null,
+    "marketResultPubkey": null
+   }
+  }
+ ],
+ "posts": [
+  {
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247813-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "510454099",
+   "price_micros": "609999",
+   "source_ref": "order-5222635",
+   "created_at": "2026-12-03T05:06:59.000Z"
+  },
+  {
+   "address": "HanNgoEWQFemyQoxNUBk6sAk47r8xcVkNNDwXbRRT1uq",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-1339767",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "9693233540",
+   "price_micros": "882174",
+   "source_ref": "order-5240745",
+   "created_at": "2026-12-04T17:00:52.000Z"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701503",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "1283951140",
+   "price_micros": "319802",
+   "source_ref": "order-5249056",
+   "created_at": "2026-12-05T04:35:41.000Z"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701504",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "405178240",
+   "price_micros": "117927",
+   "source_ref": "order-5249064",
+   "created_at": "2026-12-05T04:36:07.000Z"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701503",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "3890483810",
+   "price_micros": "323009",
+   "source_ref": "order-5249078",
+   "created_at": "2026-12-05T04:40:35.000Z"
+  },
+  {
+   "address": "GKEa2SXtoUsfeDjAhsmDNDmp9fobepjKGtMhqTmDPxNx",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-701579",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "1112736640",
+   "price_micros": "237789",
+   "source_ref": "order-5249082",
+   "created_at": "2026-12-05T04:40:48.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2227500",
+   "price_micros": "18000",
+   "source_ref": "order-5254767",
+   "created_at": "2026-12-05T15:13:42.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "323820",
+   "price_micros": "18000",
+   "source_ref": "order-5255103",
+   "created_at": "2026-12-05T15:33:34.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "540000",
+   "price_micros": "18000",
+   "source_ref": "order-5255447",
+   "created_at": "2026-12-05T15:55:39.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "449820",
+   "price_micros": "18000",
+   "source_ref": "order-5256069",
+   "created_at": "2026-12-05T16:33:27.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "360000",
+   "price_micros": "18000",
+   "source_ref": "order-5256079",
+   "created_at": "2026-12-05T16:33:48.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "180000",
+   "price_micros": "18000",
+   "source_ref": "order-5256307",
+   "created_at": "2026-12-05T16:46:38.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "1963620",
+   "price_micros": "18000",
+   "source_ref": "order-5256320",
+   "created_at": "2026-12-05T16:46:57.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "478800",
+   "price_micros": "18000",
+   "source_ref": "order-5256573",
+   "created_at": "2026-12-05T17:02:02.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "126000",
+   "price_micros": "18000",
+   "source_ref": "order-5256781",
+   "created_at": "2026-12-05T17:14:04.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "207360",
+   "price_micros": "18000",
+   "source_ref": "order-5256823",
+   "created_at": "2026-12-05T17:16:03.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "432000",
+   "price_micros": "18000",
+   "source_ref": "order-5256896",
+   "created_at": "2026-12-05T17:16:34.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "1260000",
+   "price_micros": "18000",
+   "source_ref": "order-5257001",
+   "created_at": "2026-12-05T17:22:14.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2347200",
+   "price_micros": "18000",
+   "source_ref": "order-5259125",
+   "created_at": "2026-12-05T18:17:18.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2018160",
+   "price_micros": "18000",
+   "source_ref": "order-5259148",
+   "created_at": "2026-12-05T18:18:24.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "90000",
+   "price_micros": "18000",
+   "source_ref": "order-5260096",
+   "created_at": "2026-12-05T19:35:19.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "180000",
+   "price_micros": "18000",
+   "source_ref": "order-5260102",
+   "created_at": "2026-12-05T19:35:38.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7477738",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "276480",
+   "price_micros": "18000",
+   "source_ref": "order-5260349",
+   "created_at": "2026-12-05T19:49:38.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782271",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "968517280",
+   "price_micros": "702165",
+   "source_ref": "order-5269625",
+   "created_at": "2026-12-06T14:12:48.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782271",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "63032960",
+   "price_micros": "661000",
+   "source_ref": "order-5269633",
+   "created_at": "2026-12-06T14:13:20.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782271",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "418234530",
+   "price_micros": "661000",
+   "source_ref": "order-5269640",
+   "created_at": "2026-12-06T14:13:45.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782289",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "4582555800",
+   "price_micros": "813000",
+   "source_ref": "order-5269768",
+   "created_at": "2026-12-06T14:24:10.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782289",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2311334280",
+   "price_micros": "774000",
+   "source_ref": "order-5269770",
+   "created_at": "2026-12-06T14:24:11.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782289",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "246574770",
+   "price_micros": "813000",
+   "source_ref": "order-5269790",
+   "created_at": "2026-12-06T14:24:36.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-6782289",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2514137762",
+   "price_micros": "774000",
+   "source_ref": "order-5269792",
+   "created_at": "2026-12-06T14:24:37.000Z"
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7459801",
+   "outcome": "no",
+   "side": "buy",
+   "usd_micros": "379306928",
+   "price_micros": "891794",
+   "source_ref": "order-5271388",
+   "created_at": "2026-12-06T16:32:38.000Z"
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7459801",
+   "outcome": "no",
+   "side": "sell",
+   "usd_micros": "373857400",
+   "price_micros": "878981",
+   "source_ref": "order-5271583",
+   "created_at": "2026-12-06T16:49:19.000Z"
+  },
+  {
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247819-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "9458399",
+   "price_micros": "279999",
+   "source_ref": "order-5272029",
+   "created_at": "2026-12-06T17:22:24.000Z"
+  },
+  {
+   "address": "3aEeTrhkwi2YprfwkpZkHFhJ3QRHC9YUrZnfnMX7mrKF",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247830-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "9498999",
+   "price_micros": "349999",
+   "source_ref": "order-5272037",
+   "created_at": "2026-12-06T17:22:35.000Z"
+  },
+  {
+   "address": "HYgaVTwh99tt9aJPhEipmGS6FAHgAduwXa169Q8JtbTN",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7430555",
+   "outcome": "no",
+   "side": "buy",
+   "usd_micros": "505052999",
+   "price_micros": "849999",
+   "source_ref": "order-5273698",
+   "created_at": "2026-12-06T19:36:52.000Z"
+  },
+  {
+   "address": "9ucDSHZkqiz3ThzXrmwPkqVWVBG8QFBiZr5wPHou6dWo",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247813-1",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "778233300",
+   "price_micros": "930000",
+   "source_ref": "order-5274498",
+   "created_at": "2026-12-06T20:48:45.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247824-0",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "975600000",
+   "price_micros": "900000",
+   "source_ref": "order-5274528",
+   "created_at": "2026-12-06T20:52:25.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247833-0",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2911197399",
+   "price_micros": "789999",
+   "source_ref": "order-5274533",
+   "created_at": "2026-12-06T20:52:49.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "5693380",
+   "price_micros": "14000",
+   "source_ref": "order-5275747",
+   "created_at": "2026-12-06T23:22:40.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247833-0",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "968520000",
+   "price_micros": "750000",
+   "source_ref": "order-5275960",
+   "created_at": "2026-12-07T00:17:00.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247833-0",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "968520000",
+   "price_micros": "750000",
+   "source_ref": "order-5276008",
+   "created_at": "2026-12-07T00:20:13.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "70000",
+   "price_micros": "14000",
+   "source_ref": "order-5276093",
+   "created_at": "2026-12-07T00:29:45.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7415545-0",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2858499311",
+   "price_micros": "402972",
+   "source_ref": "order-5276120",
+   "created_at": "2026-12-07T00:35:11.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "153860",
+   "price_micros": "14000",
+   "source_ref": "order-5276249",
+   "created_at": "2026-12-07T00:56:05.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2986620",
+   "price_micros": "14000",
+   "source_ref": "order-5276279",
+   "created_at": "2026-12-07T00:58:51.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2939720",
+   "price_micros": "14000",
+   "source_ref": "order-5276320",
+   "created_at": "2026-12-07T01:02:52.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "1843240",
+   "price_micros": "14000",
+   "source_ref": "order-5276339",
+   "created_at": "2026-12-07T01:08:18.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "308140",
+   "price_micros": "14000",
+   "source_ref": "order-5276343",
+   "created_at": "2026-12-07T01:09:34.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "1481620",
+   "price_micros": "14000",
+   "source_ref": "order-5276346",
+   "created_at": "2026-12-07T01:10:13.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "364000",
+   "price_micros": "14000",
+   "source_ref": "order-5276348",
+   "created_at": "2026-12-07T01:11:08.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7415546-0",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "187959599",
+   "price_micros": "119999",
+   "source_ref": "order-5276729",
+   "created_at": "2026-12-07T02:27:19.000Z"
+  },
+  {
+   "address": "FsCxrXVLN2ftDbwfjfebTVqa1HvoJTUfTwuqxx3BxDd9",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7505460",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2380000",
+   "price_micros": "14000",
+   "source_ref": "order-5276789",
+   "created_at": "2026-12-07T02:31:09.000Z"
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247834-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "4799637536",
+   "price_micros": "551643",
+   "source_ref": "order-5276954",
+   "created_at": "2026-12-07T02:59:56.000Z"
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247834-1",
+   "outcome": "yes",
+   "side": "sell",
+   "usd_micros": "4437316200",
+   "price_micros": "510000",
+   "source_ref": "order-5277199",
+   "created_at": "2026-12-07T03:48:55.000Z"
+  },
+  {
+   "address": "Dd9BM9vicANDE1yWCWFGhPfr9zLBNJfrBdrv3Wc4aCZp",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247834-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "1931115922",
+   "price_micros": "706000",
+   "source_ref": "order-5277230",
+   "created_at": "2026-12-07T03:53:48.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247834-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "1957897370",
+   "price_micros": "968776",
+   "source_ref": "order-5277305",
+   "created_at": "2026-12-07T04:08:05.000Z"
+  },
+  {
+   "address": "4RUnKDDTF5zYVb6KgpR8Batmmffsd71BrfjnFn77D51P",
+   "kind": "trade",
+   "venue_id": "jupiter",
+   "venue_market_id": "POLY-7247834-1",
+   "outcome": "yes",
+   "side": "buy",
+   "usd_micros": "2936841651",
+   "price_micros": "969769",
+   "source_ref": "order-5277315",
+   "created_at": "2026-12-07T04:08:53.000Z"
+  }
+ ]
+}

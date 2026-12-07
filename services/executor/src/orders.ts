@@ -12,6 +12,7 @@ import { type Adapters, crewOf, regionBlocked } from "./adapters.js";
 import type { BalanceService } from "./balance.js";
 import { type Chain, type Chains, chainForVenue, PreflightError } from "./chain.js";
 import type { Timing } from "./config.js";
+import type { DemoBook } from "./demo.js";
 import { crewLegs, crewOrderFailed, crewOrderFilled, liquidityOrderFilled, rebuildCrewCreate } from "./crew-core.js";
 import {
   applyFillToPosition,
@@ -66,6 +67,8 @@ export interface MachineDeps {
   timing: Timing;
   /** Forefi's pm-AMM market authority: co-signs crew-create legs after the user (docs/DECISIONS.md D1). */
   authority?: AuthoritySigner | null;
+  /** Demo mode only (demo.ts). */
+  demo?: DemoBook | null;
 }
 
 export interface CreateOrderInput {
@@ -145,6 +148,13 @@ export class OrderMachine {
     const quote = await getQuote(pool, input.quoteId);
     if (!quote || quote.user_id !== input.userId) throw notFound("Quote");
     if (quote.expires_at.getTime() <= Date.now()) throw new ApiError("quote_expired", "That price expired");
+    // Demo mode: a demo quote is filled in the DB (demo.ts) — no transaction, no signer, no venue.
+    if (quote.payload.demo === true) {
+      if (!this.d.demo) throw new ApiError("unavailable", "This market can't be traded right now");
+      const row = await this.d.demo.fill(quote, { idempotencyKey: input.idempotencyKey, copiedFromUserId: input.copiedFromUserId });
+      await this.afterMoney(row);
+      return row;
+    }
     const [user, wallet, market, venueMarket] = await Promise.all([getUser(pool, input.userId), getWallet(pool, input.userId), getMarket(pool, quote.market_id), getMarket(pool, quote.payload.venueMarketDbId)]);
     if (!user) throw notFound("User");
     if (!wallet) throw invalid("No wallet yet");
@@ -429,6 +439,9 @@ export class OrderMachine {
       }
       const built = o.side === "buy" ? await ctx.adapter.buildBuy(fresh, ctx.wallet) : await ctx.adapter.buildSell(fresh, ctx.wallet);
       if (built.txs.length === 0) return { ok: false, error: generic, detail: { error: "venue returned no transaction" } };
+      // A demo venue's mock envelope (WORLD_MODE=mock) is not a transaction: it is never signed or sent.
+      // Demo markets are filled by the demo book before reaching here; anything else is refused.
+      if (built.txs.some((t) => t.submitVia === "simulated")) return { ok: false, error: generic, detail: { error: "simulated venue transaction refused" } };
       return { ok: true, legs: toLegs(o.side, built), meta: { ...meta, built: { venueOrderId: built.venueOrderId, payload: built.payload } } };
     } catch (err) {
       const detail = { error: errText(err) };

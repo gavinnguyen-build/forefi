@@ -30,6 +30,7 @@ import { dollarTokensOf } from "../src/balance.js";
 import { type AccountState, type Chain, lookupResolver, type Simulation, type TxStatus } from "../src/chain.js";
 import { DEFAULT_TIMING, JUPUSD_MINT, loadEnvFile, REPO_ROOT, type Timing, USDC_MINT } from "../src/config.js";
 import { createPool, type OrderRow, type Pool } from "../src/db.js";
+import type { DemoConfig } from "../src/demo.js";
 import { MemoryBus } from "../src/realtime.js";
 import { LocalPicker } from "../src/router-client.js";
 import { type AuthoritySigner, PM_AMM_PROGRAM_ID } from "../src/signer/authority.js";
@@ -446,7 +447,7 @@ export interface World {
 }
 
 /** `signers` replaces the default MockSigner (e.g. the real Privy signer with a fake Privy client). */
-export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timing> = {}, opts: { signers?: Signer[]; authority?: AuthoritySigner } = {}): World {
+export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timing> = {}, opts: { signers?: Signer[]; authority?: AuthoritySigner; demo?: DemoConfig } = {}): World {
   const chain = new FakeChain();
   const bus = new MemoryBus();
   const signer = new MockSigner();
@@ -470,6 +471,7 @@ export function createWorld(pool: Pool, adapters: Adapters, timing: Partial<Timi
       defaultPerDayMicros: 1_000_000_000n,
       timing: { ...FAST, ...timing, ...t },
       authority: opts.authority ?? null,
+      demo: opts.demo ?? null,
     });
   return { pool, chain, bus, signer, swap, adapters, services: make({}), restart: (t = {}) => make(t) };
 }

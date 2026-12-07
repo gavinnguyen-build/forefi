@@ -102,6 +102,8 @@ def create_app(settings: Settings | None = None, *, ctx: Ctx | None = None) -> F
     """`ctx` lets tests inject a ready context (throwaway database, fake executor)."""
     settings = settings or (ctx.settings if ctx else get_settings())
     install_log_redaction()
+    if settings.demo_enabled:  # raises when DEMO_MODE is set in production
+        log.warning("DEMO MODE is ON: demo markets fill in the DB with no transactions — never in production")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

@@ -173,6 +173,8 @@ class EventCard(CamelModel):
     friends_in: FriendsIn | None = None
     source: MarketSource | None = None
     round: RoundInfo | None = None
+    # World markets served by the local mock (WORLD_MODE=mock): the app shows a small "Demo" tag. Omitted otherwise.
+    demo: bool | None = None
 
 
 class RoundsPage(CamelModel):

@@ -93,6 +93,8 @@ export interface QuotePayload {
   limit: bigint;
   /** The adapter's VenueQuote. */
   venueQuote: Record<string, unknown>;
+  /** Demo mode only (demo.ts): priced from the DB for a demo market; filled by DemoBook, never by a venue. */
+  demo?: boolean;
 }
 
 export type OrderKind = "trade" | "crew_create" | "liquidity";
@@ -113,6 +115,8 @@ export interface OrderMeta {
   /** crew_create: what to rebuild with if the transaction expires. */
   crew?: CrewParams;
   needsSignatureReason?: string;
+  /** Demo mode only (demo.ts): a demo market filled in the DB, never on chain. */
+  demo?: boolean;
 }
 export interface CrewParams {
   name: string;
@@ -128,7 +132,7 @@ export interface Leg {
   label: string;
   /** Unsigned transaction, base64. */
   tx: string;
-  submitVia: "rpc" | "venue";
+  submitVia: "rpc" | "venue" | "simulated";
   signedTx?: string;
   signature?: string;
   signedAt?: string;
@@ -144,6 +148,8 @@ export interface Leg {
    * "pm_amm_authority" = Forefi's pm-AMM market authority (signer/authority.ts, docs/DECISIONS.md D1).
    */
   cosigner?: "pm_amm_authority";
+  /** Demo mode only (demo.ts): filled in the DB, no transaction was built, signed or sent. */
+  demo?: boolean;
   at: string;
 }
 export interface OrderRow {

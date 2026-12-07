@@ -4,8 +4,9 @@ packages:
   - "services/*"
   - "packages/*"
   - "scripts/smoke"
+  - "scripts/demo"
 allowBuilds:
-  '@reown/appkit': set this to true or false
+  '@reown/appkit': false
   bigint-buffer: false
   bufferutil: false
   esbuild: true
