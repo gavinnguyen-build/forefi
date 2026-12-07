@@ -1,12 +1,41 @@
 name: ci
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main]
   pull_request:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 3 * * *" # daily live contract tests (CLAUDE.md)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Unit + integration tests only. Live/network tests (*.live.test.ts, `pnpm test:live`) run in the
+# `live` job on the nightly schedule, never on push/PR.
+
+env:
+  DATABASE_URL: postgresql://forefi:forefi@localhost:5442/forefi
+  REDIS_URL: redis://localhost:6389
 
 jobs:
+  gitleaks:
+    name: secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks git --log-opts="--all" --redact --no-banner --config .gitleaks.toml .
+
   ts:
+    name: typescript (typecheck + test)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -19,20 +48,20 @@ jobs:
         image: redis:7-alpine
         ports: ["6389:6379"]
     env:
-      DATABASE_URL: postgresql://forefi:forefi@localhost:5442/forefi
-      REDIS_URL: redis://localhost:6389
       INTERNAL_KEY: ci
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: psql "$DATABASE_URL" -f infra/supabase/migrations/0001_init.sql
+      - name: migrations
+        run: sh infra/migrate.sh infra/supabase/migrations
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test # venues excludes *.live.test.ts; other suites use mocks + this Postgres
 
   api:
+    name: python api (ruff + mypy + pytest)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -45,37 +74,48 @@ jobs:
         image: redis:7-alpine
         ports: ["6389:6379"]
     env:
-      DATABASE_URL: postgresql://forefi:forefi@localhost:5442/forefi
-      REDIS_URL: redis://localhost:6389
       FOREFI_DEV_AUTH: "1"
-    defaults: { run: { working-directory: apps/api } }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync
-      - run: uv run ruff check .
-      - run: uv run mypy .
-      - run: uv run pytest -q
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: migrations
+        run: sh infra/migrate.sh infra/supabase/migrations
+      - working-directory: apps/api
+        run: uv sync --frozen
+      - working-directory: apps/api
+        run: uv run ruff check .
+      - working-directory: apps/api
+        run: uv run mypy
+      - working-directory: apps/api
+        run: uv run pytest -q
 
   router:
+    name: rust router (fmt + clippy + test)
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: services/router } }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { components: "clippy, rustfmt" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: services/router }
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
 
-  # Contract tests against the real venue APIs (CLAUDE.md: run daily).
+  # Contract tests against the real venue APIs (CLAUDE.md: run daily). Never on push/PR.
   live:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:live
+        env:
+          JUP_API_KEY: ${{ secrets.JUP_API_KEY }}

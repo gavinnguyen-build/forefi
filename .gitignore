@@ -13,15 +13,37 @@ __pycache__/
 *.pem
 *.key
 keypair*.json
+*-keypair.json
+*keypair*.json
+id.json
+*.p12
+*.pfx
 .DS_Store
 *.log
 *.zip
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+# test coverage output (not the admin's /coverage page)
 coverage/
+!apps/admin/app/coverage/
 ios/
 android/
 infra/secrets/
 scripts/smoke/results/*
 !scripts/smoke/results/.gitignore
+
+# database dumps
+*.dump
+*.pgdump
+*.sql.gz
+*.sql.bak
+dump.sql
+backup*.sql
+# build / tool output
+.next/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.vercel/
+gitleaks-report*.json
