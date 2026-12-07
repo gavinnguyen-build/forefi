@@ -32,6 +32,16 @@ Cập nhật: 2026-12-07 (sau Prompt 1). Hạn nộp: Thứ Ba 8/12/2026 16:00 E
 
 Câu hỏi đang chờ chủ dự án: xem báo cáo cuối Prompt 1 (huỷ kèo pm-AMM không phải hoàn tiền; phí creator về ví Forefi).
 
+## Prompt 2 (xong)
+| Khối | Đã làm | Kiểm |
+|---|---|---|
+| World | adapter `WORLD_MODE=live\|mock` theo docs (11 mục `TODO(world-live)`), mock server `services/world-mock` (48 kèo tự viết), nhãn "Demo", không tính vào coverage/traction | venues 191, world-mock 11 |
+| Kèo crew chỉ chốt bằng dữ liệu | Pyth / Open-Meteo / FRED / API-Sports; keeper tự chốt + lưu bằng chứng | keepers 72, API 62 |
+| Rút phí creator | ví Forefi giữ phí, creator bấm rút | executor 157 |
+| Repo | README tiếng Anh, MIT, CONTRIBUTING, CI (TS/Python/Rust + gitleaks), `docs/SUBMISSION.md` | gitleaks toàn lịch sử: không có secret |
+
+Đang chờ chủ dự án: (1) nguồn dữ liệu kinh tế/thời tiết/thể thao (điều khoản FRED cấm cờ bạc; Open-Meteo và API-Sports cần gói trả phí); (2) tên repo + public để push; (3) bounty pm-AMM yêu cầu URL deploy trên devnet.
+
 ## Demo quay phim (xong)
 | Khối | Đã làm | Kiểm |
 |---|---|---|
