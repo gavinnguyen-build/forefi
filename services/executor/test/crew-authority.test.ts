@@ -33,7 +33,7 @@ const req = (over: Record<string, unknown> = {}) => ({
   answers: "yes_no" as const,
   category: "crew" as const,
   yesIf: "The plant is alive on Jan 1",
-  settledBy: { kind: "source" as const, url: "https://example.org/plant" },
+  settledBy: { kind: "price_feed" as const, symbol: "BTC", op: ">" as const, value: "50000" },
   tradingStops: new Date(Date.now() + 86_400_000).toISOString(),
   resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(),
   startingOddsPct: 50,

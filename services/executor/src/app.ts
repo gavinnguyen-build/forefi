@@ -4,6 +4,7 @@ import { BalanceService, payoutTokensOf } from "./balance.js";
 import type { Chains } from "./chain.js";
 import { ChartService } from "./chart.js";
 import type { Timing } from "./config.js";
+import { CreatorPayoutService } from "./creator-payouts.js";
 import { CrewService } from "./crew.js";
 import type { Pool } from "./db.js";
 import { DirectExec } from "./direct.js";
@@ -34,6 +35,8 @@ export interface ServiceDeps {
   timing: Timing;
   /** Forefi's pm-AMM market authority (env PM_AMM_RESOLVER_KEY); null = not configured. */
   authority?: AuthoritySigner | null;
+  /** Creator earnings payouts on/off (Config.creatorPayouts). Default: pm-AMM on mainnet. */
+  creatorPayouts?: boolean;
 }
 
 export interface Services {
@@ -46,6 +49,7 @@ export interface Services {
   redeem: RedeemService;
   sweep: SweepService;
   chart: ChartService;
+  creatorPayouts: CreatorPayoutService;
 }
 
 export function createServices(d: ServiceDeps): Services {
@@ -72,5 +76,15 @@ export function createServices(d: ServiceDeps): Services {
   const redeem = new RedeemService({ pool: d.pool, adapters: d.adapters, direct, chains: d.chains, balance, publisher: d.publisher, pmAmmCluster: d.pmAmmCluster });
   const sweep = new SweepService({ payoutTokens, pool: d.pool, balance, direct, swap: d.swap, chain: d.chains.mainnet, publisher: d.publisher });
   const chart = new ChartService(d.pool, d.adapters);
-  return { balance, quotes, machine, direct, withdraw, crew, redeem, sweep, chart };
+  const creatorPayouts = new CreatorPayoutService({
+    pool: d.pool,
+    chain: d.chains.mainnet,
+    authority: d.authority ?? null,
+    balance,
+    publisher: d.publisher,
+    pollMs: d.timing.pollMs,
+    confirmWaitMs: Math.min(d.timing.confirmTimeoutMs, 20_000),
+    enabled: d.creatorPayouts ?? d.pmAmmCluster === "mainnet",
+  });
+  return { balance, quotes, machine, direct, withdraw, crew, redeem, sweep, chart, creatorPayouts };
 }

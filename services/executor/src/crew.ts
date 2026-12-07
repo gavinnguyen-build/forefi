@@ -1,5 +1,5 @@
 /** Crew markets on pm-AMM (SPEC §11, §19.6–8): create, resolve, add liquidity. */
-import { type CreateMarketReq, formatUsd, type LiquidityQuote, type Outcome } from "@forefi/shared-types";
+import { type CreateMarketReq, formatUsd, type SettledBySourceLegacy, type LiquidityQuote, type Outcome } from "@forefi/shared-types";
 import { type Adapters, crewOf } from "./adapters.js";
 import type { BalanceService } from "./balance.js";
 import { type Chains, chainForVenue } from "./chain.js";
@@ -31,6 +31,25 @@ export interface CrewDeps {
 export type SettleAction = Outcome | "cancel";
 
 /** The on-chain name is at most 64 bytes; cut on a character boundary. */
+type SettledByAny = CreateMarketReq["settledBy"] | SettledBySourceLegacy;
+
+/** `resolution_source` text for the events/markets rows (docs/DECISIONS.md D6: every new market settles from data). */
+export function settledBySource(sb: SettledByAny | undefined): string | null {
+  if (!sb) return null;
+  switch (sb.kind) {
+    case "source":
+      return sb.url;
+    case "price_feed":
+      return `Pyth ${sb.symbol} ${sb.op} ${sb.value}`;
+    case "weather":
+      return `Open-Meteo ${sb.place.name} ${sb.metric} ${sb.date}`;
+    case "econ":
+      return `FRED ${sb.seriesId} ${sb.period}`;
+    case "sports":
+      return `API-Sports ${sb.sport} ${sb.fixtureId}`;
+  }
+}
+
 export function onchainName(question: string): string {
   let out = "";
   for (const ch of question.trim()) {
@@ -103,7 +122,7 @@ export class CrewService {
       console.error("[executor] crew build:", err instanceof Error ? err.message : err);
       throw new ApiError("unavailable", "Couldn't open this market. Try again.");
     }
-    const source = req.settledBy?.kind === "source" ? req.settledBy.url : req.settledBy ? `${req.settledBy.symbol} ${req.settledBy.op} ${req.settledBy.value}` : null;
+    const source = settledBySource(req.settledBy as SettledByAny | undefined);
     const titles = params.answers ?? [question];
     const perMarketSeed = seed / BigInt(titles.length);
     const yesPrice = BigInt(initialPriceBps) * 100n; // bps → micros per share
@@ -131,7 +150,7 @@ export class CrewService {
         await db.query(
           `insert into pm_amm_markets (market_id, creator_id, onchain_address, seed_micros, initial_price_bps, resolution_mode, resolution_detail, bond_micros, invited, authority)
            values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::uuid[], $10)`,
-          [marketId, userId, address, perMarketSeed.toString(), initialPriceBps, req.settledBy?.kind === "price_feed" ? "oracle" : "source", JSON.stringify({ settledBy: req.settledBy ?? null, resultBy: req.resultBy ?? null, yesIf: req.yesIf ?? null }), bond.toString(), tagged, this.d.authority?.publicKey ?? wallet.address],
+          [marketId, userId, address, perMarketSeed.toString(), initialPriceBps, (req.settledBy as SettledByAny | undefined)?.kind === "source" ? "source" : "oracle", JSON.stringify({ settledBy: req.settledBy ?? null, resultBy: req.resultBy ?? null, yesIf: req.yesIf ?? null }), bond.toString(), tagged, this.d.authority?.publicKey ?? wallet.address],
         );
       }
       const crewParams: CrewParams = { ...params, marketIds };

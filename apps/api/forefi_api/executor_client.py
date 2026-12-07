@@ -91,6 +91,9 @@ class ExecutorClient:
         return _obj(await self._request("POST", f"/internal/withdraw/{urlquote(withdraw_id, safe='')}/signed",
                                         json={"signed": signed, "userId": user_id}))
 
+    async def creator_payout_send(self, payout_id: str) -> dict[str, Any]:
+        return _obj(await self._request("POST", f"/internal/creator-payouts/{urlquote(payout_id, safe='')}/send"))
+
     # ── crew markets
     async def crew_create(self, *, user_id: str, req: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
         return _obj(await self._request("POST", "/internal/crew/markets",

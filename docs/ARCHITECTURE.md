@@ -29,9 +29,9 @@ Integers everywhere: USDC micros, share micros (6 dp), price = micros per share.
 | Owner | Writes | Notes |
 |---|---|---|
 | `services/indexer` | `events`, `markets`, `price_points`, `coverage_snapshots`, tracked `users`/`wallets`/`posts(kind=trade)`/`user_stats` for tracked wallets | one worker per venue, through `VenueAdapter` only |
-| `services/executor` | `quotes`, `orders`, `order_events`, `positions`, `withdrawals`, `pm_amm_markets` on-chain fields, `audit_log` | the only place that builds/signs/sends transactions |
+| `services/executor` | `quotes`, `orders`, `order_events`, `positions`, `withdrawals`, `creator_payouts` state/signature, `pm_amm_markets` on-chain fields, `audit_log` | the only place that builds/signs/sends transactions |
 | `services/keepers` | `settlements`, `notifications` (won/lost/closing), `pm_amm_markets.last_accrue_at`, JupUSD→USDC sweep via executor | redeem keeper, pm-amm accrue, resolver (after dispute window), sweeper |
-| `apps/api` | `users`, `wallets`, `session_grants`, `follows`, `copy_rules`, `posts` (user trades, market_created), `comments`, `reactions`, `notifications`, `watchlist`, `deposits`, `disputes`, `pm_amm_markets` off-chain fields | reads everything; never touches a venue SDK |
+| `apps/api` | `users`, `wallets`, `session_grants`, `follows`, `copy_rules`, `posts` (user trades, market_created), `comments`, `reactions`, `notifications`, `watchlist`, `deposits`, `disputes`, `creator_payouts` (insert), `pm_amm_markets` off-chain fields | reads everything; never touches a venue SDK |
 
 ## Executor internal API (`x-internal-key`)
 JSON, camelCase, money as strings. Errors: HTTP 4xx/5xx with `ApiErrorBody` (`packages/shared-types/src/api.ts`).
@@ -48,6 +48,7 @@ POST /internal/crew/markets {userId, req: CreateMarketReq, idempotencyKey}      
 POST /internal/crew/markets/:marketId/resolve {outcome}                            → {tx}     (called by keepers after the dispute window)
 GET  /internal/crew/markets/:marketId/liquidity?usd=                               → LiquidityQuote
 POST /internal/crew/markets/:marketId/liquidity {userId, usd, idempotencyKey}      → order row
+POST /internal/creator-payouts/:id/send                                           → {id, amount, state, signature}  (D5: pays a creator_payouts row from Forefi's authority wallet; idempotent, crash-resumable)
 POST /internal/redeem       {userId, marketId, outcome}                            → {tx | null}
 POST /internal/sweep        {userId}                                               → {tx | null}  (JupUSD → USDC)
 GET  /internal/chart?marketId=&range=                                              → {points:[{t, c}]}  (c = yes chance 0–100)

@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { ApiErrorBody, CreateMarketReq, Outcome, Side } from "@forefi/shared-types";
 import type { BalanceService } from "./balance.js";
 import type { ChartService } from "./chart.js";
+import type { CreatorPayoutService } from "./creator-payouts.js";
 import type { CrewService } from "./crew.js";
 import { ApiError, invalid } from "./errors.js";
 import { parseMicros } from "./json.js";
@@ -23,6 +24,7 @@ export interface AppDeps {
   redeem: RedeemService;
   sweep: SweepService;
   chart: ChartService;
+  creatorPayouts: CreatorPayoutService;
   health: () => Promise<Record<string, unknown>>;
 }
 
@@ -162,6 +164,9 @@ export function createApp(d: AppDeps): Server {
   add("POST", "/internal/redeem", ({ body }) => d.redeem.redeem({ userId: uuid(body.userId, "userId"), marketId: uuid(body.marketId, "marketId"), outcome: outcome(body.outcome) }));
 
   add("POST", "/internal/sweep", ({ body }) => d.sweep.sweep(uuid(body.userId, "userId")));
+
+  // Creator earnings payout (docs/DECISIONS.md D5): the API inserted the ledger row; this sends it. Idempotent.
+  add("POST", `/internal/creator-payouts/${ID}/send`, ({ params }) => d.creatorPayouts.send(uuid(params[0], "id")));
 
   add("GET", "/internal/chart", ({ query }) => d.chart.chart(uuid(query.get("marketId"), "marketId"), query.get("range") ?? "1D"));
 

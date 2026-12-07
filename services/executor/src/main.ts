@@ -61,6 +61,7 @@ async function main(): Promise<void> {
     defaultPerDayMicros: config.defaultPerDayMicros,
     timing: config.timing,
     authority,
+    creatorPayouts: config.creatorPayouts,
   });
 
   const app = createApp({
@@ -91,11 +92,12 @@ async function main(): Promise<void> {
         oneTapRealMoney: config.oneTapRealMoney,
         pmAmmCluster: config.pmAmmCluster,
         pmAmmAuthority: authority?.publicKey ?? null,
+        creatorPayouts: config.creatorPayouts,
       };
     },
   });
 
-  const worker = startWorker(services.machine, config.timing.tickMs, [() => services.withdraw.reconcile()]);
+  const worker = startWorker(services.machine, config.timing.tickMs, [() => services.withdraw.reconcile(), () => services.creatorPayouts.reconcile()]);
   app.listen(config.port, () => console.log(`[executor] listening on :${config.port} (adapters: ${Object.keys(adapters).join(", ") || "none"}; signers: ${signerSet.names.join(", ") || "none — device signing only"})`));
 
   const shutdown = async () => {

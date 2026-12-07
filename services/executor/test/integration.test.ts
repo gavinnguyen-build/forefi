@@ -532,7 +532,7 @@ describe("crew markets, redeem, sweep, chart", () => {
       answers: "yes_no" as const,
       category: "crew" as const,
       yesIf: "Fi winks with both eyes on camera",
-      settledBy: { kind: "source" as const, url: "https://example.org/fi" },
+      settledBy: { kind: "price_feed" as const, symbol: "BTC", op: ">" as const, value: "50000" },
       tradingStops: new Date(Date.now() + 86_400_000).toISOString(),
       resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(),
       startingOddsPct: 30,
@@ -577,7 +577,7 @@ describe("crew markets, redeem, sweep, chart", () => {
   it("multiple choice: one event, one market per answer; a failed create cancels the placeholders", async () => {
     const { w } = setup();
     const user = await addUser(w, { grant: GRANT });
-    const base = { question: "Who wins the office chess cup?", category: "crew" as const, yesIf: "Announced winner", settledBy: { kind: "source" as const, url: "https://example.org" }, tradingStops: new Date(Date.now() + 86_400_000).toISOString(), resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(), startingOddsPct: 50, seed: (30n * USD).toString(), bond: "0", visibility: "everyone" as const, tagged: [] };
+    const base = { question: "Who wins the office chess cup?", category: "crew" as const, yesIf: "Announced winner", settledBy: { kind: "price_feed" as const, symbol: "BTC", op: ">" as const, value: "50000" }, tradingStops: new Date(Date.now() + 86_400_000).toISOString(), resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(), startingOddsPct: 50, seed: (30n * USD).toString(), bond: "0", visibility: "everyone" as const, tagged: [] };
     const ok = await w.services.crew.createMarkets({ userId: user.id, req: { ...base, answers: ["An", "Binh", "Chi"] }, idempotencyKey: "multi-1" });
     expect(ok.marketIds).toHaveLength(3);
     expect((await drain(w.services, ok.order.id)).state).toBe("RECONCILED");

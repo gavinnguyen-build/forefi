@@ -78,6 +78,11 @@ export interface Config {
    * Stays off until every scripts/smoke step has passed (scripts/smoke/README.md).
    */
   oneTapRealMoney: boolean;
+  /**
+   * CREATOR_PAYOUTS: whether "Withdraw earnings" pays creators from Forefi's wallet (docs/DECISIONS.md D5).
+   * Default: on only when pm-AMM is on mainnet — devnet creator fees are test money.
+   */
+  creatorPayouts: boolean;
   devSignerKeypairPath?: string;
   jupiterApiKey?: string;
   defaultSlippageBps: number;
@@ -116,6 +121,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   const appId = opt(env.PRIVY_APP_ID);
   const appSecret = opt(env.PRIVY_APP_SECRET);
   const authKey = opt(env.PRIVY_AUTHORIZATION_PRIVATE_KEY);
+  const pmAmmCluster = opt(env.PM_AMM_CLUSTER) === "mainnet" || opt(env.PM_AMM_CLUSTER) === "mainnet-beta" ? "mainnet" : "devnet";
   return {
     env: envName,
     production,
@@ -126,9 +132,10 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     routerUrl: opt(env.ROUTER_URL),
     solanaRpcUrl: opt(env.SOLANA_RPC_URL) ?? "https://api.mainnet-beta.solana.com",
     solanaDevnetRpcUrl: opt(env.SOLANA_DEVNET_RPC_URL) ?? "https://api.devnet.solana.com",
-    pmAmmCluster: opt(env.PM_AMM_CLUSTER) === "mainnet" || opt(env.PM_AMM_CLUSTER) === "mainnet-beta" ? "mainnet" : "devnet",
+    pmAmmCluster,
     privy: appId && appSecret && authKey ? { appId, appSecret, authorizationPrivateKey: authKey } : undefined,
     oneTapRealMoney: envFlag(env.ONE_TAP_REAL_MONEY),
+    creatorPayouts: opt(env.CREATOR_PAYOUTS) === undefined ? pmAmmCluster === "mainnet" : envFlag(env.CREATOR_PAYOUTS),
     devSignerKeypairPath: opt(env.FOREFI_DEV_SIGNER_KEYPAIR),
     jupiterApiKey: opt(env.JUP_API_KEY) ?? opt(env.JUPITER_API_KEY),
     defaultSlippageBps: Number(opt(env.DEFAULT_SLIPPAGE_BPS) ?? 200),

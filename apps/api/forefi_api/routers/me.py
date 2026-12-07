@@ -12,7 +12,7 @@ from .. import schemas as s
 from ..auth import bearer_token, unauthorized
 from ..deps import CtxDep, UserId
 from ..errors import invalid
-from ..services import portfolio, users
+from ..services import crew, portfolio, users
 
 router = APIRouter()
 
@@ -79,6 +79,11 @@ async def my_balance(ctx: CtxDep, user_id: UserId) -> s.Balance:
 @router.get("/me/portfolio", response_model=s.Portfolio)
 async def my_portfolio(ctx: CtxDep, user_id: UserId) -> s.Portfolio:
     return await portfolio.portfolio(ctx, user_id)
+
+
+@router.post("/me/creator-earnings/withdraw", response_model=s.CreatorPayout)
+async def withdraw_creator_earnings(ctx: CtxDep, user_id: UserId, body: s.CreatorWithdrawReq) -> s.CreatorPayout:
+    return await crew.withdraw_earnings(ctx, user_id, body.idempotency_key)
 
 
 @router.get("/me/wallet", response_model=s.WalletView)

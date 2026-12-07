@@ -3,8 +3,9 @@ import React from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import type { ActivityRow, EventDetail, MadeRow, Order, Profile } from "@forefi/shared-types";
-import { api, ApiError } from "@/lib/api";
-import { useEvent, useMe, useUser } from "@/lib/queries";
+import { api, ApiError, newIdempotencyKey } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { K, refreshMoney, useEvent, useMe, useUser } from "@/lib/queries";
 import { pct, relDay, usd, usdCompact } from "@/lib/format";
 import { C, F } from "@/ui/theme";
 import { Btn, Fi, Txt, hair, useBottomPad } from "@/ui/kit";
@@ -19,22 +20,75 @@ export const pnlColor = (m: string | null | undefined) => (isNeg(m) ? C.noText :
 /** Win rate for stat tiles and cards: "62%", or "New" until 10 bets have settled (the API sends null). */
 export const winRate = (p: Pick<Profile, "winRatePct">) => (p.winRatePct == null ? "New" : pct(p.winRatePct));
 
-/** "Creator earnings · 6 markets · $1,240" card from 20 Someone's profile (also on 19 My profile → My markets). */
+/**
+ * "Creator earnings · 6 markets · $1,240" card from 20 Someone's profile (also on 19 My profile → My markets).
+ * On the viewer's own profile (the API sends `creatorAvailable`) it adds "Withdraw earnings":
+ * Forefi pays the earned fees into the balance (docs/DECISIONS.md D5).
+ */
 export function CreatorEarnings({ p }: { p: Profile }) {
   return (
-    <View style={{ backgroundColor: "#1F1538", borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Fi w={58} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Txt s={14} w="semi">
-          Creator earnings
-        </Txt>
-        <Txt s={12} c={C.text2}>
-          {p.made.length === 1 ? "1 market" : `${p.made.length} markets`}
+    <View style={{ backgroundColor: "#1F1538", borderRadius: 18, padding: 14, gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Fi w={58} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt s={14} w="semi">
+            Creator earnings
+          </Txt>
+          <Txt s={12} c={C.text2}>
+            {p.made.length === 1 ? "1 market" : `${p.made.length} markets`}
+          </Txt>
+        </View>
+        <Txt w="display" s={20} c={C.purpleText}>
+          {usd(p.creatorEarnings, { dp: 0 })}
         </Txt>
       </View>
-      <Txt w="display" s={20} c={C.purpleText}>
-        {usd(p.creatorEarnings, { dp: 0 })}
-      </Txt>
+      {p.isMe && p.creatorAvailable != null ? <WithdrawEarnings userId={p.id} available={p.creatorAvailable} /> : null}
+    </View>
+  );
+}
+
+const MIN_WITHDRAW = 1_000_000n;
+
+function WithdrawEarnings({ userId, available }: { userId: string; available: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = React.useState(false);
+  const [line, setLine] = React.useState<{ text: string; ok: boolean } | null>(null);
+  // One key per withdrawal: a retry after a dropped response returns the same payout, never a second one.
+  const key = React.useRef<string | null>(null);
+  const amount = BigInt(available);
+  const enough = amount >= MIN_WITHDRAW;
+
+  const withdraw = async () => {
+    if (!enough || busy) return;
+    setBusy(true);
+    setLine(null);
+    key.current ??= newIdempotencyKey();
+    try {
+      const out = await api.creatorWithdraw(key.current);
+      key.current = null;
+      if (out.state === "failed") {
+        setLine({ text: "Couldn't send your earnings. Try again.", ok: false });
+      } else {
+        setLine({ text: out.state === "sent" ? `${usd(out.amount)} added to your balance.` : `${usd(out.amount)} is on its way.`, ok: true });
+      }
+      void qc.invalidateQueries({ queryKey: K.user(userId) });
+      refreshMoney(qc);
+    } catch (e) {
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) key.current = null;
+      setLine({ text: e instanceof ApiError && e.message ? e.message : "Couldn't send your earnings. Try again.", ok: false });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Btn label={`Withdraw earnings · ${usd(amount)}`} kind="purple" h={46} r={14} fs={15} fg={C.white} onPress={() => void withdraw()} loading={busy} disabled={!enough} />
+      {line ? (
+        <Txt s={14} c={line.ok ? C.yes : C.noText} center accessibilityLiveRegion="polite">
+          {line.text}
+        </Txt>
+      ) : null}
     </View>
   );
 }
