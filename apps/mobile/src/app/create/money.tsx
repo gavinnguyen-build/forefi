@@ -1,4 +1,4 @@
-/** 26 Open a market · step 3 Money & crew. */
+/** 26 Open a market · step 3 Money & crew. No honesty bond row: data markets settle themselves (docs/DECISIONS.md D6). */
 import React from "react";
 import { Pressable, View } from "react-native";
 import { usd } from "@/lib/format";
@@ -34,20 +34,6 @@ export default function CreateMoney() {
               <Chip key={s} label={usd(s, { dp: 0 })} h={42} fs={16} selected={d.seed === s} onPress={() => d.set({ seed: s })} />
             ))}
           </View>
-        </View>
-
-        <View style={{ backgroundColor: C.card, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ gap: 2 }}>
-            <Txt s={15} w="semi">
-              Honesty bond
-            </Txt>
-            <Txt s={13} c={C.muted}>
-              Back 24h after you settle it
-            </Txt>
-          </View>
-          <Txt w="display" s={20}>
-            {usd(d.bond, { dp: 0 })}
-          </Txt>
         </View>
 
         <View style={{ gap: 8 }}>

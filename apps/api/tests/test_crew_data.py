@@ -167,7 +167,7 @@ async def test_preview_and_create_sports_group(
 
     req = {"question": "Big night in London: who takes it?", "answers": "yes_no", "category": "other", "yesIf": "x",
            "settledBy": sb, "tradingStops": kick.isoformat(), "resultBy": kick.isoformat(), "startingOddsPct": 50,
-           "seed": "30000000", "bond": "5000000", "visibility": "everyone", "tagged": [], "idempotencyKey": "s1"}
+           "seed": "30000000", "visibility": "everyone", "tagged": [], "idempotencyKey": "s1"}
     res = await client.post("/v1/crew/markets", headers=auth("sam"), json=req)
     assert res.status_code == 200, res.text
     sent = next(c for c in fake_executor.calls if c[1] == "/internal/crew/markets")[2]["req"]

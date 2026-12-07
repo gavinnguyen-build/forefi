@@ -504,7 +504,7 @@ export interface CreateMarketReq {
   resultBy: ISODate;
   startingOddsPct: number; // 1–99
   seed: MoneyStr;
-  bond: MoneyStr;
+  /** No honesty bond: data markets settle themselves (docs/DECISIONS.md D6). Legacy rows keep theirs (`CrewInfo.bond`). */
   visibility: "everyone" | "crew" | "tagged";
   tagged: string[]; // user ids
 }
@@ -512,7 +512,7 @@ export interface CreateCheck {
   ok: boolean;
   reason?: string | null;
   similar?: EventCard | null;
-  total: MoneyStr; // seed + bond
+  total: MoneyStr; // = seed (no bond since D6)
   creatorFeePct: number;
   /** What the creator has earned in fees across all their markets so far. */
   creatorEarnings: MoneyStr;

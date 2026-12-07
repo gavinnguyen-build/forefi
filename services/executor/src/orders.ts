@@ -22,6 +22,7 @@ import {
   getMarket,
   getOrder,
   getOrderByKey,
+  getPmAmmMarket,
   getPosition,
   getQuote,
   getUser,
@@ -46,7 +47,7 @@ import { rowToWire } from "./json.js";
 import { checkOneTapLimits, orderSizeProblem } from "./limits.js";
 import { isMarketOpen, type QuoteService } from "./quote.js";
 import type { Publisher } from "./realtime.js";
-import { spendRuleFor } from "./signer/fees.js";
+import { pmAmmFeeRecipients, spendRuleFor } from "./signer/fees.js";
 import { AuthorityRefused, type AuthoritySigner } from "./signer/authority.js";
 import type { SpendRule } from "./signer/guard.js";
 import { type GuardedSigner, SignerRefused, type SignerSet, SignerUnavailable, SpendViolation } from "./signer/types.js";
@@ -126,12 +127,13 @@ const anyLanded = (o: OrderRow) => o.legs.some((l) => l.landed);
  * venue's known fee band (signer/fees.ts). Buy / crew create / add liquidity: at most the
  * dollars the user accepted. Sell: no dollars beyond the venue's documented fee, and at most
  * the order's shares of one position token. Applied to every transaction of the order.
+ * `feeRecipients`: the only wallets the venue's fee band may pay (pm-AMM: `pmAmmFeeRecipients`).
  */
-export function spendRule(o: Pick<OrderRow, "side" | "usd_micros" | "shares_est" | "quote" | "venue_id">): SpendRule {
+export function spendRule(o: Pick<OrderRow, "side" | "usd_micros" | "shares_est" | "quote" | "venue_id">, feeRecipients: readonly string[] = []): SpendRule {
   if (o.quote.kind !== "trade") return spendRuleFor(o.venue_id, o.quote.kind, { spendMicros: o.usd_micros });
   return o.side === "buy"
-    ? spendRuleFor(o.venue_id, "buy", { spendMicros: o.usd_micros })
-    : spendRuleFor(o.venue_id, "sell", { spendMicros: 0n, baseMicros: o.usd_micros, sharesOut: o.shares_est });
+    ? spendRuleFor(o.venue_id, "buy", { spendMicros: o.usd_micros, feeRecipients })
+    : spendRuleFor(o.venue_id, "sell", { spendMicros: 0n, baseMicros: o.usd_micros, sharesOut: o.shares_est, feeRecipients });
 }
 
 export class OrderMachine {
@@ -355,6 +357,18 @@ export class OrderMachine {
     return { wallet: wallet.address, adapter, market, chain: chainForVenue(this.d.chains, o.venue_id, this.d.pmAmmCluster) };
   }
 
+  /**
+   * Wallets a pm-AMM swap's fee may be paid to: the market's stored on-chain authority (indexer:
+   * `markets.meta.authority`; creation: `pm_amm_markets.authority`), Forefi's authority and the
+   * protocol DAO. Other venues pay no fee to an ordinary wallet.
+   */
+  private async feeRecipients(o: OrderRow, ctx: Ctx): Promise<string[]> {
+    if (o.venue_id !== "pm_amm" || o.quote.kind !== "trade") return [];
+    const pm = await getPmAmmMarket(this.d.pool, ctx.market.id);
+    const indexed = typeof ctx.market.meta.authority === "string" ? ctx.market.meta.authority : null;
+    return pmAmmFeeRecipients([indexed, pm?.authority], this.d.authority?.publicKey);
+  }
+
   // ───────────── ACCEPTED: (re)quote, build, decide who signs ─────────────
 
   private async onAccepted(o: OrderRow): Promise<Step> {
@@ -498,7 +512,7 @@ export class OrderMachine {
       let signed: string;
       try {
         // Venue-built transactions are signed as given — never altered (they may be pre-co-signed).
-        signed = await picked.signer.sign({ userId: o.user_id, wallet: ctx.wallet, txBase64: leg.tx, allowlist: ctx.adapter.programIds, chain: ctx.chain, rule: spendRule(o) });
+        signed = await picked.signer.sign({ userId: o.user_id, wallet: ctx.wallet, txBase64: leg.tx, allowlist: ctx.adapter.programIds, chain: ctx.chain, rule: spendRule(o, await this.feeRecipients(o, ctx)) });
         // A venue that lands the tx itself may add the last signature at submission → partial is fine there.
         verifySigned(leg.tx, signed, ctx.wallet, leg.submitVia === "venue" || !!leg.cosigner);
         signed = this.cosign(leg, signed, ctx.wallet);

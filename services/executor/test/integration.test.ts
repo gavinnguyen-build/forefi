@@ -537,7 +537,7 @@ describe("crew markets, redeem, sweep, chart", () => {
       resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(),
       startingOddsPct: 30,
       seed: (20n * USD).toString(),
-      bond: (5n * USD).toString(),
+      bond: (5n * USD).toString(), // an older client: ignored, no bond since D6
       visibility: "everyone" as const,
       tagged: [],
     };
@@ -552,7 +552,7 @@ describe("crew markets, redeem, sweep, chart", () => {
     expect(order.state).toBe("RECONCILED");
     expect(order.quote.kind).toBe("crew_create");
     const m = (await db.pool.query("select m.status, m.yes_price_micros, m.venue_id, m.meta, e.creator_user_id, e.status as event_status, p.onchain_address, p.create_tx, p.seed_micros, p.bond_micros, p.initial_price_bps from markets m join events e on e.id = m.event_id join pm_amm_markets p on p.market_id = m.id where m.id = $1", [r.marketIds[0]])).rows[0];
-    expect(m).toMatchObject({ status: "open", event_status: "open", venue_id: "pm_amm", yes_price_micros: 300_000n, creator_user_id: user.id, seed_micros: 20n * USD, bond_micros: 5n * USD, initial_price_bps: 3000 });
+    expect(m).toMatchObject({ status: "open", event_status: "open", venue_id: "pm_amm", yes_price_micros: 300_000n, creator_user_id: user.id, seed_micros: 20n * USD, bond_micros: 0n, initial_price_bps: 3000 });
     expect(m.create_tx).toBe(w.chain.landed[0]);
     expect(m.onchain_address).toBe(m.meta.marketAddress);
     expect(m.meta.pending).toBeUndefined();
@@ -577,7 +577,7 @@ describe("crew markets, redeem, sweep, chart", () => {
   it("multiple choice: one event, one market per answer; a failed create cancels the placeholders", async () => {
     const { w } = setup();
     const user = await addUser(w, { grant: GRANT });
-    const base = { question: "Who wins the office chess cup?", category: "crew" as const, yesIf: "Announced winner", settledBy: { kind: "price_feed" as const, symbol: "BTC", op: ">" as const, value: "50000" }, tradingStops: new Date(Date.now() + 86_400_000).toISOString(), resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(), startingOddsPct: 50, seed: (30n * USD).toString(), bond: "0", visibility: "everyone" as const, tagged: [] };
+    const base = { question: "Who wins the office chess cup?", category: "crew" as const, yesIf: "Announced winner", settledBy: { kind: "price_feed" as const, symbol: "BTC", op: ">" as const, value: "50000" }, tradingStops: new Date(Date.now() + 86_400_000).toISOString(), resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(), startingOddsPct: 50, seed: (30n * USD).toString(), visibility: "everyone" as const, tagged: [] };
     const ok = await w.services.crew.createMarkets({ userId: user.id, req: { ...base, answers: ["An", "Binh", "Chi"] }, idempotencyKey: "multi-1" });
     expect(ok.marketIds).toHaveLength(3);
     expect((await drain(w.services, ok.order.id)).state).toBe("RECONCILED");

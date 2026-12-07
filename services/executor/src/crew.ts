@@ -92,10 +92,8 @@ export class CrewService {
     const stops = Date.parse(req.tradingStops);
     if (!Number.isFinite(stops) || stops <= Date.now() + 60_000) throw invalid("Trading must stop in the future");
     let seed: bigint;
-    let bond: bigint;
     try {
       seed = parseMicros(req.seed, "seed");
-      bond = parseMicros(req.bond ?? "0", "bond");
     } catch (err) {
       throw invalid((err as Error).message);
     }
@@ -150,7 +148,7 @@ export class CrewService {
         await db.query(
           `insert into pm_amm_markets (market_id, creator_id, onchain_address, seed_micros, initial_price_bps, resolution_mode, resolution_detail, bond_micros, invited, authority)
            values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::uuid[], $10)`,
-          [marketId, userId, address, perMarketSeed.toString(), initialPriceBps, (req.settledBy as SettledByAny | undefined)?.kind === "source" ? "source" : "oracle", JSON.stringify({ settledBy: req.settledBy ?? null, resultBy: req.resultBy ?? null, yesIf: req.yesIf ?? null }), bond.toString(), tagged, this.d.authority?.publicKey ?? wallet.address],
+          [marketId, userId, address, perMarketSeed.toString(), initialPriceBps, (req.settledBy as SettledByAny | undefined)?.kind === "source" ? "source" : "oracle", JSON.stringify({ settledBy: req.settledBy ?? null, resultBy: req.resultBy ?? null, yesIf: req.yesIf ?? null }), "0", tagged, this.d.authority?.publicKey ?? wallet.address],
         );
       }
       const crewParams: CrewParams = { ...params, marketIds };

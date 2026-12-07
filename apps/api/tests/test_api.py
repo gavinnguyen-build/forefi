@@ -547,7 +547,7 @@ def _crew_req(**over: Any) -> dict[str, Any]:
         "yesIf": "Anything: the server writes the rule.",
         "settledBy": {"kind": "price_feed", "symbol": "BTC", "op": ">", "value": "45000", "at": at.isoformat()},
         "tradingStops": (now + timedelta(days=2)).isoformat(), "resultBy": (now + timedelta(days=3)).isoformat(),
-        "startingOddsPct": 40, "seed": "20000000", "bond": "5000000", "visibility": "everyone", "tagged": [],
+        "startingOddsPct": 40, "seed": "20000000", "visibility": "everyone", "tagged": [],
     }
     req.update(over)
     return req
@@ -557,13 +557,13 @@ async def test_crew_check(client: httpx.AsyncClient, ctx: Ctx) -> None:
     await login(client, "sam")
     await seed_event(ctx.db, "Rain in Hanoi this Friday")
     ok = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req())).json()
-    assert ok["ok"] is True and ok["total"] == "25000000" and ok["creatorFeePct"] == 1 and "reason" not in ok
+    assert ok["ok"] is True and ok["total"] == "20000000" and ok["creatorFeePct"] == 1 and "reason" not in ok
     assert ok["creatorEarnings"] == "0"
     assert ok["similar"]["title"] == "Rain in Hanoi this Friday"
     past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     bad: list[dict[str, Any]] = [
         {"question": "Short?"}, {"startingOddsPct": 0},
-        {"startingOddsPct": 100}, {"seed": "1000000"}, {"bond": "0"},
+        {"startingOddsPct": 100}, {"seed": "1000000"},
         {"question": "Will the mayor be killed before Friday?"},
         {"visibility": "tagged"},
         {"settledBy": {"kind": "price_feed", "symbol": "NOPE", "op": ">", "value": "1", "at": past}},
@@ -572,6 +572,10 @@ async def test_crew_check(client: httpx.AsyncClient, ctx: Ctx) -> None:
     for over in bad:
         res = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(**over))).json()
         assert res["ok"] is False and res["reason"], over
+    # No honesty bond on data markets (D6): an older client's `bond` is ignored, never added to the total.
+    legacy_client = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(bond="5000000"))).json()
+    assert legacy_client["ok"] is True and legacy_client["total"] == "20000000"
+    assert (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(bond="0"))).json()["ok"] is True
     # Times, answers and the rule come from the data: what the client sends there is ignored.
     ignored = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req(
         tradingStops=past, resultBy=past, answers=["Only one"], yesIf="x"))).json()
@@ -597,6 +601,7 @@ async def test_crew_create_resolve_dispute_phases(
     event_id = res.json()["eventId"]
     sent = next(c for c in fake_executor.calls if c[1] == "/internal/crew/markets")[2]
     assert sent["userId"] == sam and sent["idempotencyKey"] == "c1" and sent["req"]["seed"] == "20000000"
+    assert "bond" not in sent["req"]
     assert "idempotencyKey" not in sent["req"]
     # The server wrote the rule, category and times from the data choice, not what the client sent.
     assert sent["req"]["yesIf"].startswith("Resolves YES if the Pyth Crypto.BTC/USD price published for ")
@@ -615,7 +620,7 @@ async def test_crew_create_resolve_dispute_phases(
     info = d["crewInfo"]
     market_id = info["marketId"]
     assert d["crew"] is True and d["creator"]["handle"] == "sam"
-    assert info["phase"] == "trading" and info["pool"] == "20000000" and info["bond"] == "5000000"
+    assert info["phase"] == "trading" and info["pool"] == "20000000" and info["bond"] == "0"
     assert info["settledBy"] == "BTC > 45000" and info["canResolve"] is False and info["canDispute"] is False
     mode = await ctx.db.fetchval("select resolution_mode from pm_amm_markets where market_id = $1::uuid", market_id)
     assert mode == "oracle"
@@ -629,12 +634,12 @@ async def test_crew_create_resolve_dispute_phases(
 
     # Legacy markets (a public link, before D6) keep the propose + dispute flow.
     await ctx.db.execute(
-        "update pm_amm_markets set resolution_mode = 'source', resolution_detail = resolution_detail || $2::jsonb "
-        "where market_id = $1::uuid", market_id,
+        "update pm_amm_markets set resolution_mode = 'source', bond_micros = 5000000, "
+        "resolution_detail = resolution_detail || $2::jsonb where market_id = $1::uuid", market_id,
         {"settledBy": {"kind": "source", "url": "https://www.weather.example/hanoi"}})
     await ctx.db.execute("update markets set close_time = now() + interval '1 hour' where id = $1::uuid", market_id)
-    assert (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()["crewInfo"]["settledBy"] == \
-        "weather.example"
+    legacy = (await client.get(f"/v1/events/{event_id}", headers=auth("sam"))).json()["crewInfo"]
+    assert legacy["settledBy"] == "weather.example" and legacy["bond"] == "5000000"  # legacy rows keep their bond
 
     early = await client.post(f"/v1/crew/markets/{market_id}/resolve", headers=auth("sam"),
                               json={"outcome": "yes", "proofUrl": "https://proof.example/1"})

@@ -8,10 +8,13 @@
  *  - `extraOut`  — dollars (USDC micros) the user's balance may shrink by ON TOP of
  *                  the order's spend, as a band of the order amount (a fee pulled
  *                  from the user's balance at signing time);
- *  - `toWallets` — dollars that may land in token accounts of ORDINARY wallets
- *                  (on-curve keys) other than the user, e.g. the pm-AMM market
- *                  creator's fee half. Anything above this band to a wallet is an
- *                  "unknown recipient" and is refused whatever the order size;
+ *  - `toWallets` — dollars that may land in token accounts of the transaction's
+ *                  KNOWN FEE RECIPIENTS (`SpendRule.feeRecipients`, e.g. the pm-AMM
+ *                  market authority that takes the creator's fee half). Any dollar
+ *                  to an ordinary wallet (on-curve key) that is not the user and not
+ *                  a listed fee recipient is an "unknown recipient" and is refused
+ *                  whatever the amount; more than this band to the fee recipients
+ *                  is refused too;
  *  - `maxNewAccounts` / `maxRentLamports` — accounts the user pays rent for as fee payer.
  *
  * All amounts are integers: bps of the order amount (rounded up) + a fixed
@@ -101,10 +104,13 @@ export const FEE_POLICIES: Partial<Record<VenueId, Partial<Record<PolicyKind, Ki
       source: "docs/venues/jupiter.md Claim: no fee; ClaimPayout2 measured on mainnet",
     },
     sweep: {
-      // JupUSD → USDC through Jupiter: the loss is already bounded by the swap's minimum output (sweep.ts);
-      // where that slippage goes is not known in advance, so it is also the wallet band.
+      // JupUSD → USDC through Jupiter: the loss is bounded by the swap's minimum output (sweep.ts passes it as
+      // spendMicros). Slippage may only reduce what the user gets back: it stays in the pool / order book
+      // (program-owned accounts), never in a third party's wallet. Jupiter takes no fee on this route
+      // [LIVE 2026-12-07: /swap/v2/order JupUSD→USDC, feeBps 0, platformFee 0, Metis via Manifest; the
+      // simulated transaction pays no ordinary wallet — docs/SECURITY_REVIEW.md F18].
       extraOut: ZERO,
-      toWallets: ZERO, // filled from the rule (= the slippage budget), see spendRuleFor
+      toWallets: ZERO,
       maxNewAccounts: 1,
       maxRentLamports: TOKEN_ACCOUNT_RENT,
       source: "sweep.ts minOut; at most the user's USDC account is created",
@@ -115,6 +121,7 @@ export const FEE_POLICIES: Partial<Record<VenueId, Partial<Record<PolicyKind, Ki
       // 2 % off the USDC input; split dao = fee/2, creator = fee − fee/2 [DOC docs/venues/pm_amm.md "Fees", swap.rs].
       // The fee is inside amount_in, so no extra spend. The "creator" half goes to market.authority's USDC account —
       // Forefi's key for crew markets (docs/DECISIONS.md D1), an ordinary wallet: ≤ ceil(1 % of the input) + 1.
+      // The band applies ONLY to the fee recipients (`pmAmmFeeRecipients`): market authority + protocol DAO.
       extraOut: ZERO,
       toWallets: { bps: 100n, fixedMicros: 1n },
       // user USDC, YES, NO + DAO and creator USDC accounts: "a swap needs up to 5 ATAs" [DOC].
@@ -166,6 +173,24 @@ export const FEE_POLICIES: Partial<Record<VenueId, Partial<Record<PolicyKind, Ki
   },
 };
 
+/**
+ * pm-AMM protocol DAO, the program's compiled-in receiver of the other fee half [DOC docs/venues/pm_amm.md
+ * "Program": `4qXy…8QEph`, since the 2026-09-23 upgrade; same value as PROTOCOL_DAO in packages/venues].
+ * It is off-curve, so the guard already treats its USDC account as program custody; listed for completeness.
+ */
+export const PM_AMM_PROTOCOL_DAO = "4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph";
+
+/**
+ * Who may receive the pm-AMM swap fee: the market's on-chain authority (as stored: `markets.meta.authority`
+ * from the indexer's chain read, `pm_amm_markets.authority` from creation), Forefi's own market authority
+ * (D1) and the protocol DAO. Blank / duplicate entries are dropped. Nobody else.
+ */
+export function pmAmmFeeRecipients(stored: readonly (string | null | undefined)[], forefiAuthority?: string | null): string[] {
+  const out = new Set<string>([PM_AMM_PROTOCOL_DAO]);
+  for (const a of [...stored, forefiAuthority]) if (typeof a === "string" && a.trim()) out.add(a.trim());
+  return [...out];
+}
+
 export function policyFor(venue: VenueId | string | undefined, kind: string): KindPolicy {
   const byVenue = venue ? FEE_POLICIES[venue as VenueId] : undefined;
   return byVenue?.[kind as PolicyKind] ?? DEFAULT_POLICY;
@@ -181,16 +206,21 @@ export function band(b: FeeBand, base: bigint): bigint {
  * @param spendMicros  dollars the action itself spends (a buy's accepted amount; 0 for a sell / redeem)
  * @param baseMicros   amount fee bands are taken of (the order amount; defaults to spendMicros)
  * @param sharesOut    most of ONE position token that may leave (sell / redeem)
+ * @param feeRecipients  the only ordinary wallets the `toWallets` band may pay (none = nobody)
  */
-export function spendRuleFor(venue: VenueId | string | undefined, kind: PolicyKind, a: { spendMicros: bigint; baseMicros?: bigint; sharesOut?: bigint }): SpendRule {
+export function spendRuleFor(
+  venue: VenueId | string | undefined,
+  kind: PolicyKind,
+  a: { spendMicros: bigint; baseMicros?: bigint; sharesOut?: bigint; feeRecipients?: readonly string[] },
+): SpendRule {
   const p = policyFor(venue, kind);
   const base = a.baseMicros ?? a.spendMicros;
   const rule: SpendRule = {
     label: kind,
     venue,
     maxDollarOut: a.spendMicros + band(p.extraOut, base),
-    // A sweep's loss budget (the swap's slippage) may end up anywhere along the route.
-    maxToWallets: kind === "sweep" ? a.spendMicros : band(p.toWallets, base),
+    maxToWallets: band(p.toWallets, base),
+    feeRecipients: [...(a.feeRecipients ?? [])],
     maxNewAccounts: p.maxNewAccounts,
     maxRentLamports: p.maxRentLamports,
   };
@@ -199,11 +229,12 @@ export function spendRuleFor(venue: VenueId | string | undefined, kind: PolicyKi
 }
 
 /** Fills the bounds a hand-written rule left out from the venue/kind table (strict defaults). */
-export function completeRule(rule: SpendRule): Required<Pick<SpendRule, "maxToWallets" | "maxNewAccounts" | "maxRentLamports">> & SpendRule {
+export function completeRule(rule: SpendRule): Required<Pick<SpendRule, "maxToWallets" | "feeRecipients" | "maxNewAccounts" | "maxRentLamports">> & SpendRule {
   const p = policyFor(rule.venue, rule.label);
   return {
     ...rule,
-    maxToWallets: rule.maxToWallets ?? (rule.label === "sweep" ? rule.maxDollarOut : 0n),
+    maxToWallets: rule.maxToWallets ?? 0n,
+    feeRecipients: rule.feeRecipients ?? [],
     maxNewAccounts: rule.maxNewAccounts ?? p.maxNewAccounts,
     maxRentLamports: rule.maxRentLamports ?? p.maxRentLamports,
   };

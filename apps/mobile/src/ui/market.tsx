@@ -187,12 +187,15 @@ export function TintSide({ outcome, price, onPress, h = 52, inline, style, label
   );
 }
 
-/** Solid Buy YES / Buy NO footer buttons on 09 Market (58 high, radius 18). */
-export function SolidSide({ outcome, price, onPress }: { outcome: "yes" | "no"; price: string | null; onPress?: () => void }) {
+/**
+ * Solid Buy YES / Buy NO footer buttons on 09 Market (58 high, radius 18).
+ * `label` renames the side in the same colours (Quick rounds: UP on the YES colours, DOWN on the NO colours).
+ */
+export function SolidSide({ outcome, price, onPress, label }: { outcome: "yes" | "no"; price: string | null; onPress?: () => void; label?: string }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, height: 58, borderRadius: 18, backgroundColor: outcome === "yes" ? C.yes : C.no, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}>
       <Txt s={13} w="bold" c={C.night}>
-        {outcome === "yes" ? "Buy YES" : "Buy NO"}
+        {label ?? (outcome === "yes" ? "Buy YES" : "Buy NO")}
       </Txt>
       <Txt s={18} w="bold" c={C.night}>
         {cents(price)}

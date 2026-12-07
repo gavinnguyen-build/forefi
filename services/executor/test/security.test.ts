@@ -495,11 +495,38 @@ describe("with a database", () => {
     w.chain.simulateError = new Error("rpc down");
     await none();
     w.chain.simulateError = null;
-    expect(await refusals(u.id)).toBe(4);
+    // 5. within the 1 % slippage budget, but that slippage lands in a third party's wallet (F18: it used to pass)
+    evil((amount) => [tok(jup, JUPUSD_MINT, u.wallet, -amount), tok(own, USDC_MINT, u.wallet, amount - 50_000n), tok(ataOf(thief, USDC_MINT), USDC_MINT, thief, 50_000n)]);
+    await none();
+    w.swap.build = null;
+    expect(await refusals(u.id)).toBe(5);
 
     // the honest swap still goes through
     expect((await w.services.sweep.sweep(u.id)).tx).toBeTruthy();
     expect(w.swap.executed).toHaveLength(1);
+  });
+
+  it("pm-AMM order: the fee band pays only the market's stored authority — the same 1 % to an attacker fails the order", async () => {
+    const pm = new MockPmAmm();
+    const w = createWorld(db.pool, { world: new MockVenue("world"), pm_amm: pm });
+    const u = await addUser(w, { usdc: 100n * USD, grant: GRANT });
+    const marketId = await addMarket(db.pool, "pm_amm");
+    const authority = Keypair.generate().publicKey.toBase58();
+    await db.pool.query("update markets set meta = meta || jsonb_build_object('authority', $2::text) where id = $1", [marketId, authority]);
+    const vaultPda = PublicKey.findProgramAddressSync([Buffer.from("vault")], pm.program)[0].toBase58();
+    const swap = (to: string) => (wallet: string, q: { usd: bigint }) => {
+      const fee = (q.usd * 200n) / 10_000n;
+      return [tok(ataOf(wallet, USDC_MINT), USDC_MINT, wallet, -q.usd), tok(vaultPda, USDC_MINT, pm.vault.toBase58(), q.usd - fee + fee / 2n), tok(ataOf(to, USDC_MINT), USDC_MINT, to, fee - fee / 2n)];
+    };
+    rig(pm, swap(authority));
+    const ok = await trade(w, u, marketId, "buy", 10n * USD);
+    expect(ok.state).toBe("RECONCILED");
+    rig(pm, swap(thief));
+    const before = await refusals(u.id);
+    const bad = await trade(w, u, marketId, "buy", 10n * USD);
+    expect(bad.state).toBe("FAILED");
+    expect(serializeOrder(bad).toSign).toBeUndefined();
+    expect(await refusals(u.id)).toBe(before + 1);
   });
 
   it("concurrent first fills of one position are all booked (no lost update)", async () => {

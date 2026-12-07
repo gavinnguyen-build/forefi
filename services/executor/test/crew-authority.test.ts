@@ -38,7 +38,6 @@ const req = (over: Record<string, unknown> = {}) => ({
   resultBy: new Date(Date.now() + 2 * 86_400_000).toISOString(),
   startingOddsPct: 50,
   seed: (20n * USD).toString(),
-  bond: "0",
   visibility: "everyone" as const,
   tagged: [],
   ...over,

@@ -685,7 +685,8 @@ class CreateMarketReq(CamelModel):
     result_by: datetime
     starting_odds_pct: int
     seed: Money
-    bond: Money
+    # No honesty bond: data markets settle themselves (docs/DECISIONS.md D6). A `bond` an older client still
+    # sends is ignored (extra="ignore"); legacy rows keep theirs in pm_amm_markets.bond_micros.
     visibility: Literal["everyone", "crew", "tagged"] = "everyone"
     tagged: list[str] = []
     idempotency_key: str | None = None
@@ -695,7 +696,7 @@ class CreateCheck(CamelModel):
     ok: bool
     reason: str | None = None
     similar: EventCard | None = None
-    total: Money
+    total: Money  # = seed (no bond since D6)
     creator_fee_pct: int
     creator_earnings: Money = 0
 

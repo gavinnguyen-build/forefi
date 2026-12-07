@@ -15,6 +15,7 @@ import { getWallet, insertAudit, type Pool } from "./db.js";
 import type { DirectExec } from "./direct.js";
 import { ApiError, notFound } from "./errors.js";
 import type { Publisher } from "./realtime.js";
+import { spendRuleFor } from "./signer/fees.js";
 
 export const JUPITER_AGGREGATOR_V6 = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 /** Swap API `excludeRouters` values other than Metis [DOC: api-reference/swap/order]. */
@@ -123,9 +124,12 @@ export class SweepService {
 
       // `order` is an API response: its transaction and its `outAmount` are untrusted. The signing
       // guard simulates it: the user's dollar tokens (payout token out, USDC in — both in accounts
-      // the user owns) may shrink by at most 1%, and nothing else of the user's may leave.
+      // the user owns) may shrink by at most 1%, nothing else of the user's may leave, and the
+      // slippage may only stay in the route's program-owned accounts: not one dollar may land in a
+      // third party's wallet (fees.ts `jupiter.sweep`: no wallet band, no fee recipients).
       const minOut = (micros * 99n + 99n) / 100n;
-      const signed = await this.d.direct.sign(userId, wallet.address, order.txBase64, this.d.swap.programIds, this.d.chain, { label: "sweep", maxDollarOut: micros - minOut }, order.cosigned);
+      const rule = spendRuleFor("jupiter", "sweep", { spendMicros: micros - minOut });
+      const signed = await this.d.direct.sign(userId, wallet.address, order.txBase64, this.d.swap.programIds, this.d.chain, rule, order.cosigned);
       await insertAudit(this.d.pool, userId, "sweep_sent", { requestId: order.requestId, mint: token.mint, amount: amount.toString(), outAmount: order.outAmount.toString() });
       try {
         last = (await this.d.swap.execute(signed, order.requestId)).signature;

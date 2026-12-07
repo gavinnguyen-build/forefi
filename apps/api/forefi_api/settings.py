@@ -32,7 +32,6 @@ class Settings(BaseSettings):
     # Crew market limits (the pm-AMM program is unaudited: keep seeds small, SPEC §11).
     crew_min_seed_micros: int = 10_000_000
     crew_max_seed_micros: int = 5_000_000_000
-    crew_min_bond_micros: int = 5_000_000
     crew_dispute_bond_micros: int = 5_000_000
     crew_dispute_window_hours: int = 24
     # Same variable the resolver keeper reads: after resultBy, how long before an unsettled market → NO / cancel.

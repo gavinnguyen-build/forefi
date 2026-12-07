@@ -13,8 +13,6 @@ export const DATA_TABS: { key: DataKind; label: string }[] = [
 ];
 
 export const SEEDS: MoneyStr[] = ["25000000", "50000000", "100000000", "250000000"];
-/** Honesty bond drawn on 26. The contract has no endpoint that quotes it. */
-export const BOND: MoneyStr = "20000000";
 
 export interface DataDraft {
   kind: DataKind;
@@ -41,7 +39,6 @@ export interface Draft extends DataDraft {
   coverUrl: string | null;
   startingOddsPct: number;
   seed: MoneyStr;
-  bond: MoneyStr;
   visibility: CreateMarketReq["visibility"];
   tagged: UserLite[];
 }
@@ -65,7 +62,6 @@ const empty = (): Draft => ({
   coverUrl: null,
   startingOddsPct: 50,
   seed: "100000000",
-  bond: BOND,
   visibility: "crew",
   tagged: [],
 });
@@ -154,7 +150,6 @@ export function toReq(d: Draft): CreateMarketReq | null {
     resultBy: p.resultBy,
     startingOddsPct: Math.round(d.startingOddsPct),
     seed: d.seed,
-    bond: d.bond,
     visibility: d.visibility,
     tagged: d.tagged.map((u) => u.id),
   };

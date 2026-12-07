@@ -17,10 +17,12 @@
  *    accounts and `maxRentLamports` in total — and the wallet account itself must
  *    stay a plain system account;
  *  - unknown recipients: a token account of an ordinary wallet (an on-curve key that
- *    is not the user) may receive dollars only up to `maxToWallets` (a known fee
- *    recipient such as the pm-AMM market creator) and never any of the token that
- *    leaves the user; an ordinary wallet's SOL account may receive nothing. This
- *    holds however small the amount and however large the order's budget.
+ *    is not the user) may receive dollars only when that wallet is one of the rule's
+ *    `feeRecipients` (e.g. the pm-AMM market authority), and those together only up
+ *    to `maxToWallets`; any other wallet may receive no dollar at all, and no wallet
+ *    may receive the token that leaves the user; an ordinary wallet's SOL account may
+ *    receive nothing. This holds however small the amount and however large the
+ *    order's budget.
  *    Program-owned custody (escrows, vaults, pool and fee PDAs: off-curve owners)
  *    may receive funds within the budget.
  *
@@ -47,8 +49,13 @@ export interface SpendRule {
   maxOtherOut?: bigint;
   /** Venue the transaction is for (fees.ts table). */
   venue?: string;
-  /** Most dollars (micros) that may land in token accounts of ordinary wallets other than the user. Default 0. */
+  /** Most dollars (micros) that may land, in total, in token accounts owned by `feeRecipients`. Default 0. */
   maxToWallets?: bigint;
+  /**
+   * The only ordinary wallets (other than the user) that may receive dollars, within `maxToWallets`:
+   * the venue's actual fee recipients for this transaction. Default none: no wallet may receive any.
+   */
+  feeRecipients?: readonly string[];
   /** Most accounts the transaction may create at the user's expense. Default from fees.ts. */
   maxNewAccounts?: number;
   /** Most rent (lamports) the user may fund for those accounts, in total. Default from fees.ts. */
@@ -127,8 +134,8 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
   const net = new Map<string, bigint>();
   let rent = 0n;
   let newAccounts = 0;
-  /** What token accounts of other ordinary wallets received, by mint. */
-  const toWallets = new Map<string, bigint>();
+  /** What token accounts of other ordinary wallets received: by owner, then by mint. */
+  const toWallets: { owner: string; mint: string; gained: bigint }[] = [];
   let solToWallets: string | null = null;
   for (const [i, address] of accounts.entries()) {
     const pre = before[i] ?? null;
@@ -168,7 +175,7 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
     } else if (q && isWallet(q.owner)) {
       // Someone else's ordinary wallet: remember what it received.
       const gained = q.amount - (p && p.mint === q.mint && p.owner === q.owner ? p.amount : 0n);
-      if (gained > 0n) toWallets.set(q.mint, (toWallets.get(q.mint) ?? 0n) + gained);
+      if (gained > 0n) toWallets.push({ owner: q.owner, mint: q.mint, gained });
     }
   }
 
@@ -208,17 +215,20 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
 
   // Unknown recipients — checked after the amounts, and refused whatever the size.
   if (solToWallets) return bad(`SOL goes to ${solToWallets}, a wallet that is not the user's`);
-  let dollarsToWallets = 0n;
-  for (const [mint, gained] of toWallets) {
+  const feeRecipients = new Set(rule.feeRecipients);
+  let dollarsToFeeRecipients = 0n;
+  for (const { owner, mint, gained } of toWallets) {
     const decimals = dollars.get(mint);
     if (decimals === undefined) {
       if (others.some((o) => o.mint === mint)) return bad(`the user's token ${mint} goes to a wallet that is not the user's`);
       continue; // a token the user never had (e.g. a venue minting to its own keeper)
     }
-    dollarsToWallets += decimals >= 6 ? (gained + 10n ** BigInt(decimals - 6) - 1n) / 10n ** BigInt(decimals - 6) : gained * 10n ** BigInt(6 - decimals);
+    const micros = decimals >= 6 ? (gained + 10n ** BigInt(decimals - 6) - 1n) / 10n ** BigInt(decimals - 6) : gained * 10n ** BigInt(6 - decimals);
+    if (!feeRecipients.has(owner)) return bad(`${micros} dollar micros go to ${owner}, a wallet that is not the user's (unknown recipient)`);
+    dollarsToFeeRecipients += micros;
   }
-  if (dollarsToWallets > rule.maxToWallets) {
-    return bad(`${dollarsToWallets} dollar micros go to a wallet that is not the user's (unknown recipient), allowed ${rule.maxToWallets}`);
+  if (dollarsToFeeRecipients > rule.maxToWallets) {
+    return bad(`${dollarsToFeeRecipients} dollar micros go to the venue's fee recipients, allowed ${rule.maxToWallets}`);
   }
 
   return { ok: true };

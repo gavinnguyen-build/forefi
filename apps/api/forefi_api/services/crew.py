@@ -57,8 +57,6 @@ def validate(req: s.CreateMarketReq, ctx: Ctx, now: datetime | None = None) -> s
         return f"Put at least {mapping.fmt_usd(st.crew_min_seed_micros)} in the pool."
     if req.seed > st.crew_max_seed_micros:
         return f"The pool can start with up to {mapping.fmt_usd(st.crew_max_seed_micros)}."
-    if req.bond < st.crew_min_bond_micros:
-        return f"The deposit is at least {mapping.fmt_usd(st.crew_min_bond_micros)}."
     if len(req.tagged) > 50 or any(not users.is_uuid(t) for t in req.tagged):
         return "Tag up to 50 people."
     if req.visibility == "tagged" and not req.tagged:
@@ -110,7 +108,7 @@ async def check(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateChe
         )
         if row is not None:
             similar = (await markets.build_bundles(ctx.db, [row], viewer_id))[0].card
-    return s.CreateCheck(ok=reason is None, reason=reason, similar=similar, total=req.seed + req.bond,
+    return s.CreateCheck(ok=reason is None, reason=reason, similar=similar, total=req.seed,
                          creator_fee_pct=CREATOR_FEE_PCT,
                          creator_earnings=await creator_earnings(ctx.db, viewer_id))
 
@@ -195,11 +193,11 @@ async def create(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateMa
         await ctx.db.execute(
             """insert into pm_amm_markets (market_id, creator_id, seed_micros, initial_price_bps, resolution_mode,
                                            resolution_detail, bond_micros, invited)
-               values ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb, $7, $8::uuid[])
+               values ($1::uuid, $2::uuid, $3, $4, $5, $6::jsonb, 0, $7::uuid[])
                on conflict (market_id) do update
                  set resolution_mode = excluded.resolution_mode, resolution_detail = excluded.resolution_detail,
-                     bond_micros = excluded.bond_micros, invited = excluded.invited""",
-            market_id, viewer_id, req.seed, req.starting_odds_pct * 100, mode, detail, req.bond, tagged,
+                     bond_micros = 0, invited = excluded.invited""",
+            market_id, viewer_id, req.seed, req.starting_odds_pct * 100, mode, detail, tagged,
         )
     first_time = None
     if market_ids:

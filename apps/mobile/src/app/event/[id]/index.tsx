@@ -33,5 +33,6 @@ export default function Market() {
     );
   }
 
-  return <Screen>{event.data.isMulti ? <MarketMulti event={event.data} /> : <MarketYesNo event={event.data} />}</Screen>;
+  // A Quick round is one up-or-down question even when UP and DOWN are two markets: the Yes/No page with UP / DOWN.
+  return <Screen>{event.data.isMulti && !event.data.round ? <MarketMulti event={event.data} /> : <MarketYesNo event={event.data} />}</Screen>;
 }

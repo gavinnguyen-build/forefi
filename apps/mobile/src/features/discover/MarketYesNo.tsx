@@ -1,4 +1,4 @@
-/** 09 Market · Yes/No (also crew markets, with the footer the phase needs). */
+/** 09 Market · Yes/No (also crew markets, with the footer the phase needs, and Quick rounds: UP / DOWN + countdown). */
 import React from "react";
 import { Platform, Pressable, ScrollView, Share, View, useWindowDimensions } from "react-native";
 import type { ChartRange, EventDetail } from "@forefi/shared-types";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { K, queryClient, useChart } from "@/lib/queries";
 import { day, left } from "@/lib/format";
 import { FriendsRow, YN, capital, go, toChat, toTrade, upColor } from "./shared";
+import { countdown, useNow } from "./RoundCard";
 
 const RANGES: { key: ChartRange; label: string; words: string }[] = [
   { key: "1H", label: "1H", words: "this hour" },
@@ -53,9 +54,14 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
   const [range, setRange] = React.useState<ChartRange>("1W");
   const chart = useChart(event.id, range);
 
-  const market = event.markets[0];
+  const round = event.round ?? null;
+  // A round's big number and chart follow the UP side (its market may not be the first one).
+  const market = (round && event.markets.find((m) => m.id === round.up.marketId)) || event.markets[0];
   const crew = event.crewInfo ?? null;
-  const tradable = event.status === "open" && (market?.status ?? "open") === "open" && (!crew || crew.phase === "trading");
+  const now = useNow(round ? 1000 : 60_000);
+  const roundLeft = round ? new Date(round.closesAt).getTime() - now : 0;
+  const tradable = event.status === "open" && (market?.status ?? "open") === "open" && (!crew || crew.phase === "trading") && (!round || roundLeft > 0);
+  const chance = market ? (round && round.up.outcome === "no" ? 100 - market.chance : market.chance) : null;
   const series = chart.data?.series.find((s) => s.marketId === market?.id) ?? chart.data?.series[0];
   const words = RANGES.find((r) => r.key === range)?.words ?? "";
   const change = chart.data?.changePct;
@@ -75,9 +81,10 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
   // What sits next to the big chance: the move over the range, or how it ended.
   let side: React.ReactNode = null;
   if (event.status === "resolved" && result) {
+    const upWon = round ? result === round.up.outcome : null;
     side = (
-      <Txt s={15} w="semi" c={sideText(result)}>
-        {YN(result)} won
+      <Txt s={15} w="semi" c={sideText(upWon === null ? result : upWon ? "yes" : "no")}>
+        {upWon === null ? YN(result) : upWon ? "UP" : "DOWN"} won
       </Txt>
     );
   } else if (event.status === "cancelled") {
@@ -119,6 +126,14 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
         {crew.canDispute ? <Btn label="Dispute" kind="muted" h={44} onPress={() => go(`/dispute/${encodeURIComponent(crew.marketId)}`)} style={{ paddingHorizontal: 18 }} /> : null}
       </View>
     );
+  } else if (round) {
+    // Same footer, renamed: UP on the YES colours, DOWN on the NO colours, each to its own market + outcome (as the Buy sheet).
+    footer = (
+      <View pointerEvents={tradable ? "auto" : "none"} accessibilityState={{ disabled: !tradable }} style={{ flex: 1, flexDirection: "row", gap: 10, opacity: tradable ? 1 : 0.45 }}>
+        <SolidSide outcome="yes" label="UP" price={round.up.price} onPress={() => toTrade(round.up.marketId, round.up.outcome, undefined, event.id)} />
+        <SolidSide outcome="no" label="DOWN" price={round.down.price} onPress={() => toTrade(round.down.marketId, round.down.outcome, undefined, event.id)} />
+      </View>
+    );
   } else {
     footer = (
       <View pointerEvents={tradable ? "auto" : "none"} accessibilityState={{ disabled: !tradable }} style={{ flex: 1, flexDirection: "row", gap: 10, opacity: tradable ? 1 : 0.45 }}>
@@ -145,7 +160,7 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 16, gap: 16 }} showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Tag label={capital(event.category)} />
-          {event.closeTime ? <Tag label={`Ends ${day(event.closeTime)}`} /> : null}
+          {round ? <Tag label={roundLeft > 0 ? `Ends in ${countdown(roundLeft)}` : "Closed"} /> : event.closeTime ? <Tag label={`Ends ${day(event.closeTime)}`} /> : null}
           {event.demo ? <DemoTag /> : null}
         </View>
 
@@ -158,13 +173,13 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
 
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
           <Txt w="display" s={48} style={{ letterSpacing: -1.5 }}>
-            {market ? `${market.chance}%` : "—"}
+            {chance !== null ? `${chance}%` : "—"}
           </Txt>
           {side}
         </View>
 
         {series && series.points.length > 1 ? (
-          <LineChart series={[{ color: C.yes, points: series.points }]} width={width - 40} height={120} label={`Chance of YES ${words}`} />
+          <LineChart series={[{ color: C.yes, points: series.points }]} width={width - 40} height={120} label={`Chance of ${round ? "UP" : "YES"} ${words}`} />
         ) : (
           <View style={{ height: 120, borderRadius: 16, backgroundColor: chart.isPending ? C.line : "transparent" }} />
         )}

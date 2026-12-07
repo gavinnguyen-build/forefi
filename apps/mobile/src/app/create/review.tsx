@@ -108,7 +108,6 @@ export default function CreateReview() {
 
         <View style={{ backgroundColor: C.card, borderRadius: 18, paddingVertical: 4, paddingHorizontal: 16 }}>
           <Line label="Seed" value={usd(d.seed, { dp: 0 })} />
-          <Line label="Bond" value={usd(d.bond, { dp: 0 })} />
           <Line label="Trading stops" value={d.preview ? dayTime(d.preview.tradingStops) : "—"} />
           <Line label="Settled by" value={d.preview?.label || "—"} />
           <Line label="You earn" value={c ? `${c.creatorFeePct}% of every trade` : "—"} color={C.purpleText} />

@@ -5,7 +5,7 @@
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import { JUPUSD_MINT, USDC_MINT } from "../src/config.js";
-import { band, completeRule, DEFAULT_POLICY, FEE_POLICIES, policyFor, rentCap, spendRuleFor } from "../src/signer/fees.js";
+import { band, completeRule, DEFAULT_POLICY, FEE_POLICIES, PM_AMM_PROTOCOL_DAO, pmAmmFeeRecipients, policyFor, rentCap, spendRuleFor } from "../src/signer/fees.js";
 import { checkSimulation, isWallet, type SpendRule } from "../src/signer/guard.js";
 import { inspectTransaction, SYSTEM_PROGRAM } from "../src/signer/inspect.js";
 import { decodeTx } from "../src/tx.js";
@@ -70,7 +70,18 @@ describe("fee table", () => {
     expect(policyFor("world", "sell")).toBe(DEFAULT_POLICY);
     expect(spendRuleFor("world", "sell", { spendMicros: 0n, baseMicros: 10n * USD })).toMatchObject({ maxDollarOut: 0n, maxToWallets: 0n });
     // hand-written rules get strict defaults
-    expect(completeRule({ label: "resolve", maxDollarOut: 0n })).toMatchObject({ maxToWallets: 0n, maxNewAccounts: DEFAULT_POLICY.maxNewAccounts });
+    expect(completeRule({ label: "resolve", maxDollarOut: 0n })).toMatchObject({ maxToWallets: 0n, feeRecipients: [], maxNewAccounts: DEFAULT_POLICY.maxNewAccounts });
+    // the sweep's slippage budget bounds the user's loss only: no wallet band, no fee recipient (it used to be both)
+    expect(spendRuleFor("jupiter", "sweep", { spendMicros: 70_000n })).toMatchObject({ maxDollarOut: 70_000n, maxToWallets: 0n, feeRecipients: [] });
+    expect(completeRule({ label: "sweep", venue: "jupiter", maxDollarOut: 70_000n })).toMatchObject({ maxToWallets: 0n, feeRecipients: [] });
+  });
+
+  it("pm-AMM fee recipients: the market's stored authority, Forefi's authority and the protocol DAO, nobody else", () => {
+    const legacy = wallet();
+    const forefi = wallet();
+    expect(pmAmmFeeRecipients([legacy, null, undefined, " ", legacy], forefi).sort()).toEqual([PM_AMM_PROTOCOL_DAO, legacy, forefi].sort());
+    expect(pmAmmFeeRecipients([], null)).toEqual([PM_AMM_PROTOCOL_DAO]);
+    expect(isWallet(PM_AMM_PROTOCOL_DAO)).toBe(false); // off-curve: its USDC account is program custody anyway
   });
 
   it("knows wallets from program-derived addresses", () => {
@@ -99,19 +110,65 @@ describe("guard with fee tolerances", () => {
     expect((await check(rule, buy(10n * USD + 1n))).ok).toBe(false);
   });
 
-  it("pm-AMM buy: the creator's fee half may reach the creator's wallet; more is an unknown recipient", async () => {
+  it("pm-AMM buy: the creator's fee half may reach the market authority's wallet; more is refused", async () => {
     const { check, usdc, pda, user } = setup();
     const creator = wallet();
-    const rule = spendRuleFor("pm_amm", "buy", { spendMicros: 10n * USD });
-    const swap = (toCreator: bigint) => [
+    const rule = spendRuleFor("pm_amm", "buy", { spendMicros: 10n * USD, feeRecipients: pmAmmFeeRecipients([creator]) });
+    const swap = (toCreator: bigint, to = creator) => [
       tok(usdc, USDC_MINT, user, -10n * USD),
       tok(pda("vault"), USDC_MINT, pda("market"), 10n * USD - 100_000n - toCreator),
       tok(pda("dao-ata"), USDC_MINT, pda("dao"), 100_000n),
-      tok(ataOf(creator, USDC_MINT), USDC_MINT, creator, toCreator),
+      tok(ataOf(to, USDC_MINT), USDC_MINT, to, toCreator),
     ];
     expect((await check(rule, swap(100_000n))).ok).toBe(true);
     expect((await check(rule, swap(100_001n))).ok).toBe(true); // creator gets the odd unit
-    expect(await check(rule, swap(100_002n))).toMatchObject({ ok: false, violation: true, reason: expect.stringContaining("unknown recipient") });
+    expect(await check(rule, swap(100_002n))).toMatchObject({ ok: false, violation: true, reason: expect.stringContaining("fee recipients, allowed 100001") });
+    // the DAO's half goes to the real DAO's USDC account (off-curve owner)
+    const dao = PM_AMM_PROTOCOL_DAO;
+    expect((await check(rule, [tok(usdc, USDC_MINT, user, -10n * USD), tok(pda("vault"), USDC_MINT, pda("market"), 9_800_000n), tok(ataOf(dao, USDC_MINT), USDC_MINT, dao, 100_000n), tok(ataOf(creator, USDC_MINT), USDC_MINT, creator, 100_000n)])).ok).toBe(true);
+  });
+
+  it("pm-AMM: a tampered swap routing the fee band to an attacker's wallet is refused, even within the old 1 % / 1.1 % band", async () => {
+    const { check, usdc, pda, user, chain } = setup();
+    const authority = wallet();
+    const attacker = wallet();
+    const recipients = pmAmmFeeRecipients([authority], wallet());
+    const buy = spendRuleFor("pm_amm", "buy", { spendMicros: 10n * USD, feeRecipients: recipients });
+    // the creator's half to the attacker instead of the authority (exactly 1 % — the old band let this through)
+    const steal = [tok(usdc, USDC_MINT, user, -10n * USD), tok(pda("vault"), USDC_MINT, pda("market"), 9_800_000n), tok(pda("dao-ata"), USDC_MINT, pda("dao"), 100_000n), tok(ataOf(attacker, USDC_MINT), USDC_MINT, attacker, 100_000n)];
+    expect(await check(buy, steal)).toMatchObject({ ok: false, violation: true, reason: expect.stringContaining(`go to ${attacker}`) });
+    // one micro to the attacker next to an honest fee
+    expect(await check(buy, [tok(usdc, USDC_MINT, user, -10n * USD), tok(pda("vault"), USDC_MINT, pda("market"), 9_799_999n), tok(ataOf(authority, USDC_MINT), USDC_MINT, authority, 100_000n), tok(ataOf(attacker, USDC_MINT), USDC_MINT, attacker, 1n)])).toMatchObject({ ok: false, reason: expect.stringContaining("unknown recipient") });
+    // a rule without fee recipients pays nobody, not even a real authority
+    const bare = spendRuleFor("pm_amm", "buy", { spendMicros: 10n * USD });
+    expect((await check(bare, [tok(usdc, USDC_MINT, user, -10n * USD), tok(pda("vault"), USDC_MINT, pda("market"), 9_900_000n), tok(ataOf(authority, USDC_MINT), USDC_MINT, authority, 100_000n)])).ok).toBe(false);
+    // sell: the proceeds' fee half (≤ 1.1 % + 1 cent) to the attacker is refused; to the authority it passes
+    const yes = Keypair.generate().publicKey.toBase58();
+    chain.setBalance(user, yes, 20n * USD);
+    const sell = spendRuleFor("pm_amm", "sell", { spendMicros: 0n, baseMicros: 10n * USD, sharesOut: 20n * USD, feeRecipients: recipients });
+    const sold = (to: string) => [tok(ataOf(user, yes), yes, user, -20n * USD), tok(usdc, USDC_MINT, user, 10n * USD), tok(pda("dao-ata"), USDC_MINT, pda("dao"), 102_041n), tok(ataOf(to, USDC_MINT), USDC_MINT, to, 102_041n)];
+    expect((await check(sell, sold(authority))).ok).toBe(true);
+    expect(await check(sell, sold(attacker))).toMatchObject({ ok: false, violation: true, reason: expect.stringContaining("unknown recipient") });
+  });
+
+  it("sweep: the slippage budget may only shrink the user's output — never land in a third party's wallet", async () => {
+    const { check, usdc, pda, user, chain } = setup();
+    chain.setBalance(user, JUPUSD_MINT, 7n * USD);
+    chain.setToken(pda("pool-jupusd"), { mint: JUPUSD_MINT, owner: pda("pool"), amount: 1_000n * USD });
+    const jup = ataOf(user, JUPUSD_MINT);
+    const rule = spendRuleFor("jupiter", "sweep", { spendMicros: 70_000n }); // 1 % of $7
+    const swap = (back: bigint, extra: Effect[] = []) => [tok(jup, JUPUSD_MINT, user, -7n * USD), tok(pda("pool-jupusd"), JUPUSD_MINT, pda("pool"), 7n * USD), tok(usdc, USDC_MINT, user, back), ...extra];
+    // the route's slippage stays in the pool (program custody): passes up to the budget
+    expect((await check(rule, swap(7n * USD - 525n))).ok).toBe(true); // the live quote: 6 999 475 for 7 000 000
+    expect((await check(rule, swap(7n * USD - 70_000n))).ok).toBe(true);
+    expect(await check(rule, swap(7n * USD - 70_001n))).toMatchObject({ ok: false, reason: expect.stringContaining("dollar tokens shrink") });
+    // the same slippage paid to a third party's wallet is refused, however small
+    const thief = wallet();
+    for (const n of [1n, 70_000n]) {
+      const stolen = [tok(jup, JUPUSD_MINT, user, -7n * USD), tok(pda("pool-jupusd"), JUPUSD_MINT, pda("pool"), 7n * USD - n), tok(ataOf(thief, JUPUSD_MINT), JUPUSD_MINT, thief, n), tok(usdc, USDC_MINT, user, 7n * USD - n)];
+      expect(await check(rule, stolen), `${n}`).toMatchObject({ ok: false, violation: true, reason: expect.stringContaining("unknown recipient") });
+    }
+    expect(await check(rule, swap(7n * USD - 70_000n, [tok(ataOf(thief, USDC_MINT), USDC_MINT, thief, 70_000n)]))).toMatchObject({ ok: false, reason: expect.stringContaining("unknown recipient") });
   });
 
   it("an unknown recipient is refused regardless of size, even with a large budget", async () => {
