@@ -11,7 +11,7 @@ from .. import schemas as s
 from ..deps import CtxDep, UserId
 from ..errors import ApiError, invalid
 from ..services import crew, markets, orders
-from ..services.crew_data import econ, prices, weather
+from ..services.crew_data import econ, prices, spec, weather
 from ..services.crew_data.http import DataUnavailable
 from ..services.crew_data.sports import SportsUnavailable
 
@@ -62,8 +62,10 @@ async def liquidity_add(ctx: CtxDep, user_id: UserId, market_id: UUID, body: s.L
 
 # ───────────── data choices for the create flow (docs/DECISIONS.md D6) ─────────────
 @router.get("/data/prices", response_model=s.PriceChoices)
-async def data_prices(user_id: UserId, q: str = "") -> s.PriceChoices:
-    return s.PriceChoices(items=prices.search(q))
+async def data_prices(ctx: CtxDep, user_id: UserId, q: str = "") -> s.PriceChoices:
+    st = ctx.settings
+    return s.PriceChoices(items=prices.search(q, devnet_onchain=st.pyth_devnet_onchain),
+                          min_lead_minutes=int(spec.price_min_lead(st).total_seconds() // 60))
 
 
 @router.get("/data/weather/cities", response_model=s.WeatherPlaces)

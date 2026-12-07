@@ -22,7 +22,7 @@ export interface RedeemDeps {
   balance: BalanceService;
   publisher: Publisher;
   pmAmmCluster: "devnet" | "mainnet";
-  /** Demo mode only (demo.ts): demo markets settle in the DB; there is nothing on chain to collect. */
+  /** Demo mode only (demo.ts): demo markets and paper positions settle in the DB; there is nothing on chain to collect. */
   demo?: DemoBook | null;
 }
 
@@ -42,7 +42,8 @@ export class RedeemService {
 
   private async doRedeem(input: { userId: string; marketId: string; outcome: Outcome }): Promise<{ tx: string | null }> {
     const { pool } = this.d;
-    if (this.d.demo && (await this.d.demo.isDemoMarket(input.marketId))) {
+    // Demo markets and paper positions (demo.ts) settle in the DB: the payout is in the paper ledger.
+    if (this.d.demo && ((await this.d.demo.isDemoMarket(input.marketId)) || (await this.d.demo.hasDemoOrders(input.userId, input.marketId)))) {
       await this.d.balance.invalidate(input.userId);
       await this.d.publisher.publish(input.userId, { type: "balance" });
       return { tx: null };

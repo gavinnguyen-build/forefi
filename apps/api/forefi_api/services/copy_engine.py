@@ -85,6 +85,7 @@ class CopyEngine:
             return None
 
         side = post["side"] or "buy"
+        amount = 0
         if side == "sell":
             if not rule["copy_sells"]:
                 return None
@@ -126,6 +127,15 @@ class CopyEngine:
         order = await ctx.executor.create_order(user_id=follower, quote_id=quote_id, idempotency_key=key,
                                                 copied_from_user_id=target)
         order_id = order.get("id")
+        if order.get("state") in mapping.DONE_STATES:
+            # Filled right away (1-tap, or a paper trade in DEMO_MODE): tell the follower what was copied.
+            what = (f"bought {outcome.upper()} · {mapping.fmt_usd(amount)}" if side == "buy"
+                    else f"sold {outcome.upper()}")
+            # Kind "order" (title + body), not "copied" — that one reads "<user> copied your trade" for the trader.
+            await ctx.notifier.notify(
+                follower, "order", f"Copied {post['handle']}: {what}", post["event_title"],
+                {"userId": target, "eventId": str(post["event_id"]), "marketId": market_id, "outcome": outcome,
+                 "orderId": str(order_id) if order_id else None, "action": "view"})
         if post["user_kind"] == "user":
             await ctx.notifier.notify(
                 target, "copied", f"{rule['follower_handle']} copied your trade", post["event_title"],

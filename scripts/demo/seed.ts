@@ -16,6 +16,9 @@
  *  - Tun, Mai, Khoa, Linh: demo people (handles end in `_demo` except the demo login `tun`).
  *  - Crew markets here: demo-labelled (`events.meta.demo = true`), not on chain, settled by the demo keeper.
  *  - World: the local World mock (demo-labelled by its indexer).
+ *  - In DEMO_MODE (pnpm demo:run) Tun's Polymarket/Forecast trades are paper trades at the real live quote,
+ *    and deposits / withdrawals / 1-tap are simulated (services/executor/src/demo.ts, apps/api deposit.py).
+ *    The reset here also clears every paper order, demo deposit and demo 1-tap grant.
  */
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -471,6 +474,10 @@ async function main(): Promise<void> {
   await c.end();
   const row = n.rows[0]!;
   console.log(`\n✓ demo data ready: ${row.events} open events / ${row.markets} open markets, ${row.sharps} sharps.`);
+  const start = process.env.DEMO_START_BALANCE_MICROS?.trim();
+  const startUsd = start && /^\d+$/.test(start) ? (BigInt(start) / USD).toString() : "250";
+  console.log(`  Tun's balance in DEMO_MODE: $${startUsd} paper (DEMO_START_BALANCE_MICROS) + the dev wallet's devnet test USDC (crew trades).`);
+  console.log("  Paper trades: Polymarket/Forecast at the live quote, filled in the DB (\"Demo trade\" in Advanced). Deposits, withdrawals and 1-tap are simulated.");
   console.log("  Next: pnpm demo:run   (then sign in as Tun; scripts/demo)");
 }
 

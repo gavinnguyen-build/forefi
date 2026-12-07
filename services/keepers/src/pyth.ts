@@ -85,6 +85,8 @@ export interface PriceSource {
   feedId(symbol: string): Promise<string | null>;
   /** The update Hermes serves for `publishTime` (unix s); null when it has none. */
   priceAt(feedId: string, publishTime: number): Promise<PythPrice | null>;
+  /** On-chain sources only: read and remember the feed's current update (pyth-onchain.ts). */
+  observe?(feedId: string): Promise<PythPrice | null>;
 }
 
 export class HermesError extends Error {

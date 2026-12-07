@@ -1,10 +1,10 @@
 /** 33 Settings — design/Settings.dc.html */
 import React from "react";
-import { FlatList, Modal, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Linking, Modal, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
-import type { Me } from "@forefi/shared-types";
+import type { AdvancedInfo, Me } from "@forefi/shared-types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usd } from "@/lib/format";
@@ -109,6 +109,7 @@ export default function Settings() {
   const me = meQ.data;
 
   const advanced = useQuery({ queryKey: K.advanced, queryFn: api.advanced, enabled: auth.authenticated });
+  const [showTxs, setShowTxs] = React.useState(false);
   const [showAddress, setShowAddress] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const [regionOpen, setRegionOpen] = React.useState(false);
@@ -286,6 +287,8 @@ export default function Settings() {
                   ) : null}
                 </View>
               ) : null}
+              <Row label="Transactions" chevron onPress={() => setShowTxs((v) => !v)} />
+              {showTxs ? <TxList orders={advanced.data?.orders ?? []} loading={advanced.isLoading} /> : null}
               <Row label="Export keys" chevron onPress={() => void run(() => auth.exportWallet(), "Couldn't open that. Try again.", true)} />
               <Row label="Coverage" chevron last onPress={() => router.push("/coverage" as never)} />
             </Section>
@@ -315,5 +318,26 @@ export default function Settings() {
         }}
       />
     </Screen>
+  );
+}
+
+const STEP_LABEL: Record<string, string> = { create: "Open market", buy: "Buy", sell: "Sell", liquidity: "Add to pool", resolve: "Market settled", collect: "Winnings collected", redeem: "Winnings collected" };
+
+/** Settings → Advanced → Transactions: real signatures with explorer links (the only place they appear). */
+function TxList({ orders, loading }: { orders: AdvancedInfo["orders"]; loading: boolean }) {
+  const rows = orders.flatMap((o) => o.legs.map((l, i) => ({ key: `${o.id}:${i}`, title: o.title ?? o.venue, venue: o.venue, step: STEP_LABEL[l.step] ?? l.step, sig: l.signature ?? null, url: l.explorerUrl ?? null })));
+  if (loading) return <Txt s={13} c={C.text2} style={{ paddingVertical: 11 }}>Loading…</Txt>;
+  if (!rows.length) return <Txt s={13} c={C.text2} style={{ paddingVertical: 11 }}>No transactions yet.</Txt>;
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 6 }}>
+      {rows.slice(0, 30).map((r) => (
+        <Pressable key={r.key} accessibilityRole={r.url ? "link" : undefined} accessibilityLabel={`${r.step} ${r.title}`} disabled={!r.url} onPress={() => r.url && void Linking.openURL(r.url)} style={({ pressed }) => ({ paddingVertical: 9, gap: 2, opacity: pressed ? 0.7 : 1 })}>
+          <Txt s={14} w="semi" numberOfLines={1}>{`${r.step} · ${r.title}`}</Txt>
+          <Txt s={12} c={r.url ? C.purpleText : C.muted} numberOfLines={1} selectable>
+            {r.sig ? `${r.venue} · ${r.sig.slice(0, 10)}…${r.sig.slice(-6)}${r.url ? " · Explorer ↗" : ""}` : `${r.venue} · no transaction`}
+          </Txt>
+        </Pressable>
+      ))}
+    </View>
   );
 }

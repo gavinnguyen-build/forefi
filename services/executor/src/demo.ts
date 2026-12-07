@@ -6,11 +6,19 @@
  *    markets loaded by `pnpm demo:seed`) are quoted from the price stored in the DB and filled in the DB.
  *    No transaction is built, signed or sent, and no signature is written: the order's only leg is
  *    `{step: "demo_fill", demo: true}`.
- *  - The demo user (`DEMO_USER_HANDLE`, default `tun`) gets a demo balance: `DEMO_START_BALANCE_MICROS`
- *    plus what their demo orders and demo settlements moved. When a developer's own funded wallet is set
- *    (`FOREFI_DEV_SIGNER_KEYPAIR`), the balance shown is that wallet's real balance instead, and demo trades
- *    only check against the demo ledger.
- *  - Real markets (Polymarket via Jupiter, pm-AMM on chain) never take this path, demo or not.
+ *  - Paper trades: the demo user buying or selling a REAL market other than pm-AMM (Polymarket / Forecast
+ *    via Jupiter) is priced at the venue's real live quote (asked without a wallet, so the venue estimates
+ *    its fee) and filled in the DB at exactly that quote. No transaction. The leg is
+ *    `{step: "paper_fill", demo: true, paper: true}`; Settings → Advanced shows it as a demo trade. When the
+ *    real market resolves, the redeem keeper settles the position like any other and the payout lands in
+ *    the paper ledger (nothing to collect on chain).
+ *  - The demo user (`DEMO_USER_HANDLE`, default `tun`) has one balance = paper ledger + the demo wallet's
+ *    on-chain devnet test USDC (pm-AMM crew markets run for real on devnet and spend that). The paper ledger
+ *    is `DEMO_START_BALANCE_MICROS` + demo deposits − demo withdrawals + paper/demo sells − buys + paper/demo
+ *    winnings. Paper money never pays a real venue.
+ *  - Auto-copy (idempotency key `copy:…`) of a paper trade needs the demo user's 1-tap grant and stays
+ *    inside its per-bet and per-day limits, like a real one-tap order.
+ *  - pm-AMM crew markets (on chain, devnet) never take this path.
  */
 import { formatUsd, type Outcome, type Side, SHARE_UNIT } from "@forefi/shared-types";
 import { envFlag } from "./config.js";
@@ -26,10 +34,13 @@ import {
   type Pool,
   type Queryable,
   type QuoteRow,
+  getActiveGrant,
+  oneTapSpent24h,
   updateOrder,
   withTx,
 } from "./db.js";
 import { ApiError, invalid } from "./errors.js";
+import { checkOneTapLimits } from "./limits.js";
 
 export interface DemoConfig {
   /** Accelerates demo crew markets (keepers) and World mock rounds (world-mock). Informational here. */
@@ -38,7 +49,7 @@ export interface DemoConfig {
   userHandle: string;
   /** Starting demo balance in USDC micros. */
   startMicros: bigint;
-  /** A developer's own funded wallet is configured: show its real balance, not the demo ledger. */
+  /** A developer's own wallet signs crew trades on devnet (`FOREFI_DEV_SIGNER_KEYPAIR`). Informational. */
   realBalance: boolean;
 }
 
@@ -64,6 +75,14 @@ export function demoLeg(at = new Date().toISOString()): Leg {
   return { step: "demo_fill", label: "Demo fill (no transaction)", tx: "", submitVia: "rpc", demo: true, at };
 }
 
+/** The one leg a paper order carries: priced at the venue's live quote, filled in the DB. No transaction. */
+export function paperLeg(at = new Date().toISOString()): Leg {
+  return { step: "paper_fill", label: "Demo trade at the live price (no transaction)", tx: "", submitVia: "rpc", demo: true, paper: true, at };
+}
+
+/** Auto-copy orders carry this idempotency key prefix (apps/api copy_engine). */
+export const AUTO_COPY_KEY = "copy:";
+
 /** Buy: whole shares at the stored ask, rounded down. Sell: proceeds at the stored bid, rounded down. Integers only. */
 export function demoFillAmounts(side: Side, price: bigint, amount: bigint): { usd: bigint; shares: bigint } {
   if (price <= 0n || price >= SHARE_UNIT) throw new ApiError("unavailable", "No price available right now");
@@ -87,9 +106,20 @@ export class DemoBook {
     return yes;
   }
 
-  /** The demo user's balance comes from the demo ledger (no dev wallet configured). */
-  async usesLedger(userId: string, db: Queryable = this.pool): Promise<boolean> {
-    return !this.cfg.realBalance && (await this.isDemoUser(userId, db));
+  /**
+   * A paper trade: the demo user on a real market that is not pm-AMM (Polymarket / Forecast). pm-AMM crew
+   * markets run on chain (devnet) and demo-labelled markets have their own DB price, so neither is paper.
+   */
+  async isPaperTrade(userId: string, market: Pick<MarketRow, "id" | "venue_id">, db: Queryable = this.pool): Promise<boolean> {
+    if (market.venue_id === "pm_amm") return false;
+    if (await this.isDemoMarket(market.id, db)) return false;
+    return this.isDemoUser(userId, db);
+  }
+
+  /** The user's orders on this market were demo / paper fills (so there is nothing on chain to collect). */
+  async hasDemoOrders(userId: string, marketId: string, db: Queryable = this.pool): Promise<boolean> {
+    const r = await db.query("select 1 from orders where user_id = $1 and market_id = $2 and legs @> '[{\"demo\":true}]'::jsonb limit 1", [userId, marketId]);
+    return (r.rowCount ?? 0) > 0;
   }
 
   async isDemoMarket(marketId: string, db: Queryable = this.pool): Promise<boolean> {
@@ -100,7 +130,10 @@ export class DemoBook {
     return r.rows[0]?.demo === true;
   }
 
-  /** Start + demo sells − demo buys + demo winnings. Never below zero. */
+  /**
+   * The paper ledger: start + demo deposits − demo withdrawals + demo/paper sells − buys + winnings on
+   * markets the user traded on paper (or demo markets). Never below zero.
+   */
   async ledger(userId: string, db: Queryable = this.pool): Promise<bigint> {
     const r = await db.query<{ net: string }>(
       `select (
@@ -110,7 +143,14 @@ export class DemoBook {
                       and o.legs @> '[{"demo":true}]'::jsonb), 0)
        + coalesce((select sum(st.payout_micros)
                      from settlements st join markets m on m.id = st.market_id join events e on e.id = m.event_id
-                    where st.user_id = $1 and st.won and coalesce(e.meta->>'demo', '') = 'true'), 0)
+                    where st.user_id = $1 and st.won
+                      and (coalesce(e.meta->>'demo', '') = 'true'
+                           or exists (select 1 from orders o where o.user_id = st.user_id and o.market_id = st.market_id
+                                         and o.legs @> '[{"demo":true}]'::jsonb))), 0)
+       + coalesce((select sum(d.amount_micros) from deposits d
+                    where d.user_id = $1 and d.provider = 'demo' and d.status = 'done'), 0)
+       - coalesce((select sum(wd.amount_micros) from withdrawals wd
+                    where wd.user_id = $1 and wd.tx like 'demo-%' and wd.status in ('sent','done')), 0)
        )::text as net`,
       [userId],
     );
@@ -159,14 +199,52 @@ export class DemoBook {
     });
   }
 
+  /**
+   * Demo withdrawal: debits the paper ledger, nothing is sent anywhere. The row is written `done` with a
+   * `demo-…` id in place of a transaction signature (never a fabricated on-chain signature).
+   */
+  async withdraw(input: { userId: string; amount: bigint; toAddress: string }): Promise<{ id: string; toSign: { base64: string; label: string }; demo: true }> {
+    return withTx(this.pool, async (db) => {
+      await db.query("select pg_advisory_xact_lock(hashtext($1))", [input.userId]);
+      const available = await this.ledger(input.userId, db);
+      if (available < input.amount) {
+        const need = input.amount - available;
+        throw new ApiError("insufficient_balance", `Need $${formatUsd(need)} more`, { need: need.toString(), balance: available.toString(), bet: input.amount.toString() });
+      }
+      const r = await db.query<{ id: string }>(
+        `insert into withdrawals (user_id, to_address, amount_micros, status, tx) values ($1, $2, $3, 'done', 'demo-' || gen_random_uuid()::text) returning id`,
+        [input.userId, input.toAddress, input.amount.toString()],
+      );
+      const id = r.rows[0]!.id;
+      await db.query("insert into audit_log (user_id, actor, action, detail) values ($1, 'executor:demo', 'demo_withdraw', $2::jsonb)", [
+        input.userId,
+        JSON.stringify({ withdrawalId: id, amount: input.amount.toString(), demo: true, tx: null }),
+      ]);
+      return { id, toSign: { base64: "", label: "Demo withdrawal (nothing is sent)" }, demo: true as const };
+    });
+  }
+
   /** Fills a demo quote in the DB, every state written in order (ACCEPTED → PLACING → FILLED → RECONCILED). */
   async fill(quote: QuoteRow, input: { idempotencyKey: string; copiedFromUserId?: string | null }): Promise<OrderRow> {
     return withTx(this.pool, async (db) => {
       await db.query("select pg_advisory_xact_lock(hashtext($1))", [quote.user_id]);
       const again = await getOrderByKey(db, quote.user_id, input.idempotencyKey);
       if (again) return again;
-      if (!(await this.isDemoUser(quote.user_id, db)) || !(await this.isDemoMarket(quote.market_id, db))) {
+      const paper = quote.payload.paper === true;
+      if (!(await this.isDemoUser(quote.user_id, db))) throw new ApiError("unavailable", "This demo market is only open to the demo account");
+      const market = await db.query<{ id: string; venue_id: string }>("select id, venue_id from markets where id = $1", [quote.market_id]);
+      const m = market.rows[0];
+      if (!m || (paper ? !(await this.isPaperTrade(quote.user_id, m as Pick<MarketRow, "id" | "venue_id">, db)) : !(await this.isDemoMarket(quote.market_id, db)))) {
         throw new ApiError("unavailable", "This demo market is only open to the demo account");
+      }
+      // Auto-copy runs without a tap: it needs the 1-tap grant and stays inside its limits.
+      const auto = input.idempotencyKey.startsWith(AUTO_COPY_KEY);
+      if (auto && quote.side === "buy") {
+        const grant = await getActiveGrant(db, quote.user_id);
+        if (!grant) throw new ApiError("limit_exceeded", "Turn on 1-tap to copy automatically");
+        const spent = await oneTapSpent24h(db, quote.user_id, "00000000-0000-0000-0000-000000000000");
+        const check = checkOneTapLimits(quote.usd_micros, spent, { perTradeMicros: grant.per_trade_micros, perDayMicros: grant.per_day_micros });
+        if (!check.ok) throw new ApiError("limit_exceeded", check.reason === "per_trade" ? "Over your 1-tap limit per bet" : "Over your 1-tap limit for today");
       }
       if (quote.side === "buy") {
         const available = await this.ledger(quote.user_id, db);
@@ -188,11 +266,11 @@ export class DemoBook {
         usd: quote.usd_micros,
         sharesEst: quote.shares,
         venueId: quote.venue_id,
-        meta: { kind: "trade", venueMarketDbId: quote.market_id, slippageBps: quote.payload.slippageBps, limit: quote.payload.limit, demo: true },
+        meta: { kind: "trade", venueMarketDbId: quote.payload.venueMarketDbId ?? quote.market_id, slippageBps: quote.payload.slippageBps, limit: quote.payload.limit, demo: true, ...(paper ? { paper: true } : {}), signedBy: auto ? "session" : "device" },
         copiedFromUserId: input.copiedFromUserId ?? null,
       });
       if (!created) return (await getOrderByKey(db, quote.user_id, input.idempotencyKey))!;
-      const placing = await updateOrder(db, created, { state: "PLACING", legs: [demoLeg()] }, { step: "demo_fill", demo: true });
+      const placing = await updateOrder(db, created, { state: "PLACING", legs: [paper ? paperLeg() : demoLeg()] }, { step: paper ? "paper_fill" : "demo_fill", demo: true, ...(paper ? { paper: true } : {}) });
       const filled = await updateOrder(
         db,
         placing,

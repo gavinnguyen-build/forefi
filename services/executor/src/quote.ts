@@ -116,6 +116,10 @@ export class QuoteService {
       return this.describe(row, held && held.shares > 0n ? { shares: held.shares, cost: held.cost_micros } : null);
     }
 
+    // Demo mode, paper trade (demo.ts): the demo user on a real Polymarket / Forecast market. The venue is
+    // asked for its real live quote WITHOUT a wallet (it estimates the fee); the order fills in the DB.
+    const paper = !!this.d.demo && (await this.d.demo.isPaperTrade(input.userId, market));
+
     // A held position pins the venue: sells always go back to it, and adding to
     // it stays there too so a position never spans two venues.
     const position = await getPosition(db, input.userId, input.marketId, input.outcome);
@@ -152,7 +156,7 @@ export class QuoteService {
     const settled = await Promise.allSettled(
       candidates.map((c) =>
         timeout(
-          c.adapter.quote({ market: marketRef(c.market), outcome: input.outcome, side: input.side, usd: input.side === "buy" ? input.usd : undefined, shares: input.side === "sell" ? input.shares : undefined, slippageBps, wallet: wallet?.address }),
+          c.adapter.quote({ market: marketRef(c.market), outcome: input.outcome, side: input.side, usd: input.side === "buy" ? input.usd : undefined, shares: input.side === "sell" ? input.shares : undefined, slippageBps, wallet: paper ? undefined : wallet?.address }),
           this.d.quoteTimeoutMs,
         ),
       ),
@@ -190,12 +194,12 @@ export class QuoteService {
     if (!chosen) throw new ApiError("unavailable", "No price available right now");
     for (const l of log) if (l.venue === chosen.quote.venue && l.ok) Object.assign(l, { chosen: true, via: picked.via, reason: picked.reason });
 
-    const row = await this.persist(input.userId, input.marketId, chosen.market.id, chosen.quote, slippageBps, log);
+    const row = await this.persist(input.userId, input.marketId, chosen.market.id, chosen.quote, slippageBps, log, paper);
     return this.describe(row, held ? { shares: held.shares, cost: held.cost_micros } : null);
   }
 
   /** Stores a venue quote as a `quotes` row (also used for the re-quote after a price move). */
-  async persist(userId: string, marketId: string, venueMarketDbId: string, q: VenueQuote, slippageBps: number, candidates: unknown[]): Promise<QuoteRow> {
+  async persist(userId: string, marketId: string, venueMarketDbId: string, q: VenueQuote, slippageBps: number, candidates: unknown[], paper = false): Promise<QuoteRow> {
     return insertQuote(this.d.db, {
       userId,
       marketId,
@@ -207,7 +211,7 @@ export class QuoteService {
       fee: q.fee,
       venueId: q.venue,
       candidates,
-      payload: { venueMarketDbId, slippageBps, limit: q.limit, venueQuote: q as unknown as Record<string, unknown> },
+      payload: { venueMarketDbId, slippageBps, limit: q.limit, venueQuote: q as unknown as Record<string, unknown>, ...(paper ? { demo: true, paper: true } : {}) },
       expiresAt: quoteExpiry(q.expiresAt, Date.now()),
     });
   }

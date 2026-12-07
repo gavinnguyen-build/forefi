@@ -194,6 +194,19 @@ export async function resolveOracleDue(deps: ResolverDeps): Promise<{ resolved: 
   const graceMs = deps.graceMs ?? DEFAULT_GRACE_MS;
   const out = { resolved: 0, failed: 0, waiting: 0 };
   if (!deps.prices) return out;
+  // On-chain sources (pyth-onchain.ts) only hold the latest update: sample feeds of markets about to close,
+  // so the update nearest to the read time is in hand even if the next one comes late.
+  if (deps.prices.observe) {
+    const soon = await deps.db.query<{ feed_id: string | null }>(
+      `select distinct pm.resolution_detail->'settledBy'->>'feedId' as feed_id
+         from pm_amm_markets pm join markets m on m.id = pm.market_id
+        where pm.resolution_mode = 'oracle' and pm.outcome is null
+          and pm.resolution_detail->'settledBy'->>'kind' = 'price_feed'
+          and m.status in ('open','closed') and m.close_time > $1 and m.close_time <= $2`,
+      [now, new Date(now.getTime() + 2 * MAX_PRICE_SKEW_SECS * 1000)],
+    );
+    for (const f of soon.rows) if (f.feed_id) await deps.prices.observe(f.feed_id).catch(() => null);
+  }
 
   const r = await deps.db.query<{ market_id: string; close_time: Date; detail: { settledBy?: SettledByFeed; resultBy?: string | null } }>(
     `select pm.market_id, m.close_time, pm.resolution_detail as detail
@@ -229,7 +242,8 @@ export async function resolveOracleDue(deps: ResolverDeps): Promise<{ resolved: 
       }
       if (!feedId || !price || Math.abs(price.publishTime - t) > MAX_PRICE_SKEW_SECS) {
         out.waiting++;
-        backoff.fail(row.market_id, now.getTime());
+        // Inside the read window a usable update can still arrive any second: retry on the next tick.
+        if (!feedId || now.getTime() > (t + 2 * MAX_PRICE_SKEW_SECS) * 1000) backoff.fail(row.market_id, now.getTime());
         if (!feedId) log.warn("no Pyth feed for symbol; market will expire", { marketId: row.market_id, symbol: sb.symbol });
         return;
       }

@@ -95,6 +95,8 @@ export interface QuotePayload {
   venueQuote: Record<string, unknown>;
   /** Demo mode only (demo.ts): priced from the DB for a demo market; filled by DemoBook, never by a venue. */
   demo?: boolean;
+  /** Demo mode only (demo.ts): a paper trade — the demo user on a real market, priced at the venue's live quote, filled in the DB. */
+  paper?: boolean;
 }
 
 export type OrderKind = "trade" | "crew_create" | "liquidity";
@@ -117,6 +119,8 @@ export interface OrderMeta {
   needsSignatureReason?: string;
   /** Demo mode only (demo.ts): a demo market filled in the DB, never on chain. */
   demo?: boolean;
+  /** Demo mode only (demo.ts): a paper trade on a real market (live price, no transaction). */
+  paper?: boolean;
 }
 export interface CrewParams {
   name: string;
@@ -150,6 +154,8 @@ export interface Leg {
   cosigner?: "pm_amm_authority";
   /** Demo mode only (demo.ts): filled in the DB, no transaction was built, signed or sent. */
   demo?: boolean;
+  /** Demo mode only (demo.ts): a paper trade on a real market. */
+  paper?: boolean;
   at: string;
 }
 export interface OrderRow {

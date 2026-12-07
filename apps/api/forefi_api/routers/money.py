@@ -39,6 +39,10 @@ async def withdraw(ctx: CtxDep, user_id: UserId, body: s.WithdrawReq) -> s.Withd
     if not _BASE58.fullmatch(address):
         raise invalid("That address doesn't look right.")
     res = await ctx.executor.withdraw(user_id=user_id, amount=body.amount, to_address=address)
+    if ctx.settings.demo_enabled and res.get("demo") is True and isinstance(res.get("id"), str):
+        # DEMO_MODE (executor demo.ts): the demo balance was debited; nothing is sent, nothing to sign.
+        return s.WithdrawIntent(id=res["id"], to_sign=s.ToSign(base64="", label="Demo withdrawal (nothing is sent)"),
+                                demo=True)
     to_sign = res.get("toSign")
     if not isinstance(res.get("id"), str) or not isinstance(to_sign, dict) or not to_sign.get("base64"):
         raise ApiError("unavailable", "We're having trouble right now. Try again in a moment.")

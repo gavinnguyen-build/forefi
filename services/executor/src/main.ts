@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   const config = configFromEnv();
   // Throws (process exits) when DEMO_MODE is set in production.
   const demo = demoConfigFromEnv(process.env, config.production);
-  if (demo) console.warn(`[executor] DEMO MODE: demo markets fill in the DB (no transactions); demo user "${demo.userHandle}"${demo.realBalance ? " shows the dev wallet's real balance" : " has a demo balance"}. Never in production.`);
+  if (demo) console.warn(`[executor] DEMO MODE: demo markets and the demo user "${demo.userHandle}"'s Polymarket/Forecast paper trades fill in the DB at the live quote (no transactions); balance = paper ledger + devnet test USDC. Never in production.`);
   const pool = createPool(config.databaseUrl);
 
   const chains: Chains = { mainnet: new RpcChain("mainnet", config.solanaRpcUrl) };

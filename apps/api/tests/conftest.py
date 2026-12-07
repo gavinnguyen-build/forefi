@@ -84,10 +84,12 @@ class FakeExecutor:
         self.order_state = "ACCEPTED"
         self.calls: list[tuple[str, str, Any]] = []
         self.payout_state = "sent"
+        self.demo_withdraw = False  # answer /internal/withdraw like the executor's demo book (DEMO_MODE)
 
     def reset(self) -> None:
         self.balances, self.fail, self.down, self.order_state, self.calls = {}, {}, False, "ACCEPTED", []
         self.payout_state = "sent"
+        self.demo_withdraw = False
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
         if self.down:
@@ -112,6 +114,12 @@ class FakeExecutor:
             return httpx.Response(200, json={"id": oid, "toSign": [{"base64": "AAEC", "label": "Confirm your bet"}]})
         if path.startswith("/internal/balance/"):
             return httpx.Response(200, json={"available": str(self.balances.get(path.split("/")[3], 0))})
+        if path == "/internal/withdraw" and self.demo_withdraw:
+            wid = await self.db.fetchval(
+                "insert into withdrawals (user_id, to_address, amount_micros, status, tx) "
+                "values ($1::uuid, $2, $3, 'done', 'demo-' || gen_random_uuid()::text) returning id",
+                body["userId"], body["toAddress"], int(body["amount"]))
+            return httpx.Response(200, json={"id": str(wid), "toSign": {"base64": "", "label": "Demo"}, "demo": True})
         if path == "/internal/withdraw":
             wid = await self.db.fetchval(
                 "insert into withdrawals (user_id, to_address, amount_micros) values ($1::uuid, $2, $3) returning id",

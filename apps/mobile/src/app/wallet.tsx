@@ -13,7 +13,8 @@ import { activityTitle } from "@/features/social/parts";
 /** "Won · BTC above $120k", "Added · Apple Pay", "Creator fees", "Withdrew to wallet" (the API sends the name only). */
 function historyTitle(row: WalletHistoryRow): string {
   if (row.kind === "fees") return "Creator fees";
-  if (row.kind === "withdrew") return "Withdrew to wallet";
+  // Demo mode: the API marks a simulated withdrawal "… · Demo"; keep that label visible.
+  if (row.kind === "withdrew") return row.title.endsWith(" · Demo") ? "Withdrew to wallet · Demo" : "Withdrew to wallet";
   return activityTitle(row);
 }
 

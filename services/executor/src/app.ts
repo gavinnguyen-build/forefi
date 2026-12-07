@@ -77,7 +77,7 @@ export function createServices(d: ServiceDeps): Services {
     demo,
   });
   const direct = new DirectExec({ pool: d.pool, signers: d.signers, timing: d.timing });
-  const withdraw = new WithdrawService({ pool: d.pool, chain: d.chains.mainnet, balance, publisher: d.publisher, pollMs: d.timing.pollMs, confirmWaitMs: Math.min(d.timing.confirmTimeoutMs, 20_000) });
+  const withdraw = new WithdrawService({ pool: d.pool, chain: d.chains.mainnet, balance, publisher: d.publisher, pollMs: d.timing.pollMs, confirmWaitMs: Math.min(d.timing.confirmTimeoutMs, 20_000), demo });
   const crew = new CrewService({ pool: d.pool, adapters: d.adapters, balance, machine, direct, chains: d.chains, pmAmmCluster: d.pmAmmCluster, authority: d.authority ?? null });
   const redeem = new RedeemService({ pool: d.pool, adapters: d.adapters, direct, chains: d.chains, balance, publisher: d.publisher, pmAmmCluster: d.pmAmmCluster, demo });
   const sweep = new SweepService({ payoutTokens, pool: d.pool, balance, direct, swap: d.swap, chain: d.chains.mainnet, publisher: d.publisher });

@@ -39,20 +39,27 @@ async def patch_me(ctx: CtxDep, user_id: UserId, body: s.MePatch) -> s.Me:
 
 @router.post("/me/one-tap", response_model=s.Me)
 async def grant_one_tap(ctx: CtxDep, user_id: UserId, body: s.OneTapReq) -> s.Me:
-    if not ctx.settings.one_tap_real_money:
+    demo = not ctx.settings.one_tap_real_money and await users.is_demo_user(ctx, user_id)
+    if not ctx.settings.one_tap_real_money and not demo:
         raise invalid("1-tap trading is coming soon. Confirm each trade on this phone for now.")
     if body.per_trade < 1_000_000 or body.per_day < body.per_trade:
         raise invalid("Set a per-bet limit of at least $1 and a daily limit above it.")
-    # The wallet id only exists once the signer is added on the device — refresh it now.
-    await users.refresh_wallet(ctx, user_id)
+    signer_id = body.signer_id
+    if demo:
+        # DEMO_MODE: a simulated grant (no server signer exists). It only lets paper trades and auto-copy
+        # run inside these limits; the executor never signs anything with it.
+        signer_id = "demo-simulated"
+    else:
+        # The wallet id only exists once the signer is added on the device — refresh it now.
+        await users.refresh_wallet(ctx, user_id)
     expires = datetime.now(UTC) + timedelta(days=ctx.settings.one_tap_days)
     async with ctx.db.acquire() as conn, conn.transaction():
         await conn.execute(
             "update session_grants set revoked_at = now() where user_id = $1::uuid and revoked_at is null", user_id)
         await conn.execute(
-            """insert into session_grants (user_id, signer_id, per_trade_micros, per_day_micros, expires_at)
-               values ($1::uuid, $2, $3, $4, $5)""",
-            user_id, body.signer_id, body.per_trade, body.per_day, expires,
+            """insert into session_grants (user_id, signer_id, policy, per_trade_micros, per_day_micros, expires_at)
+               values ($1::uuid, $2, $3::jsonb, $4, $5, $6)""",
+            user_id, signer_id, {"demo": True} if demo else {}, body.per_trade, body.per_day, expires,
         )
     return await users.me(ctx, user_id)
 
@@ -96,7 +103,7 @@ async def my_wallet(ctx: CtxDep, user_id: UserId) -> s.WalletView:
 
 @router.get("/me/advanced", response_model=s.AdvancedInfo)
 async def my_advanced(ctx: CtxDep, user_id: UserId) -> s.AdvancedInfo:
-    return await portfolio.advanced(ctx.db, user_id)
+    return await portfolio.advanced(ctx.db, user_id, pm_amm_cluster=ctx.settings.pm_amm_cluster)
 
 
 @router.get("/me/notifications", response_model=list[s.Notification])

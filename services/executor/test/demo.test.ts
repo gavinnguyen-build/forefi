@@ -125,16 +125,21 @@ describe("demo markets", () => {
     await expect(w.services.quotes.quote({ userId: other.id, marketId, outcome: "yes", side: "buy", usd: 10n * USD })).rejects.toMatchObject({ body: { code: "unavailable" } });
   });
 
-  it("real markets still go to the venue, and demo money never pays a real venue", async () => {
+  it("real markets are quoted by the venue (paper for the demo user, real for anyone else), and demo money never pays a real venue", async () => {
     const userId = await demoUser();
     const real = await addMarket(db.pool, "jupiter");
     const calls = jupiter.quoteCalls;
     const q = await w.services.quotes.quote({ userId, marketId: real, outcome: "yes", side: "buy", usd: 10n * USD });
     expect(jupiter.quoteCalls).toBe(calls + 1);
-    expect(q.row.payload.demo).toBeUndefined();
+    expect(q.row.payload).toMatchObject({ demo: true, paper: true });
     expect(await w.services.balance.availableFor(userId, "jupiter")).toBe(0n);
-    // No wallet: a real order is refused exactly as without demo mode.
-    await expect(w.services.machine.create({ userId, quoteId: q.row.id, idempotencyKey: "real-1" })).rejects.toThrow(/No wallet/);
+    // Anyone else: a real quote, and without a wallet a real order is refused exactly as without demo mode.
+    const other = await addUser(w);
+    await db.pool.query("delete from wallets where user_id = $1", [other.id]);
+    const oq = await w.services.quotes.quote({ userId: other.id, marketId: real, outcome: "yes", side: "buy", usd: 10n * USD });
+    expect(oq.row.payload.demo).toBeUndefined();
+    expect(oq.row.payload.paper).toBeUndefined();
+    await expect(w.services.machine.create({ userId: other.id, quoteId: oq.row.id, idempotencyKey: "real-1" })).rejects.toThrow(/No wallet/);
   });
 
   it("without demo mode a demo quote is refused and demo markets go to the venue like any other", async () => {

@@ -49,6 +49,27 @@ describe("redeem keeper", () => {
     expect(pub.sent[1]).toEqual({ channel: `forefi:user:${u}`, message: { type: "balance" } });
   });
 
+  it("settles a paper position (DEMO_MODE) like any other, labelled Demo", async () => {
+    const u = await addUser(t.db, "tun");
+    const { marketId } = await addMarket(t.db, { status: "resolved", result: "yes" });
+    await addPosition(t.db, u, marketId, "yes", 10_000_000n, 4_000_000n);
+    await t.db.query(
+      `insert into orders (user_id, market_id, idempotency_key, outcome, side, usd_micros, shares_est, shares_filled, usd_filled_micros, venue_id, state, legs)
+       values ($1, $2, 'paper-1', 'yes', 'buy', 4000000, 10000000, 10000000, 4000000, 'jupiter', 'RECONCILED', '[{"step":"paper_fill","demo":true,"paper":true}]')`,
+      [u, marketId],
+    );
+    const executor = new FakeExecutor();
+    const r = await runRedeemKeeper({ db: t.db, executor, now });
+    expect(r).toMatchObject({ settled: 1, won: 1, done: 1 });
+    // The executor's demo book answers {tx: null} for it and counts the payout in the paper ledger.
+    expect(executor.calls).toEqual([{ op: "redeem", userId: u, marketId, outcome: "yes" }]);
+    const [s] = await rows("select payout_micros, won from settlements");
+    expect(s).toEqual({ payout_micros: 10_000_000n, won: true });
+    const [n] = await rows("select title, data from notifications");
+    expect(n.title).toBe("You won $10 · Demo");
+    expect(n.data).toMatchObject({ demo: true });
+  });
+
   it("settles a loss without any transaction", async () => {
     const u = await addUser(t.db, "bob");
     const { marketId } = await addMarket(t.db, { status: "resolved", result: "no" });

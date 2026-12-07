@@ -67,9 +67,12 @@ export default function Withdraw() {
       if (face === "unavailable") return setError("Set up Face ID or a passcode to withdraw.");
       if (face === "failed") return setError("Face ID didn't go through. Try again.");
       const intent = await api.withdraw(micros.toString(), to);
-      const [signed] = await auth.signTransactions([intent.toSign.base64]);
-      if (!signed) throw new Error("not signed");
-      await api.withdrawSigned(intent.id, signed);
+      // Demo mode: simulated, the demo balance is already debited — nothing to sign or send.
+      if (!intent.demo) {
+        const [signed] = await auth.signTransactions([intent.toSign.base64]);
+        if (!signed) throw new Error("not signed");
+        await api.withdrawSigned(intent.id, signed);
+      }
       refreshMoney();
       haptic("success");
       setSent(true);

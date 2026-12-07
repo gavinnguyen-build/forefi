@@ -7,6 +7,7 @@ import { createAssociatedTokenAccountIdempotentInstruction, createTransferChecke
 import { PublicKey, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import { formatUsd } from "@forefi/shared-types";
 import type { BalanceService } from "./balance.js";
+import type { DemoBook } from "./demo.js";
 import { type Chain, PreflightError } from "./chain.js";
 import { USDC_DECIMALS, USDC_MINT } from "./config.js";
 import { findAudit, getWallet, getWithdrawal, insertAudit, insertWithdrawal, type Pool, sentWithdrawals, setWithdrawalStatus } from "./db.js";
@@ -26,6 +27,8 @@ export interface WithdrawDeps {
   pollMs: number;
   /** How long POST …/signed waits for confirmation before answering "sent". */
   confirmWaitMs: number;
+  /** Demo mode only (demo.ts): the demo user's withdrawals debit the paper ledger; nothing is sent. */
+  demo?: DemoBook | null;
 }
 
 /** USDC transferChecked wallet → recipient, creating the recipient's token account if missing. */
@@ -47,7 +50,7 @@ export class WithdrawService {
   constructor(private readonly d: WithdrawDeps) {}
 
   /** POST /internal/withdraw */
-  async create(input: { userId: string; amount: bigint; toAddress: string }): Promise<{ id: string; toSign: { base64: string; label: string } }> {
+  async create(input: { userId: string; amount: bigint; toAddress: string }): Promise<{ id: string; toSign: { base64: string; label: string }; demo?: true }> {
     const { pool } = this.d;
     if (input.amount <= 0n) throw invalid("Enter an amount");
     let to: PublicKey;
@@ -55,6 +58,11 @@ export class WithdrawService {
       to = new PublicKey(input.toAddress);
     } catch {
       throw invalid("That address doesn't look right");
+    }
+    if (this.d.demo && (await this.d.demo.isDemoUser(input.userId))) {
+      const res = await this.d.demo.withdraw({ userId: input.userId, amount: input.amount, toAddress: to.toBase58() });
+      await this.d.publisher.publish(input.userId, { type: "balance" });
+      return res;
     }
     const wallet = await getWallet(pool, input.userId);
     if (!wallet) throw notFound("Wallet");

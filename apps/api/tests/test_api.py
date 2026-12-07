@@ -782,7 +782,8 @@ async def test_wallet_history_and_advanced(client: httpx.AsyncClient, ctx: Ctx, 
         assert word not in flat, word
     # …only in Settings → Advanced.
     adv = (await client.get("/v1/me/advanced", headers=auth("sam"))).json()
-    assert adv["orders"][0] == {"id": o["id"], "venue": "jupiter", "legs": [{"step": "buy", "signature": "5igABC"}]}
+    assert adv["orders"][0] == {"id": o["id"], "venue": "jupiter", "title": "BTC above $120k", "legs": [
+        {"step": "buy", "signature": "5igABC", "explorerUrl": "https://explorer.solana.com/tx/5igABC"}]}
     assert_no_floats(w)
 
 

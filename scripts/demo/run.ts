@@ -7,6 +7,12 @@
  *   DEMO_TIME_SCALE=120 pnpm demo:run
  *
  * Every child gets DEMO_MODE=1, DEMO_TIME_SCALE (default 60), WORLD_MODE=mock and FOREFI_DEV_AUTH=1.
+ * Expo web gets EXPO_PUBLIC_PRIVY_APP_ID="" so the app uses the dev sign-in as the demo user (the Privy
+ * code path is untouched; a normal `pnpm dev:mobile` still uses Privy).
+ *
+ * In this mode (development only): crew markets (pm-AMM) are real on devnet; Polymarket/Forecast trades of
+ * the demo user are paper trades at the real live quote; World runs on the local mock; deposits,
+ * withdrawals and 1-tap are simulated. Everything simulated is labelled Demo.
  * Executor, API and keepers refuse to start with DEMO_MODE in production, and so does this script.
  * Ctrl-C stops everything it started.
  */
@@ -28,6 +34,8 @@ const env: NodeJS.ProcessEnv = {
   FOREFI_DEV_AUTH: "1",
   // The app's dev sign-in button logs in as the demo user (apps/mobile/src/lib/auth/dev.tsx).
   EXPO_PUBLIC_DEV_HANDLE: process.env.DEMO_USER_HANDLE?.trim() || "tun",
+  // Defined-but-empty wins over apps/mobile/.env (Expo never overrides a set variable): dev sign-in.
+  EXPO_PUBLIC_PRIVY_APP_ID: "",
   FORCE_COLOR: "1",
 };
 
@@ -56,7 +64,7 @@ const services: Svc[] = [
   { name: "indexer", port: 8796, cmd: "pnpm", args: ["--filter", "@forefi/indexer", "start"], env: { INDEXER_HEALTH_PORT: "8796" } },
   { name: "keepers", port: 8794, cmd: "pnpm", args: ["--filter", "@forefi/keepers", "start"] },
   { name: "positions", port: 8792, cmd: "pnpm", args: ["--filter", "@forefi/positions", "start"] },
-  ...(args.has("--no-web") ? [] : [{ name: "web", port: 8095, cmd: "pnpm", args: ["--filter", "@forefi/mobile", "exec", "expo", "start", "--web", "--port", "8095"], health: "http://localhost:8095/" }]),
+  ...(args.has("--no-web") ? [] : [{ name: "web", port: 8095, cmd: "pnpm", args: ["--filter", "@forefi/mobile", "exec", "expo", "start", "--web", "--port", "8095", "--clear"], health: "http://localhost:8095/" }]),
 ];
 if (!existsSync(resolve(ROOT, "services/world-mock/package.json"))) {
   console.log("World mock (services/world-mock) is not there yet: World markets are skipped.");

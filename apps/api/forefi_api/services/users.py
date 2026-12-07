@@ -118,6 +118,19 @@ async def refresh_wallet(ctx: Ctx, user_id: str) -> None:
     await _sync_privy_wallet(ctx, user_id, await ctx.privy.fetch_profile(privy_id))
 
 
+async def is_demo_user(ctx: Ctx, user_id: str) -> bool:
+    """DEMO_MODE only (refused in production): the one demo account (`DEMO_USER_HANDLE`)."""
+    if not ctx.settings.demo_enabled:
+        return False
+    handle = await ctx.db.fetchval("select handle from users where id = $1::uuid", user_id)
+    return handle == ctx.settings.demo_user_handle.strip().lower()
+
+
+async def one_tap_available(ctx: Ctx, user_id: str) -> bool:
+    """Real 1-tap (ONE_TAP_REAL_MONEY), or the demo account in DEMO_MODE (simulated grant, paper trades only)."""
+    return ctx.settings.one_tap_real_money or await is_demo_user(ctx, user_id)
+
+
 async def me(ctx: Ctx, user_id: str) -> s.Me:
     row = await ctx.db.fetchrow(
         f"""select u.*, {mapping.user_cols('u', 'l_')},
@@ -136,12 +149,13 @@ async def me(ctx: Ctx, user_id: str) -> s.Me:
         user_id,
     )
     lite = mapping.user_lite(row, "l_")
+    available = await one_tap_available(ctx, user_id)
     return s.Me(
         **dict(lite),
         onboarded=row["onboarded_at"] is not None,
         one_tap=s.OneTap(
-            enabled=grant is not None and ctx.settings.one_tap_real_money,
-            available=ctx.settings.one_tap_real_money,
+            enabled=grant is not None and available,
+            available=available,
             per_trade=grant["per_trade_micros"] if grant else DEFAULT_PER_TRADE,
             per_day=grant["per_day_micros"] if grant else DEFAULT_PER_DAY,
             expires_at=grant["expires_at"] if grant else None,

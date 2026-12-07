@@ -51,7 +51,7 @@ export interface BalanceDeps {
   pmAmmCluster: "devnet" | "mainnet";
   cacheSec: number;
   payoutTokens: PayoutToken[];
-  /** Demo mode only (demo.ts): the demo user's balance is the demo ledger unless a dev wallet is set. */
+  /** Demo mode only (demo.ts): the demo user's balance is the paper ledger + the demo wallet's devnet test USDC. */
   demo?: DemoBook | null;
 }
 
@@ -107,7 +107,11 @@ export class BalanceService {
 
   /** `GET /internal/balance`: everything spendable, minus funds reserved by running orders. */
   async getAvailable(userId: string, db: Queryable = this.d.db): Promise<bigint> {
-    if (this.d.demo && (await this.d.demo.usesLedger(userId, db))) return this.d.demo.ledger(userId, db);
+    if (this.d.demo && (await this.d.demo.isDemoUser(userId, db))) {
+      // One $ balance: paper ledger (paper/demo trades, demo deposits) + what crew trades can spend on devnet.
+      const [paper, crew] = await Promise.all([this.d.demo.ledger(userId, db), this.devnetSplit ? this.availableFor(userId, "pm_amm", db).catch(() => 0n) : Promise.resolve(0n)]);
+      return paper + crew;
+    }
     const [chain, reserved] = await Promise.all([this.onChain(userId), reservedByVenue(db, userId)]);
     let held = 0n;
     for (const v of reserved.values()) held += v;
@@ -117,7 +121,8 @@ export class BalanceService {
 
   /** What one venue can actually spend (devnet pm-AMM only sees devnet test USDC). */
   async availableFor(userId: string, venue: VenueId, db: Queryable = this.d.db): Promise<bigint> {
-    if (this.d.demo && (await this.d.demo.usesLedger(userId, db))) return 0n; // demo money never pays a real venue
+    // Paper money never pays a real venue; the demo user's crew trades (pm-AMM on devnet) spend on-chain test USDC.
+    if (this.d.demo && venue !== "pm_amm" && (await this.d.demo.isDemoUser(userId, db))) return 0n;
     const [chain, reserved] = await Promise.all([this.onChain(userId), reservedByVenue(db, userId)]);
     const devnet = this.isDevnetVenue(venue);
     let held = 0n;

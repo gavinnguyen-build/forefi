@@ -71,6 +71,9 @@ export async function reconcileWalletOnVenue(db: Db, adapter: VenueAdapter, w: W
         where p.user_id = $1 and p.venue_id = $2
           -- demo positions (World mock, filled in the DB) have no on-chain truth to compare with
           and coalesce(e.meta->>'demo', '') <> 'true'
+          -- nor do paper trades on real markets (DEMO_MODE, executor demo.ts): their orders carry a demo leg
+          and not exists (select 1 from orders po where po.user_id = p.user_id and po.market_id = p.market_id
+                             and po.legs @> '[{"demo":true}]'::jsonb)
         for update of p`,
       [w.userId, adapter.id, cutoff, TERMINAL],
     );

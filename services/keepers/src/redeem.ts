@@ -34,9 +34,13 @@ export async function settleResolved(deps: RedeemDeps): Promise<{ settled: numbe
   for (const o of open.rows) {
     const note = await withTx(deps.db, async (tx): Promise<StoredNotification | null> => {
       const r = await tx.query<{
-        shares: bigint; cost_micros: bigint; result: Outcome; title: string; event_title: string; event_id: string; is_multi: boolean;
+        shares: bigint; cost_micros: bigint; result: Outcome; title: string; event_title: string; event_id: string; is_multi: boolean; demo: boolean;
       }>(
-        `select p.shares, p.cost_micros, m.result, m.title, e.title as event_title, e.id as event_id, e.is_multi
+        `select p.shares, p.cost_micros, m.result, m.title, e.title as event_title, e.id as event_id, e.is_multi,
+                -- DEMO_MODE: a demo market or a paper trade (orders with a demo leg) — labelled, paid into the paper ledger
+                (coalesce(e.meta->>'demo', '') = 'true'
+                 or exists (select 1 from orders o where o.user_id = p.user_id and o.market_id = p.market_id
+                              and o.legs @> '[{"demo":true}]'::jsonb)) as demo
            from positions p join markets m on m.id = p.market_id join events e on e.id = m.event_id
           where p.user_id = $1 and p.market_id = $2 and p.outcome = $3
             and m.status = 'resolved' and m.result is not null and p.shares > 0
@@ -74,11 +78,11 @@ export async function settleResolved(deps: RedeemDeps): Promise<{ settled: numbe
         {
           userId: o.user_id,
           kind: won ? "won" : "lost",
-          title: won ? `You won ${usdLabel(payout)}` : `You lost ${usdLabel(p.cost_micros)}`,
+          title: (won ? `You won ${usdLabel(payout)}` : `You lost ${usdLabel(p.cost_micros)}`) + (p.demo ? " · Demo" : ""),
           body: `on ${question}`,
           data: {
             eventId: p.event_id, marketId: o.market_id, settlementId, outcome: o.outcome,
-            usd: (won ? payout : p.cost_micros).toString(), action: "view",
+            usd: (won ? payout : p.cost_micros).toString(), action: "view", ...(p.demo ? { demo: true } : {}),
           },
         },
         now(),

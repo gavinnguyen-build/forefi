@@ -57,11 +57,14 @@ FEEDS: tuple[Feed, ...] = (
     Feed("USD/JPY", "ef2c98c804ba503c6a707e38be4dfbb16683775f195b091252bf24693042fd52", "Dollar in yen", "fx", "FX.USD/JPY", "fx", "¥", _FX),
 )
 BY_SYMBOL = {f.symbol: f for f in FEEDS}
+# Feeds whose Pyth price account on Solana devnet is kept fresh (measured 2026-12-07; services/keepers/src/pyth-onchain.ts).
+DEVNET_ONCHAIN = ("SOL", "BTC", "ETH")
 
 
-def find(symbol: str) -> Feed | None:
+def find(symbol: str, *, devnet_onchain: bool = False) -> Feed | None:
     sym = symbol.strip().upper()
-    return BY_SYMBOL.get(sym) or BY_SYMBOL.get(sym.removesuffix("/USD"))
+    f = BY_SYMBOL.get(sym) or BY_SYMBOL.get(sym.removesuffix("/USD"))
+    return None if f is None or (devnet_onchain and f.symbol not in DEVNET_ONCHAIN) else f
 
 
 def choice(f: Feed) -> s.PriceChoice:
@@ -69,9 +72,10 @@ def choice(f: Feed) -> s.PriceChoice:
                          unit=f.unit, hours=f.hours)
 
 
-def search(q: str) -> list[s.PriceChoice]:
+def search(q: str, *, devnet_onchain: bool = False) -> list[s.PriceChoice]:
     t = q.strip().lower()
-    hits = [f for f in FEEDS if not t or t in f.symbol.lower() or t in f.name.lower() or t in f.group]
+    feeds = [f for f in FEEDS if f.symbol in DEVNET_ONCHAIN] if devnet_onchain else list(FEEDS)
+    hits = [f for f in feeds if not t or t in f.symbol.lower() or t in f.name.lower() or t in f.group]
     return [choice(f) for f in hits]
 
 

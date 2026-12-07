@@ -85,7 +85,7 @@ const p2 = (n: number) => String(n).padStart(2, "0");
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 /** Day chips + a half-hour stepper, in the device's time zone. */
-export function WhenSheet({ visible, title, value, min, onClose, onPick }: { visible: boolean; title: string; value: string | null; min?: string | null; onClose: () => void; onPick: (iso: string) => void }) {
+export function WhenSheet({ visible, title, value, min, soonMinutes, onClose, onPick }: { visible: boolean; title: string; value: string | null; min?: string | null; soonMinutes?: number; onClose: () => void; onPick: (iso: string) => void }) {
   const initial = React.useCallback(() => {
     if (value) return new Date(value);
     const base = min ? new Date(new Date(min).getTime() + DAY_MS) : new Date(Date.now() + DAY_MS);
@@ -104,6 +104,14 @@ export function WhenSheet({ visible, title, value, min, onClose, onPick }: { vis
   const step = (mins: number) => setAt(new Date(at.getTime() + mins * 60_000));
   const floor = Math.max(Date.now(), min ? new Date(min).getTime() : 0);
   const ok = at.getTime() > floor;
+  // Demo mode only: the server allows a read time a few minutes out (minLeadMinutes < 60).
+  const soon = soonMinutes !== undefined && soonMinutes < 60 ? [soonMinutes + 1, soonMinutes + 5] : [];
+  const inMinutes = (m: number) => {
+    const t = new Date(Date.now() + m * 60_000);
+    t.setSeconds(0, 0);
+    t.setMinutes(t.getMinutes() + 1);
+    return t;
+  };
 
   return (
     <SheetModal visible={visible} onClose={onClose}>
@@ -115,6 +123,13 @@ export function WhenSheet({ visible, title, value, min, onClose, onPick }: { vis
           <Chip key={i} label={dayLabel(d, i)} selected={startOfDay(at) === d.getTime()} onPress={() => setDay(d)} h={44} style={{ flex: 0, paddingHorizontal: 14 }} />
         ))}
       </ScrollView>
+      {soon.length ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {soon.map((m) => (
+            <Chip key={m} label={`In ${m} min`} selected={false} onPress={() => setAt(inMinutes(m))} h={44} style={{ flex: 1 }} />
+          ))}
+        </View>
+      ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.night, borderRadius: 16, padding: 10 }}>
         <RoundBtn label="Earlier" bg={C.cardHi} onPress={() => step(-30)}>
           <Txt w="display" s={22}>

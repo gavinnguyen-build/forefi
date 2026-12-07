@@ -151,7 +151,7 @@ export const api = {
   // crew markets
   crewCheck: (req: CreateMarketReq) => call<CreateCheck>("POST", "/crew/check", req),
   // what settles a crew market (docs/DECISIONS.md D6)
-  crewPrices: (q: string) => call<{ items: PriceChoice[] }>("GET", `/crew/data/prices${qs({ q })}`),
+  crewPrices: (q: string) => call<{ items: PriceChoice[]; minLeadMinutes?: number }>("GET", `/crew/data/prices${qs({ q })}`),
   crewCities: (q: string) => call<{ items: WeatherPlace[] }>("GET", `/crew/data/weather/cities${qs({ q })}`),
   crewEcon: () => call<{ items: EconChoice[] }>("GET", "/crew/data/econ/series"),
   crewFixtures: (q: string) => call<{ items: FixtureChoice[] }>("GET", `/crew/data/sports/fixtures${qs({ q })}`),

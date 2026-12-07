@@ -11,7 +11,7 @@ from .. import schemas as s
 from ..context import Ctx
 from ..db import Pool
 from ..errors import ApiError, not_found
-from . import markets, orders
+from . import deposit, markets, orders, users
 
 log = logging.getLogger("forefi.portfolio")
 
@@ -47,17 +47,17 @@ async def open_positions(db: Pool, user_id: str, *, event_id: str | None = None)
 
 async def _demo_user(ctx: Ctx, user_id: str) -> bool:
     """Demo mode only: the demo user has a demo balance (kept by the executor) even without a wallet."""
-    if not ctx.settings.demo_enabled:
-        return False
-    handle = await ctx.db.fetchval("select handle from users where id = $1::uuid", user_id)
-    return handle == ctx.settings.demo_user_handle.strip().lower()
+    return await users.is_demo_user(ctx, user_id)
 
 
 async def available(ctx: Ctx, user_id: str) -> int:
     """Spendable now — the executor is the source of truth; last known value if it is down."""
     has_wallet = await ctx.db.fetchval("select 1 from wallets where user_id = $1::uuid", user_id)
-    if not has_wallet and not await _demo_user(ctx, user_id):
+    demo = await _demo_user(ctx, user_id)
+    if not has_wallet and not demo:
         return 0
+    if demo:
+        await deposit.settle_demo(ctx, user_id)
     key = f"forefi:api:balance:{user_id}"
     try:
         value = await ctx.executor.balance(user_id)
@@ -188,17 +188,22 @@ async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened:
     if money:
         labels = {"apple_pay": "Apple Pay", "card": "Card", "crypto": "Crypto"}
         for r in await db.fetch(
-            "select id, method, amount_micros, updated_at from deposits "
+            "select id, method, provider, amount_micros, updated_at from deposits "
             "where user_id = $1::uuid and status = 'done' order by updated_at desc limit $2", user_id, limit,
         ):
-            out.append(s.ActivityRow(id=f"deposit:{r['id']}", kind="added", title=labels.get(r["method"], "Deposit"),
+            label = labels.get(r["method"], "Deposit")
+            if r["provider"] == "demo":  # DEMO_MODE: simulated, no money moved
+                label = f"{label} · Demo"
+            out.append(s.ActivityRow(id=f"deposit:{r['id']}", kind="added", title=label,
                                      sub=_sub(r["updated_at"]), amount=int(r["amount_micros"]), at=r["updated_at"]))
         for r in await db.fetch(
-            "select id, amount_micros, status, created_at from withdrawals "
+            "select id, amount_micros, status, tx, created_at from withdrawals "
             "where user_id = $1::uuid and status in ('sent', 'done') order by created_at desc limit $2",
             user_id, limit,
         ):
-            out.append(s.ActivityRow(id=f"withdrawal:{r['id']}", kind="withdrew", title="Your wallet",
+            demo_w = str(r["tx"] or "").startswith("demo-")  # DEMO_MODE: simulated, nothing was sent
+            out.append(s.ActivityRow(id=f"withdrawal:{r['id']}", kind="withdrew",
+                                     title="Your wallet · Demo" if demo_w else "Your wallet",
                                      sub=_sub(r["created_at"], "Done" if r["status"] == "done" else "On its way"),
                                      amount=-int(r["amount_micros"]), at=r["created_at"]))
     if money or opened:
@@ -228,7 +233,13 @@ async def activity(db: Pool, user_id: str, *, trades: bool, money: bool, opened:
     return out[:limit]
 
 
-async def advanced(db: Pool, user_id: str) -> s.AdvancedInfo:
+def explorer_url(signature: str, venue: str, pm_amm_cluster: str) -> str:
+    """Solana Explorer link; pm-AMM runs on the configured cluster, every other Solana venue on mainnet."""
+    devnet = venue == "pm_amm" and pm_amm_cluster.strip().lower() == "devnet"
+    return f"https://explorer.solana.com/tx/{signature}" + ("?cluster=devnet" if devnet else "")
+
+
+async def advanced(db: Pool, user_id: str, pm_amm_cluster: str = "mainnet") -> s.AdvancedInfo:
     """Settings → Advanced only: the one place technical details may appear."""
     address = await db.fetchval("select address from wallets where user_id = $1::uuid", user_id)
     signer = await db.fetchval(
@@ -236,15 +247,38 @@ async def advanced(db: Pool, user_id: str) -> s.AdvancedInfo:
            where user_id = $1::uuid and revoked_at is null and expires_at > now()
            order by created_at desc limit 1""", user_id)
     rows = await db.fetch(
-        "select id, venue_id, legs from orders where user_id = $1::uuid order by created_at desc limit 20", user_id)
-    result: list[s.AdvancedOrder] = []
+        """select o.id, o.venue_id, o.legs, o.created_at, coalesce(e.title, m.title) as title
+             from orders o left join markets m on m.id = o.market_id left join events e on e.id = m.event_id
+            where o.user_id = $1::uuid order by o.created_at desc limit 20""", user_id)
+    result: list[tuple[datetime, s.AdvancedOrder]] = []
     for r in rows:
         legs: list[s.AdvancedLeg] = []
         raw: Any = r["legs"]
         for leg in raw if isinstance(raw, list) else []:
             if isinstance(leg, dict):
                 sig = leg.get("signature")
-                legs.append(s.AdvancedLeg(step=str(leg.get("step") or "step"),
-                                          signature=str(sig) if sig else None))
-        result.append(s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs))
-    return s.AdvancedInfo(address=address or "", one_tap_signer_id=signer, orders=result)
+                step = str(leg.get("step") or "step")
+                if leg.get("paper"):
+                    step = "Demo trade (paper, live price, no transaction)"
+                elif leg.get("demo"):
+                    step = "Demo trade (no transaction)"
+                legs.append(s.AdvancedLeg(step=step, signature=str(sig) if sig else None,
+                                          explorer_url=explorer_url(str(sig), r["venue_id"], pm_amm_cluster)
+                                          if sig else None))
+        result.append((r["created_at"], s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs,
+                                                        title=r["title"])))
+    # Settled markets the user held: the settle transaction (Forefi's market authority) and the automatic collect.
+    settled = await db.fetch(
+        """select st.id, st.created_at, st.redeem_tx, m.venue_id, coalesce(e.title, m.title) as title,
+                  pm.resolved_tx
+             from settlements st join markets m on m.id = st.market_id join events e on e.id = m.event_id
+             left join pm_amm_markets pm on pm.market_id = st.market_id
+            where st.user_id = $1::uuid and (st.redeem_tx is not null or pm.resolved_tx is not null)
+            order by st.created_at desc limit 10""", user_id)
+    for r in settled:
+        legs = [s.AdvancedLeg(step=step, signature=sig, explorer_url=explorer_url(sig, r["venue_id"], pm_amm_cluster))
+                for step, sig in (("resolve", r["resolved_tx"]), ("collect", r["redeem_tx"])) if sig]
+        result.append((r["created_at"], s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs,
+                                                        title=r["title"])))
+    result.sort(key=lambda x: x[0], reverse=True)
+    return s.AdvancedInfo(address=address or "", one_tap_signer_id=signer, orders=[o for _, o in result])

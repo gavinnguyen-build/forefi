@@ -147,6 +147,20 @@ describe("positions reconciliation", () => {
     expect(await rows("select shares from positions")).toEqual([{ shares: 5_000_000n }]);
   });
 
+  it("never zeroes a paper position (DEMO_MODE paper trade on a real market: no on-chain truth)", async () => {
+    const u = await addUser(t.db, "tun");
+    const m = await addMarket(t.db);
+    await addPosition(t.db, u, m.marketId, "yes", 5_000_000n, 2_000_000n);
+    await t.db.query(
+      `insert into orders (user_id, market_id, idempotency_key, outcome, side, usd_micros, shares_est, shares_filled, usd_filled_micros, venue_id, state, legs, updated_at, created_at)
+       values ($1, $2, 'paper-1', 'yes', 'buy', 2000000, 5000000, 5000000, 2000000, 'jupiter', 'RECONCILED', '[{"step":"paper_fill","demo":true,"paper":true}]', $3, $3)`,
+      [u, m.marketId, OLD],
+    );
+    await age();
+    expect(await reconcileWalletOnVenue(t.db, venue("jupiter", []), { userId: u, address: WALLET }, { now })).toEqual([]);
+    expect(await rows("select shares from positions")).toEqual([{ shares: 5_000_000n }]);
+  });
+
   it("picks embedded wallets with recent orders or open positions", async () => {
     const trader = await addUser(t.db, "trader");
     const holder = await addUser(t.db, "holder");

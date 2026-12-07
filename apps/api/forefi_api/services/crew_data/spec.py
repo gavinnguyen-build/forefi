@@ -18,6 +18,10 @@ from .http import DataHttp, DataUnavailable, fmt_dec, parse_dec
 from .sports import RESULT_AFTER, SportsClient, SportsUnavailable
 
 MIN_LEAD = timedelta(minutes=5)
+# Price markets: the read time is when trading stops. pm-AMM refuses a market ending within 300 s of its creation
+# (docs/venues/pm_amm.md), so even the demo floor keeps a margin for signing and landing the create transaction.
+PRICE_MIN_LEAD = timedelta(hours=1)
+DEMO_PRICE_MIN_LEAD = timedelta(minutes=7)
 MAX_AHEAD = timedelta(days=365)
 MONTHS = econ.MONTHS
 
@@ -75,16 +79,24 @@ def _preview(question: str, yes_if: str, answers: str | list[str], category: str
                          category=category, trading_stops=_utc(stops), result_by=_utc(result_by), label=label)
 
 
+def price_min_lead(st: Settings) -> timedelta:
+    """Short price markets (minutes away) exist only in demo mode; `demo_short_markets` raises in production."""
+    return DEMO_PRICE_MIN_LEAD if st.demo_short_markets else PRICE_MIN_LEAD
+
+
 # ───────────── per kind ─────────────
 async def _price(sb: s.SettledByFeed, http: DataHttp, st: Settings, now: datetime) -> Derived:
-    f = prices.find(sb.symbol)
+    f = prices.find(sb.symbol, devnet_onchain=st.pyth_devnet_onchain)
     if f is None:
         raise Invalid("Pick a price from the list.")
     if sb.at is None:
         raise Invalid("Pick when the price is read.")
     at = _utc(sb.at).replace(second=0, microsecond=0)
-    if at < now + MIN_LEAD:
-        raise Invalid("Pick a time in the future.")
+    lead = price_min_lead(st)
+    if at < now + lead:
+        mins = int(lead.total_seconds() // 60)
+        raise Invalid("Pick a time at least an hour from now." if mins >= 60
+                      else f"Pick a time at least {mins} minutes from now.")
     if at > now + MAX_AHEAD:
         raise Invalid("Pick a time within a year.")
     v = _value(sb.value, max_dp=8, lo=Decimal("0.00000001"), hi=Decimal("1000000000"))

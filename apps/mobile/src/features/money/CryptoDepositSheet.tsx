@@ -21,7 +21,7 @@ export function useDepositStatus(intent: DepositIntent | null) {
     enabled: !!intent,
     initialData: intent ?? undefined,
     staleTime: 0,
-    refetchInterval: (q) => (q.state.data && (q.state.data.status === "pending" || q.state.data.status === "processing") ? 5_000 : false),
+    refetchInterval: (q) => (q.state.data && (q.state.data.status === "pending" || q.state.data.status === "processing") ? (intent?.demo ? 1_500 : 5_000) : false),
   });
 }
 
@@ -76,7 +76,7 @@ export function CryptoDepositSheet({ intent, amountLabel, onClose, onDone }: { i
           </>
         ) : null}
         <Txt s={14} c={C.text2} center lh={1.45}>
-          Send any token from any network. It lands as dollars in your balance.
+          {intent?.demo ? "Demo address. Nothing to send: your balance fills in a few seconds." : "Send any token from any network. It lands as dollars in your balance."}
         </Txt>
         <Txt s={13} c={dead ? C.noText : C.muted} center accessibilityLiveRegion="polite">
           {dead ? "This one ran out. Close and start again." : state === "processing" ? "Got it. Adding to your balance…" : "Waiting for your money…"}

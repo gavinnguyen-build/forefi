@@ -643,6 +643,8 @@ class FixtureChoice(CamelModel):
 
 class PriceChoices(CamelModel):
     items: list[PriceChoice]
+    # How soon the price may be read (minutes from now). Short only in demo mode.
+    min_lead_minutes: int = 60
 
 
 class WeatherPlaces(CamelModel):
@@ -764,6 +766,8 @@ class DepositIntent(CamelModel):
     expires_at: datetime | None = None
     status: Literal["pending", "processing", "done", "failed", "expired"]
     funding: Funding | None = None
+    # DEMO_MODE only: a simulated deposit that credits the demo balance; no money moves (additive to api.ts).
+    demo: bool | None = None
 
 
 class WithdrawReq(CamelModel):
@@ -774,6 +778,8 @@ class WithdrawReq(CamelModel):
 class WithdrawIntent(CamelModel):
     id: str
     to_sign: ToSign
+    # DEMO_MODE only: a simulated withdrawal that already debited the demo balance; nothing to sign.
+    demo: bool | None = None
 
 
 class CreatorWithdrawReq(CamelModel):
@@ -811,12 +817,15 @@ class CoverageView(CamelModel):
 class AdvancedLeg(CamelModel):
     step: str
     signature: str | None = None
+    # Solana Explorer link for the signature, on the cluster the venue runs on (devnet for pm-AMM in the demo).
+    explorer_url: str | None = None
 
 
 class AdvancedOrder(CamelModel):
     id: str
     venue: str
     legs: list[AdvancedLeg]
+    title: str | None = None
 
 
 class AdvancedInfo(CamelModel):

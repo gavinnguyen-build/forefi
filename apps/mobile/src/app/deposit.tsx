@@ -96,8 +96,11 @@ export default function Deposit() {
         setCrypto(intent);
         return;
       }
-      // A hosted checkout when the API hands one out, otherwise the in-app funding sheet.
-      if (intent.url) await WebBrowser.openBrowserAsync(intent.url);
+      // Demo mode: simulated, nothing to pay — the API credits the demo balance after a short moment.
+      // Otherwise a hosted checkout when the API hands one out, else the in-app funding sheet.
+      if (intent.demo) {
+        /* nothing to open */
+      } else if (intent.url) await WebBrowser.openBrowserAsync(intent.url);
       else await auth.fund(String(amount), method);
       setPaying(intent);
     } catch (e) {
@@ -122,7 +125,7 @@ export default function Deposit() {
             {dollars}
           </Txt>
           <Txt s={14} c={error || bounds ? C.noText : C.muted} center accessibilityLiveRegion="polite">
-            {error ?? bounds ?? (paying ? "Waiting for your payment…" : "Arrives in seconds")}
+            {error ?? bounds ?? (paying ? (paying.demo ? "Demo payment, nothing is charged…" : "Waiting for your payment…") : "Arrives in seconds")}
           </Txt>
         </Pressable>
         <View style={{ flexDirection: "row", gap: 8 }}>

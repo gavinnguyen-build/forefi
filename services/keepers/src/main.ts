@@ -4,6 +4,7 @@ import { loadAdapters } from "./adapters.js";
 import { notifyClosingSoon, notifyPriceMoves } from "./alerts.js";
 import { syncCreatorFees } from "./creator-fees.js";
 import { createHermes } from "./pyth.js";
+import { createOnchainPyth } from "./pyth-onchain.js";
 import { createFred } from "./data/fred.js";
 import { createApiSports } from "./data/sports.js";
 import { createOpenMeteo } from "./data/weather.js";
@@ -63,8 +64,11 @@ async function main(): Promise<void> {
   const redeemBackoff = new Backoff();
   const sweepBackoff = new Backoff();
   const resolveBackoff = new Backoff();
-  const prices = createHermes({ url: cfg.pythHermesUrl, apiKey: cfg.pythApiKey });
-  if (!cfg.pythApiKey) log.warn("PYTH_API_KEY is not set: Hermes refuses price reads, price-feed crew markets will wait and then expire");
+  // Hermes needs a key; without one, read Pyth's price feed accounts on the pm-AMM cluster (docs/venues/pyth.md).
+  const pmAmmDevnet = (process.env.PM_AMM_CLUSTER ?? "").trim() !== "mainnet" && (process.env.PM_AMM_CLUSTER ?? "").trim() !== "mainnet-beta";
+  const onchainRpc = (pmAmmDevnet ? cfg.solanaDevnetRpcUrl : cfg.solanaRpcUrl) ?? (pmAmmDevnet ? "https://api.devnet.solana.com" : "https://api.mainnet-beta.solana.com");
+  const prices = cfg.pythApiKey ? createHermes({ url: cfg.pythHermesUrl, apiKey: cfg.pythApiKey }) : createOnchainPyth({ rpcUrl: onchainRpc });
+  if (!cfg.pythApiKey) log.warn("PYTH_API_KEY is not set: price-feed crew markets settle from Pyth's on-chain price feed accounts", { cluster: pmAmmDevnet ? "devnet" : "mainnet" });
   const graceMs = cfg.crewGraceHours * 3_600_000;
   const weather = createOpenMeteo({ url: cfg.openMeteoArchiveUrl, apiKey: cfg.openMeteoApiKey });
   if (!cfg.openMeteoApiKey) log.warn("OPEN_METEO_API_KEY is not set: using Open-Meteo's free host, which is for non-commercial use only");

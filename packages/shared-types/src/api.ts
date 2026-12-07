@@ -542,11 +542,15 @@ export interface DepositIntent {
   network?: string | null;
   expiresAt?: ISODate | null;
   status: "pending" | "processing" | "done" | "failed" | "expired";
+  /** DEMO_MODE only: simulated — nothing to pay or send; it credits the demo balance after a moment. */
+  demo?: boolean | null;
 }
 export interface WithdrawIntent {
   id: string;
   /** Sign on device (Face ID), then POST /withdraw/{id}/signed. */
   toSign: { base64: string; label: string };
+  /** DEMO_MODE only: simulated — the demo balance is already debited; nothing to sign or send. */
+  demo?: boolean | null;
 }
 
 /**
@@ -572,7 +576,8 @@ export interface CoverageView {
 export interface AdvancedInfo {
   address: string;
   oneTapSignerId?: string | null;
-  orders: { id: string; venue: string; legs: { step: string; signature?: string }[] }[];
+  /** Orders and settlements, newest first; `explorerUrl` is on the cluster the venue runs on (devnet for pm-AMM in the demo). */
+  orders: { id: string; venue: string; title?: string | null; legs: { step: string; signature?: string | null; explorerUrl?: string | null }[] }[];
 }
 
 // ───────────── errors (screen 35) ─────────────
@@ -639,7 +644,7 @@ export interface ApiErrorBody {
  *  GET  /leaderboard?period                   → Leaderboard
  *  GET  /settlements/{id}                     → SettledRow      POST /settlements/{id}/seen
  *
- *  GET  /crew/data/prices?q                   → {items: PriceChoice[]}     curated Pyth feeds
+ *  GET  /crew/data/prices?q                   → {items: PriceChoice[], minLeadMinutes}  curated Pyth feeds (minLeadMinutes < 60 only in demo mode)
  *  GET  /crew/data/weather/cities?q           → {items: WeatherPlace[]}    geocoding (Open-Meteo)
  *  GET  /crew/data/econ/series                → {items: EconChoice[]}      curated FRED series
  *  GET  /crew/data/sports/fixtures?q          → {items: FixtureChoice[]}   upcoming fixtures

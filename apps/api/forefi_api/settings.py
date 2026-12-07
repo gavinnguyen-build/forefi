@@ -39,6 +39,10 @@ class Settings(BaseSettings):
 
     # Data sources for crew markets (docs/DECISIONS.md D6). Keys are never logged or sent to the client.
     pyth_hermes_url: str = "https://hermes.pyth.network"
+    # Only whether it is set matters here: without it the resolver keeper reads Pyth's price feed accounts on chain,
+    # and on devnet only a few of those are kept fresh (docs/venues/pyth.md), so the create flow offers only those.
+    pyth_api_key: str = ""
+    pm_amm_cluster: str = "mainnet"
     open_meteo_api_key: str = ""  # empty → the free (non-commercial) hosts; set for production (docs/venues/weather.md)
     open_meteo_geocoding_url: str = ""
     open_meteo_archive_url: str = ""
@@ -68,6 +72,16 @@ class Settings(BaseSettings):
         if self.demo_mode and self.is_production:
             raise RuntimeError("DEMO_MODE is refused when ENV is production")
         return self.demo_mode
+
+    @property
+    def pyth_devnet_onchain(self) -> bool:
+        """Price markets settle from Pyth accounts on Solana devnet (no Hermes key, pm-AMM on devnet)."""
+        return not self.pyth_api_key.strip() and self.pm_amm_cluster.strip().lower() == "devnet"
+
+    @property
+    def demo_short_markets(self) -> bool:
+        """DEMO_MODE only (refused in production by `demo_enabled`): price markets may close a few minutes out."""
+        return self.demo_enabled
 
     @property
     def dev_auth_enabled(self) -> bool:

@@ -177,7 +177,7 @@ export function PricePanel() {
           <Note>{p.hours === "Any time" ? "Read at that minute. Trading stops then." : `Pick a time when it trades (${p.hours}). Trading stops then.`}</Note>
         </>
       ) : null}
-      <WhenSheet visible={picking} title="Price at" value={d.priceAt} onClose={() => setPicking(false)} onPick={(iso) => d.set({ priceAt: iso })} />
+      <WhenSheet visible={picking} title="Price at" value={d.priceAt} soonMinutes={list.data?.minLeadMinutes} onClose={() => setPicking(false)} onPick={(iso) => d.set({ priceAt: iso })} />
     </>
   );
 }
