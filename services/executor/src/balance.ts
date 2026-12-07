@@ -1,7 +1,7 @@
 import type { TokenRef, VenueId } from "@forefi/shared-types";
 import type { Adapters } from "./adapters.js";
 import type { Chains } from "./chain.js";
-import { DEVNET_USDC_MINT, JUPUSD_MINT, USDC_MINT } from "./config.js";
+import { devnetUsdcMint, JUPUSD_MINT, USDC_MINT } from "./config.js";
 import type { DemoBook } from "./demo.js";
 import { getWallet, pendingWithdrawals, type Queryable, reservedByVenue } from "./db.js";
 import { ApiError } from "./errors.js";
@@ -25,7 +25,7 @@ export function payoutTokensOf(adapters: Adapters): PayoutToken[] {
 
 /** Everything that counts as the user's dollars on chain: USDC (mainnet + devnet test USDC) and the payout tokens. */
 export function dollarTokensOf(adapters: Adapters): PayoutToken[] {
-  return [{ mint: USDC_MINT, decimals: 6 }, { mint: DEVNET_USDC_MINT, decimals: 6 }, ...payoutTokensOf(adapters)];
+  return [{ mint: USDC_MINT, decimals: 6 }, { mint: devnetUsdcMint(), decimals: 6 }, ...payoutTokensOf(adapters)];
 }
 
 /** Base units of a token → USDC micros (6 decimals), rounding down. */
@@ -83,7 +83,7 @@ export class BalanceService {
       const devnet = this.devnetSplit ? this.d.chains.devnet : undefined;
       const [usdc, devnetUsdc, ...payouts] = await Promise.all([
         this.d.chains.mainnet.getTokenBalance(wallet.address, USDC_MINT),
-        devnet ? devnet.getTokenBalance(wallet.address, DEVNET_USDC_MINT) : Promise.resolve(0n),
+        devnet ? devnet.getTokenBalance(wallet.address, devnetUsdcMint()) : Promise.resolve(0n),
         ...this.d.payoutTokens.map((t) => this.d.chains.mainnet.getTokenBalance(wallet.address, t.mint)),
       ]);
       const byMint: Record<string, bigint> = {};

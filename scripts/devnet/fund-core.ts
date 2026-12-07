@@ -59,3 +59,14 @@ export async function fundAll(d: FundDeps): Promise<FundReport> {
   }
   return out;
 }
+
+/**
+ * `--wait`: how long to wait before asking the faucet again (its Retry-After), or null when no wallet was
+ * rate-limited or the wait is longer than `maxSecs`. Only wallets that were refused with 429 are retried.
+ */
+export function retryPlan(report: FundReport, maxSecs: number): { waitSecs: number; wallets: WalletName[] } | null {
+  const limited = report.results.filter((r) => r.faucet && !r.faucet.ok && r.faucet.status === 429);
+  if (!limited.length) return null;
+  const waitSecs = Math.max(60, ...limited.map((r) => r.faucet!.retryAfterSecs ?? 3600));
+  return waitSecs <= maxSecs ? { waitSecs: waitSecs + 30, wallets: limited.map((r) => r.name) } : null;
+}

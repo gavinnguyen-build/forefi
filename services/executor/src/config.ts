@@ -10,6 +10,28 @@ export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const JUPUSD_MINT = "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD";
 /** Mock USDC used by the pm-AMM reference app on devnet (docs/venues/pm_amm.md). */
 export const DEVNET_USDC_MINT = "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ";
+/**
+ * The dollar token pm-AMM crew markets use on devnet: PREDICT's mUSDC, or Forefi's own TEST mint when
+ * PM_AMM_DEVNET_COLLATERAL_MINT is set (same variable as the pm_amm adapter). Read lazily: .env loads after imports.
+ * The test mint counts only when PM_AMM_CLUSTER=devnet outside production: Forefi holds its mint authority, so it
+ * must never be treated as dollars next to real USDC (configFromEnv refuses to start with it in production).
+ */
+export function devnetUsdcMint(env: NodeJS.ProcessEnv = process.env): string {
+  const test = env.PM_AMM_DEVNET_COLLATERAL_MINT?.trim();
+  if (!test || isProductionEnv(env) || clusterOf(env) !== "devnet") return DEVNET_USDC_MINT;
+  return test;
+}
+
+function clusterOf(env: NodeJS.ProcessEnv): "devnet" | "mainnet" {
+  const c = env.PM_AMM_CLUSTER?.trim();
+  return c === "mainnet" || c === "mainnet-beta" ? "mainnet" : "devnet";
+}
+
+/** Same spelling rules as apps/api (settings.is_production): the two must never disagree. */
+export function isProductionEnv(env: NodeJS.ProcessEnv): boolean {
+  const envName = (env.ENV?.trim() || "development").toLowerCase();
+  return envName === "production" || envName === "prod" || env.NODE_ENV?.trim().toLowerCase() === "production";
+}
 export const USDC_DECIMALS = 6;
 /** The value in .env.example; refused when ENV=production. */
 export const DEV_INTERNAL_KEY = "dev-internal-key";
@@ -109,8 +131,10 @@ export function loadEnvFile(): void {
 
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   const envName = (opt(env.ENV) ?? "development").toLowerCase();
-  // Same spelling rules as apps/api (settings.is_production): the two must never disagree.
-  const production = envName === "production" || envName === "prod" || opt(env.NODE_ENV)?.toLowerCase() === "production";
+  const production = isProductionEnv(env);
+  if (production && opt(env.PM_AMM_DEVNET_COLLATERAL_MINT)) {
+    throw new Error("PM_AMM_DEVNET_COLLATERAL_MINT (a devnet test mint) is refused in production");
+  }
   const internalKey = opt(env.INTERNAL_KEY);
   if (!internalKey) throw new Error("INTERNAL_KEY is required");
   if (production && (internalKey === DEV_INTERNAL_KEY || internalKey.length < 32)) {

@@ -134,3 +134,16 @@ export function fmtUsdc(micros: bigint): string {
   const frac = (micros % 1_000_000n).toString().padStart(6, "0").slice(0, 2);
   return `${whole}.${frac}`;
 }
+
+/**
+ * `pnpm devnet:test-mint` may run only against devnet outside production: the test mint is Forefi-controlled fake
+ * money, and the executor counts it as dollars only on devnet. Returns the reason to refuse, or null.
+ */
+export function testMintRefusal(env: NodeJS.ProcessEnv): string | null {
+  const envName = (env.ENV?.trim() || "development").toLowerCase();
+  if (envName === "production" || envName === "prod" || env.NODE_ENV?.trim().toLowerCase() === "production") return "refused in production";
+  if ((env.PM_AMM_CLUSTER ?? "").trim() !== "devnet") return "PM_AMM_CLUSTER must be devnet";
+  const rpc = env.SOLANA_DEVNET_RPC_URL?.trim();
+  if (rpc && /mainnet/i.test(rpc)) return "SOLANA_DEVNET_RPC_URL points at mainnet";
+  return null;
+}

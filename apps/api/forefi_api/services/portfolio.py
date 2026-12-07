@@ -275,9 +275,14 @@ async def advanced(db: Pool, user_id: str, pm_amm_cluster: str = "mainnet") -> s
              left join pm_amm_markets pm on pm.market_id = st.market_id
             where st.user_id = $1::uuid and (st.redeem_tx is not null or pm.resolved_tx is not null)
             order by st.created_at desc limit 10""", user_id)
+    seen_sigs: set[str] = set()  # one market settles once, even when the user held both answers
     for r in settled:
         legs = [s.AdvancedLeg(step=step, signature=sig, explorer_url=explorer_url(sig, r["venue_id"], pm_amm_cluster))
-                for step, sig in (("resolve", r["resolved_tx"]), ("collect", r["redeem_tx"])) if sig]
+                for step, sig in (("resolve", r["resolved_tx"]), ("collect", r["redeem_tx"]))
+                if sig and sig not in seen_sigs]
+        seen_sigs.update(leg.signature for leg in legs if leg.signature)
+        if not legs:
+            continue
         result.append((r["created_at"], s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs,
                                                         title=r["title"])))
     result.sort(key=lambda x: x[0], reverse=True)

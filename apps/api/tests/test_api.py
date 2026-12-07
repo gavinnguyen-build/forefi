@@ -785,6 +785,18 @@ async def test_wallet_history_and_advanced(client: httpx.AsyncClient, ctx: Ctx, 
     assert adv["orders"][0] == {"id": o["id"], "venue": "jupiter", "title": "BTC above $120k", "legs": [
         {"step": "buy", "signature": "5igABC", "explorerUrl": "https://explorer.solana.com/tx/5igABC"}]}
     assert_no_floats(w)
+    # A settled market the user held both answers of: its settle signature is listed once, plus the collect.
+    await ctx.db.execute(
+        "insert into pm_amm_markets (market_id, creator_id, seed_micros, initial_price_bps, resolution_mode, "
+        "resolved_tx) values ($1::uuid, $2::uuid, 25000000, 5000, 'oracle', '5igRES')", mids[0], sam)
+    for outcome, won, tx in (("yes", True, "5igCLM"), ("no", False, None)):
+        await ctx.db.execute(
+            "insert into settlements (user_id, market_id, outcome, shares, cost_micros, payout_micros, won, "
+            "redeem_state, redeem_tx) values ($1::uuid, $2::uuid, $3, 1000000, 500000, $4, $5, 'done', $6)",
+            sam, mids[0], outcome, 1000000 if won else 0, won, tx)
+    adv = (await client.get("/v1/me/advanced", headers=auth("sam"))).json()
+    sigs = [leg["signature"] for o in adv["orders"] for leg in o["legs"]]
+    assert sigs.count("5igRES") == 1 and sigs.count("5igCLM") == 1
 
 
 # ───────────── money ─────────────

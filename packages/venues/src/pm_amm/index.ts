@@ -98,6 +98,11 @@ export interface PmAmmEnv {
   PM_AMM_POLL_MS?: string;
   /** listEvents: how long after end_ts closed/resolved markets are still listed (default 14). */
   PM_AMM_HISTORY_DAYS?: string;
+  /**
+   * Devnet only: collateral mint for Forefi's crew markets instead of PREDICT's mUSDC (a Forefi TEST mint, used when
+   * the mUSDC faucet is dry; docs/venues/pm_amm.md). Ignored on mainnet: there it is always Circle USDC.
+   */
+  PM_AMM_DEVNET_COLLATERAL_MINT?: string;
 }
 
 /** Test seams. */
@@ -194,12 +199,14 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
   const rpcUrl = (cluster === "devnet" ? env.SOLANA_DEVNET_RPC_URL : env.SOLANA_RPC_URL) || DEFAULT_RPC[cluster];
   const isPublicRpc = /api\.(devnet|mainnet-beta)\.solana\.com/.test(rpcUrl);
   const pollMs = Math.max(1_000, Number(env.PM_AMM_POLL_MS) || (isPublicRpc ? 15_000 : 5_000));
+  const txBatch = isPublicRpc ? 1 : 4;
   const historySecs = (Number(env.PM_AMM_HISTORY_DAYS) || 14) * 86_400;
   const nowMs = deps.nowMs ?? Date.now;
   const fetchImpl = deps.fetch ?? fetch;
 
   const programId = new web3.PublicKey(PM_AMM_PROGRAM_ID);
-  const usdcMint = new web3.PublicKey(USDC_MINT[cluster]);
+  const devnetMint = cluster === "devnet" ? env.PM_AMM_DEVNET_COLLATERAL_MINT?.trim() : undefined;
+  const usdcMint = devnetMint ? pubkey(devnetMint, "PM_AMM_DEVNET_COLLATERAL_MINT") : new web3.PublicKey(USDC_MINT[cluster]);
   const usdc = usdcMint.toBase58();
   const dao = new web3.PublicKey(PROTOCOL_DAO);
   const feePayerKey = env.FEE_PAYER_PUBKEY ? pubkey(env.FEE_PAYER_PUBKEY, "FEE_PAYER_PUBKEY") : null;
@@ -655,7 +662,8 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
     );
     const wanted = sigs.filter((s) => !s.err && (opts.since === undefined || (s.blockTime ?? 0) * 1000 >= opts.since)).slice(0, limit * 2);
     const trades: PublicTrade[] = [];
-    for (const part of chunk(wanted, 4)) {
+    // Public endpoints limit getTransaction per method (429s starve the executor's fill checks): one at a time there.
+    for (const part of chunk(wanted, txBatch)) {
       const txs = await Promise.all(
         part.map((s) =>
           rpc("getTransaction", () => conn().getTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 })).catch(() => null),
@@ -865,7 +873,7 @@ export function createPmAmmAdapter(env: PmAmmEnv = {}, deps: PmAmmDeps = {}): Pm
       // The cursor moves past failed transactions too; only successful swaps are summed.
       let fees = 0n;
       let swaps = 0;
-      for (const part of chunk(sigs, 4)) {
+      for (const part of chunk(sigs, txBatch)) {
         const txs = await Promise.all(part.map((s) => rpc("getTransaction", () => conn().getTransaction(s, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }))));
         for (const tx of txs) {
           if (!tx || tx.meta?.err) continue;

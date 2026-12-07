@@ -46,6 +46,13 @@ POST https://pm-amm-devnet.vercel.app/api/faucet   {"wallet":"<base58 pubkey>"}
 
 - 1,000 mUSDC per claim, 1 claim per wallet per hour, creates the token account. During events it also drips devnet SOL.
 - `role: "player"` in the body gives 1,000 mUSDC + 0.02 SOL (burner wallet kit); the faucet allows CORS.
+- `pnpm devnet:fund` claims for both dev wallets (dev user + authority) in one run, one call each (`--dry-run` makes no call; `--wait` asks once more after Retry-After, max 5 h). The faucet also has a **daily cap** (429 "hit its daily cap", seen 2026-12-07).
+
+### Devnet TEST collateral (when the faucet is dry)
+
+`initialize_market` accepts any SPL mint, so Forefi can run crew markets on its own test mint. One switch: `PM_AMM_DEVNET_COLLATERAL_MINT=<mint>` in `.env` (unset = mUSDC, the default). `pnpm devnet:test-mint [--dollars=N]` creates a 6-dp mint whose mint authority is the devnet authority keypair (first run, writes the variable) and mints N test dollars to the dev user.
+- Honoured only when `PM_AMM_CLUSTER=devnet`: the adapter ignores it on mainnet; the executor counts it as the user's dollars only on devnet outside production and **refuses to start** with it set in production; the script refuses unless devnet and non-production.
+- Test mint used on 2026-12-07: `7XtT1AzQCUsAQLftxHWBTSv3ePZHUSrGRbvK1q9D64QK`. Markets made on it are not visible in PREDICT's reference app (it filters on mUSDC). Remove the variable and re-run `pnpm devnet:fund` when the faucet reopens.
 - Devnet SOL otherwise: `solana airdrop 1 <pubkey> --url devnet` or https://faucet.solana.com (rate-limited per IP).
 - Reference app (devnet): https://pm-amm-devnet.vercel.app, market page `/market/<marketId>` (numeric id, not the PDA).
 

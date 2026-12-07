@@ -33,6 +33,8 @@ export class DirectExec {
       return signed;
     } catch (err) {
       if (err instanceof SignerRefused || err instanceof SignerUnavailable || err instanceof SignedTxMismatch) {
+        // The guard's reason names programs/rules only (never key material); without it a refusal is undebuggable.
+        console.warn(`[executor] ${picked.signer.name} refused a direct transaction for user ${userId}: ${err.message}`);
         throw new ApiError("unavailable", "This couldn't be done automatically");
       }
       throw err;

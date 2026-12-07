@@ -58,3 +58,33 @@ describe("setEnvLines", () => {
     expect(setEnvLines(after, { PM_AMM_CLUSTER: "devnet", NEW_KEY: "x" })).toBe(after);
   });
 });
+
+describe("devnet:fund --wait", () => {
+  it("retries only rate-limited wallets after Retry-After, and gives up past the cap", async () => {
+    const { retryPlan } = await import("../../../scripts/devnet/fund-core.js");
+    const bal = { lamports: 0n, usdcMicros: 0n };
+    const report = {
+      faucetCalls: 2,
+      authorityLow: false,
+      results: [
+        { name: "devUser" as const, pubkey: "a", faucet: { ok: true, status: 200 }, balances: bal },
+        { name: "authority" as const, pubkey: "b", faucet: { ok: false, status: 429, retryAfterSecs: 10_800 }, balances: bal },
+      ],
+    };
+    expect(retryPlan(report, 5 * 3600)).toEqual({ waitSecs: 10_830, wallets: ["authority"] });
+    expect(retryPlan(report, 3600)).toBeNull();
+    expect(retryPlan({ ...report, results: [report.results[0]!] }, 5 * 3600)).toBeNull();
+  });
+});
+
+describe("devnet:test-mint", () => {
+  it("runs only on devnet outside production", async () => {
+    const { testMintRefusal } = await import("../../../scripts/devnet/lib.js");
+    expect(testMintRefusal({ PM_AMM_CLUSTER: "devnet" })).toBeNull();
+    expect(testMintRefusal({ PM_AMM_CLUSTER: "mainnet" })).toMatch(/must be devnet/);
+    expect(testMintRefusal({})).toMatch(/must be devnet/);
+    expect(testMintRefusal({ PM_AMM_CLUSTER: "devnet", ENV: "production" })).toMatch(/production/);
+    expect(testMintRefusal({ PM_AMM_CLUSTER: "devnet", NODE_ENV: "production" })).toMatch(/production/);
+    expect(testMintRefusal({ PM_AMM_CLUSTER: "devnet", SOLANA_DEVNET_RPC_URL: "https://api.mainnet-beta.solana.com" })).toMatch(/mainnet/);
+  });
+});

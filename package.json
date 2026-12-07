@@ -20,6 +20,7 @@
     "demo:run": "pnpm --filter @forefi/demo run-stack",
     "demo:record": "pnpm --filter @forefi/demo record",
     "devnet:wallets": "pnpm --filter @forefi/keepers exec tsx ../../scripts/devnet/wallets.ts",
-    "devnet:fund": "pnpm --filter @forefi/keepers exec tsx ../../scripts/devnet/fund.ts"
+    "devnet:fund": "pnpm --filter @forefi/keepers exec tsx ../../scripts/devnet/fund.ts",
+    "devnet:test-mint": "pnpm --filter @forefi/keepers exec tsx ../../scripts/devnet/test-mint.ts"
   }
 }

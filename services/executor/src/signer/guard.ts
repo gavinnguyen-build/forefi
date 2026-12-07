@@ -10,7 +10,8 @@
  *  - any other token may only shrink when the rule allows it (a sell / redeem:
  *    one mint, at most `rule.maxOtherOut` units);
  *  - no token account of the user may change owner, gain or widen a delegate,
- *    change its close authority, or be closed while it holds a balance;
+ *    change its close authority, or be closed while it holds wrapped SOL (an SPL
+ *    balance that vanishes with its account was burned or moved and counts as leaving);
  *  - the wallet's SOL may drop only by the network fee (base fee per signature + the
  *    priority fee the transaction itself sets) plus the rent of the accounts it
  *    creates — each account's rent capped by its size, at most `maxNewAccounts`
@@ -47,6 +48,11 @@ export interface SpendRule {
   maxDollarOut: bigint;
   /** Most of ONE non-dollar token (the position being sold / redeemed) that may leave, in its base units. */
   maxOtherOut?: bigint;
+  /**
+   * How many different non-dollar tokens may leave, each within `maxOtherOut` (default 1). A pm-AMM claim burns the
+   * whole YES and NO balance of one market, so it is 2 there. Leaving to another wallet is refused regardless.
+   */
+  maxOtherTokens?: number;
   /** Venue the transaction is for (fees.ts table). */
   venue?: string;
   /** Most dollars (micros) that may land, in total, in token accounts owned by `feeRecipients`. Default 0. */
@@ -62,7 +68,10 @@ export interface SpendRule {
   maxRentLamports?: bigint;
 }
 
-export const NO_SPEND = (label: string): SpendRule => ({ label, maxDollarOut: 0n });
+/** Wrapped SOL: the one SPL mint whose token accounts can be closed while holding a balance. */
+const NATIVE_MINT = "So11111111111111111111111111111111111111112";
+
+export const NO_SPEND =(label: string): SpendRule => ({ label, maxDollarOut: 0n });
 
 /** Base fee per signature. */
 export const LAMPORTS_PER_SIGNATURE = 5_000n;
@@ -161,7 +170,11 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
     const add = (mint: string, delta: bigint) => net.set(mint, (net.get(mint) ?? 0n) + delta);
     if (p && p.owner === c.wallet) {
       if (!q) {
-        if (p.amount > 0n) return bad(`token account ${address} is closed while it holds a balance`);
+        // SPL Token closes only empty accounts (wrapped SOL excepted: its lamports go to the close destination),
+        // so a balance that vanished was moved or burned inside this transaction: count it as leaving. A move to
+        // another wallet shows up there and is refused below.
+        if (p.amount > 0n && p.mint === NATIVE_MINT) return bad(`token account ${address} is closed while it holds wrapped SOL`);
+        add(p.mint, -p.amount);
         continue;
       }
       if (q.owner !== c.wallet || q.mint !== p.mint) return bad(`token account ${address} is handed to another owner`);
@@ -199,7 +212,7 @@ export async function checkSimulation(c: SimulationCheck): Promise<SimulationVer
   if (dollarOut > rule.maxDollarOut) return bad(`the user's dollar tokens shrink by ${dollarOut}, allowed ${rule.maxDollarOut}`);
   if (others.length > 0) {
     const allowed = rule.maxOtherOut ?? 0n;
-    if (others.length > 1 || allowed <= 0n || others[0]!.out > allowed) {
+    if (others.length > (rule.maxOtherTokens ?? 1) || allowed <= 0n || others.some((o) => o.out > allowed)) {
       return bad(`${others.map((o) => `${o.out} of token ${o.mint}`).join(" and ")} would leave the user's accounts, allowed ${allowed} of one token`);
     }
   }

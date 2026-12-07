@@ -61,8 +61,8 @@ export async function reconcileWalletOnVenue(db: Db, adapter: VenueAdapter, w: W
     // One reconciliation per user at a time.
     await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`positions:${w.userId}`]);
 
-    const dbRows = await tx.query<{ market_id: string; venue_market_id: string; outcome: Outcome; shares: bigint; status: string; fresh: boolean; busy: boolean }>(
-      `select p.market_id, m.venue_market_id, p.outcome, p.shares, m.status,
+    const dbRows = await tx.query<{ market_id: string; venue_market_id: string; outcome: Outcome; shares: bigint; status: string; fresh: boolean; busy: boolean; collateral: string | null }>(
+      `select p.market_id, m.venue_market_id, p.outcome, p.shares, m.status, m.meta->>'collateralMint' as collateral,
               p.updated_at > $3 as fresh,
               exists (select 1 from orders o
                        where o.user_id = p.user_id and o.market_id = p.market_id
@@ -90,6 +90,9 @@ export async function reconcileWalletOnVenue(db: Db, adapter: VenueAdapter, w: W
       const k = `${row.venue_market_id}:${row.outcome}`;
       inDb.add(k);
       if (row.status === "resolved" || row.fresh || row.busy) continue;
+      // A market in another collateral than this adapter's (e.g. a devnet test-mint market read by a process still on
+      // mUSDC) is invisible to its getPositions: "not listed" would wrongly read as "sold". Leave it alone.
+      if (row.collateral && adapter.collateral?.mint && row.collateral !== adapter.collateral.mint) continue;
       const truth = onChain.get(k) ?? 0n;
       if (truth === row.shares) continue;
       const r: Repair = {

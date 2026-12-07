@@ -13,6 +13,7 @@ export interface VenueEnv extends WorldConfigEnv {
   SOLANA_RPC_URL?: string;
   SOLANA_DEVNET_RPC_URL?: string;
   PM_AMM_CLUSTER?: string;
+  PM_AMM_DEVNET_COLLATERAL_MINT?: string;
   JUP_API_KEY?: string;
   /** Older name of JUP_API_KEY. */
   JUPITER_API_KEY?: string;

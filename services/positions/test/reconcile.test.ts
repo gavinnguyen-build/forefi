@@ -69,6 +69,20 @@ describe("positions reconciliation", () => {
     expect(await rows("select shares, cost_micros, realized_pnl_micros from positions")).toEqual([{ shares: 0n, cost_micros: 0n, realized_pnl_micros: 0n }]);
   });
 
+  it("never zeroes a position in a market of another collateral than the adapter's (stale devnet test-mint config)", async () => {
+    const u = await addUser(t.db, "tess");
+    const m = await addMarket(t.db, { venue: "pm_amm" });
+    await t.db.query(`update markets set meta = meta || '{"collateralMint": "TestMint111"}'::jsonb where id = $1`, [m.marketId]);
+    await addPosition(t.db, u, m.marketId, "no", 21_526_671n, 10_000_000n, "pm_amm");
+    await age();
+    const onMusdc = { ...venue("pm_amm", []), collateral: { symbol: "USDC", mint: "MusdcMint111", decimals: 6 } } as VenueAdapter;
+    expect(await reconcileWalletOnVenue(t.db, onMusdc, { userId: u, address: WALLET }, { now })).toEqual([]);
+    expect(await rows("select shares, cost_micros from positions")).toEqual([{ shares: 21_526_671n, cost_micros: 10_000_000n }]);
+    // the same adapter on the market's own collateral still repairs it
+    const onTest = { ...venue("pm_amm", []), collateral: { symbol: "USDC", mint: "TestMint111", decimals: 6 } } as VenueAdapter;
+    expect(await reconcileWalletOnVenue(t.db, onTest, { userId: u, address: WALLET }, { now })).toMatchObject([{ to: 0n, reason: "missing_on_chain" }]);
+  });
+
   it("adds a position that exists on chain but not in the table", async () => {
     const u = await addUser(t.db, "cy");
     const m = await addMarket(t.db);

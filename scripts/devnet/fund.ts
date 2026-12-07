@@ -3,6 +3,7 @@
  * (1,000 mUSDC + 0.02 SOL each, one claim per wallet per hour) and prints the balances.
  *
  *   --dry-run   no faucet call: prints the plan and the current balances
+ *   --wait      when the faucet answers 429, wait its Retry-After (up to 5 h) and ask once more for those wallets
  *   --airdrop   also asks the devnet RPC for a 1 SOL airdrop to the authority when it is below 0.05 SOL
  *               (often rate-limited; https://faucet.solana.com is the manual fallback)
  *
@@ -10,7 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
-import { type Balances, fundAll } from "./fund-core.js";
+import { type Balances, fundAll, retryPlan } from "./fund-core.js";
 import { DEFAULT_DEVNET_RPC, DEVNET_USDC_MINT, ENV_FILE, readKeypairBytes, requestFaucet, WALLETS, type WalletName, walletPath } from "./lib.js";
 
 export function rpcBalances(conn: Connection, mint = DEVNET_USDC_MINT): (pubkey: string) => Promise<Balances> {
@@ -35,8 +36,8 @@ async function main(): Promise<void> {
     return { name, label: WALLETS[name].label, pubkey: Keypair.fromSecretKey(readKeypairBytes(path)).publicKey.toBase58() };
   });
   const conn = new Connection(process.env.SOLANA_DEVNET_RPC_URL?.trim() || DEFAULT_DEVNET_RPC, "confirmed");
-  const report = await fundAll({
-    wallets,
+  const run = (only?: WalletName[]) => fundAll({
+    wallets: only ? wallets.filter((w) => only.includes(w.name)) : wallets,
     balances: rpcBalances(conn),
     faucet: (pk) => requestFaucet(pk),
     airdrop: args.has("--airdrop")
@@ -49,6 +50,13 @@ async function main(): Promise<void> {
     dryRun: args.has("--dry-run"),
     log: (l) => console.log(l),
   });
+  let report = await run();
+  const plan = args.has("--wait") && !args.has("--dry-run") ? retryPlan(report, 5 * 3600) : null;
+  if (plan) {
+    console.log(`faucet rate-limited: asking again in ${Math.ceil(plan.waitSecs / 60)} min for ${plan.wallets.join(", ")}`);
+    await new Promise((r) => setTimeout(r, plan.waitSecs * 1000));
+    report = await run(plan.wallets);
+  }
   if (report.authorityLow) console.log("authority is low on SOL: new markets will fail until it is topped up");
 }
 

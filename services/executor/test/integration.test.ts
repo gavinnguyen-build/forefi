@@ -604,6 +604,9 @@ describe("crew markets, redeem, sweep, chart", () => {
     const res = await w.services.redeem.redeem({ userId: user.id, marketId, outcome: "yes" });
     expect(res.tx).toBe(w.chain.landed[0]);
     expect(await count("select count(*) as n from audit_log where user_id = $1 and action = 'redeem_sent'", [user.id])).toBe(1);
+    // a retry after the claim landed (the keeper's first call timed out) answers with that claim, sends nothing
+    expect(await w.services.redeem.redeem({ userId: user.id, marketId, outcome: "yes" })).toEqual({ tx: res.tx });
+    expect(w.chain.landed).toHaveLength(1);
     // no one-tap signer → a clear error, not a silent skip
     world.redeemable = true;
     w.signer.enabled = false;

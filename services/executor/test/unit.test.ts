@@ -6,6 +6,7 @@ import { encodeJson, parseMicros, reviveJson, rowToWire } from "../src/json.js";
 import { checkOneTapLimits, marketOrderBounds, orderSizeProblem } from "../src/limits.js";
 import { applyBuy, applySell, avgPrice, costBasisOf, EMPTY_POSITION } from "../src/positions.js";
 import { quoteExpiry } from "../src/quote.js";
+import { configFromEnv, DEVNET_USDC_MINT, devnetUsdcMint } from "../src/config.js";
 import { pickLocal, type PickCandidate } from "../src/router-client.js";
 import { canTransition, type DbOrderState, TRANSITIONS } from "../src/states.js";
 
@@ -179,5 +180,21 @@ describe("market size bounds (markets.meta)", () => {
     expect(orderSizeProblem(1000n * USD + 1n, meta)).toBe("Maximum is $1000 for this market.");
     expect(orderSizeProblem(2_500_000n, { minUsdMicros: "2510000" })).toBe("Minimum is $2.51 for this market.");
     expect(orderSizeProblem(1n, {})).toBeNull();
+  });
+});
+
+describe("devnet test collateral mint (PM_AMM_DEVNET_COLLATERAL_MINT)", () => {
+  const TEST_MINT = "7XtT1AzQCUsAQLftxHWBTSv3ePZHUSrGRbvK1q9D64QK";
+  const base = { INTERNAL_KEY: "dev-internal-key", DATABASE_URL: "postgres://x" };
+  it("counts as the devnet dollar token only on devnet outside production", () => {
+    expect(devnetUsdcMint({ PM_AMM_CLUSTER: "devnet" })).toBe(DEVNET_USDC_MINT);
+    expect(devnetUsdcMint({ PM_AMM_CLUSTER: "devnet", PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT })).toBe(TEST_MINT);
+    expect(devnetUsdcMint({ PM_AMM_CLUSTER: "mainnet", PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT })).toBe(DEVNET_USDC_MINT);
+    expect(devnetUsdcMint({ PM_AMM_CLUSTER: "devnet", ENV: "production", PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT })).toBe(DEVNET_USDC_MINT);
+    expect(devnetUsdcMint({ PM_AMM_CLUSTER: "devnet", NODE_ENV: "production", PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT })).toBe(DEVNET_USDC_MINT);
+  });
+  it("the executor refuses to start with a test mint in production", () => {
+    expect(() => configFromEnv({ ...base, PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT })).not.toThrow();
+    expect(() => configFromEnv({ ...base, ENV: "production", INTERNAL_KEY: "x".repeat(40), PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT })).toThrow(/refused in production/);
   });
 });

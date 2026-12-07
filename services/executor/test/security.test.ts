@@ -461,8 +461,21 @@ describe("with a database", () => {
     expect((await check(NO_SPEND("x"), [tok(ataOf(wallet, USDC_MINT), USDC_MINT, wallet, -5n), tok(ataOf(wallet, JUPUSD_MINT), JUPUSD_MINT, wallet, 5n)])).ok).toBe(true);
     const fresh = ataOf(wallet, JUPUSD_MINT);
     expect(await check(NO_SPEND("x"), [tok(fresh, JUPUSD_MINT, wallet, 5n), { op: "authority", account: fresh, delegate: thief, delta: "5" }])).toMatchObject({ ok: false, violation: true });
-    // closing a token account that still holds money
-    expect(await check({ label: "buy", maxDollarOut: 100n * USD }, [{ op: "close", account: ataOf(wallet, USDC_MINT) }])).toMatchObject({ ok: false, violation: true });
+    // a token account that vanishes with its balance: that balance left the user (burned or moved) and is counted
+    expect(await check({ label: "buy", maxDollarOut: 100n * USD - 1n }, [{ op: "close", account: ataOf(wallet, USDC_MINT) }])).toMatchObject({ ok: false, violation: true });
+    expect(await check(NO_SPEND("x"), [{ op: "close", account: ataOf(wallet, USDC_MINT) }])).toMatchObject({ ok: false, violation: true });
+    // a pm-AMM claim burns the whole YES and NO balance (accounts closed) and pays dollars: two tokens only when allowed
+    const [yes, no] = [Keypair.generate().publicKey.toBase58(), Keypair.generate().publicKey.toBase58()];
+    chain.setBalance(wallet, yes, 6n * USD);
+    chain.setBalance(wallet, no, 4n * USD);
+    const claim = [{ op: "close" as const, account: ataOf(wallet, yes) }, { op: "close" as const, account: ataOf(wallet, no) }, tok(ataOf(wallet, USDC_MINT), USDC_MINT, wallet, 6n * USD)];
+    expect((await check({ label: "redeem", maxDollarOut: 0n, maxOtherOut: 6n * USD, maxOtherTokens: 2 }, claim)).ok).toBe(true);
+    expect(await check({ label: "redeem", maxDollarOut: 0n, maxOtherOut: 6n * USD }, claim)).toMatchObject({ ok: false, violation: true });
+    expect(await check({ label: "redeem", maxDollarOut: 0n, maxOtherOut: 5n * USD, maxOtherTokens: 2 }, claim)).toMatchObject({ ok: false, violation: true });
+    // wrapped SOL is the one account SPL lets close with a balance (its lamports go elsewhere): always refused
+    const wsol = "So11111111111111111111111111111111111111112";
+    chain.setBalance(wallet, wsol, 1_000_000n);
+    expect(await check({ label: "redeem", maxDollarOut: 0n, maxOtherOut: 10n * USD, maxOtherTokens: 2 }, [{ op: "close", account: ataOf(wallet, wsol) }])).toMatchObject({ ok: false, violation: true });
     chain.simulateError = new Error("boom");
     expect(await check(NO_SPEND("x"), [])).toMatchObject({ ok: false, violation: false });
   });

@@ -159,6 +159,15 @@ describe("pm_amm adapter — identity", () => {
     expect(main.cluster).toBe("mainnet");
     expect(main.collateral.mint).toBe(USDC_MINT.mainnet);
   });
+
+  it("uses a devnet test collateral mint only on devnet, never on mainnet", () => {
+    const TEST_MINT = "7XtT1AzQCUsAQLftxHWBTSv3ePZHUSrGRbvK1q9D64QK";
+    const dev = createPmAmmAdapter({ PM_AMM_CLUSTER: "devnet", PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT }, { connection: chain.conn });
+    expect(dev.collateral.mint).toBe(TEST_MINT);
+    const main = createPmAmmAdapter({ PM_AMM_CLUSTER: "mainnet", PM_AMM_DEVNET_COLLATERAL_MINT: TEST_MINT }, { connection: chain.conn });
+    expect(main.collateral.mint).toBe(USDC_MINT.mainnet);
+    expect(() => createPmAmmAdapter({ PM_AMM_CLUSTER: "devnet", PM_AMM_DEVNET_COLLATERAL_MINT: "not-a-key" }, { connection: chain.conn })).toThrow();
+  });
 });
 
 describe("pm_amm adapter — events", () => {
