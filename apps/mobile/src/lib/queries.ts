@@ -25,6 +25,7 @@ export const K = {
   events: (category: Category, sort?: string) => ["events", category, sort ?? ""] as const,
   event: (id: string) => ["event", id] as const,
   chart: (id: string, range: ChartRange) => ["chart", id, range] as const,
+  underlying: (id: string, range: ChartRange) => ["underlying", id, range] as const,
   comments: (id: string) => ["comments", id] as const,
   search: (q: string) => ["search", q] as const,
   sharps: ["sharps"] as const,
@@ -80,6 +81,7 @@ export const useEvents = (category: Category, sort?: string) =>
 
 export const useEvent = (id: string | undefined) => useQuery({ queryKey: K.event(id ?? ""), queryFn: () => api.event(id!), enabled: !!id, refetchInterval: 20_000 });
 export const useChart = (id: string | undefined, range: ChartRange) => useQuery({ queryKey: K.chart(id ?? "", range), queryFn: () => api.chart(id!, range), enabled: !!id, staleTime: 60_000 });
+export const useUnderlying = (id: string | undefined, range: ChartRange, enabled = true) => useQuery({ queryKey: K.underlying(id ?? "", range), queryFn: () => api.underlying(id!, range), enabled: !!id && enabled, staleTime: 20_000, refetchInterval: 30_000 });
 export const useComments = (id: string | undefined) => useQuery({ queryKey: K.comments(id ?? ""), queryFn: () => api.comments(id!), enabled: !!id, refetchInterval: 10_000 });
 export const useSearch = (q: string) => useQuery({ queryKey: K.search(q), queryFn: () => api.search(q), enabled: q.trim().length >= 2 });
 export const useSharps = () => useQuery({ queryKey: K.sharps, queryFn: api.sharps });

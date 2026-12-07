@@ -244,5 +244,7 @@ export function quoteToWire(r: QuoteResult): Record<string, unknown> {
     ...(r.profit !== undefined ? { profit: r.profit.toString() } : {}),
     etaSeconds: r.etaSeconds,
     breakdown: r.breakdown.map((b) => ({ label: b.label, amount: b.amount.toString() })),
+    // Demo mode: a demo market or a paper trade (demo.ts) — the app shows its small "Demo" tag.
+    demo: r.row.payload?.demo === true,
   };
 }

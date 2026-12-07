@@ -142,6 +142,8 @@ export interface CrewInfo {
   bond: MoneyStr;
   canResolve: boolean;
   canDispute: boolean;
+  /** The structured data spec (D6) behind the rules table; null for legacy link markets. */
+  settledByData?: CrewSettledBy | null;
 }
 
 export type ChartRange = "1H" | "1D" | "1W" | "1M" | "ALL";
@@ -150,6 +152,23 @@ export interface Chart {
   series: { marketId: string; label: string; color: string; points: { t: number; c: number }[] }[];
   /** e.g. +6 → "▲ 6% this week" */
   changePct: number;
+}
+
+/** Crew price markets: the price they settle on, as sampled from the Pyth feed, and the market's level. */
+export interface UnderlyingChart {
+  /** "SOL" */
+  symbol: string;
+  /** "Solana" */
+  name: string;
+  /** "$" (or e.g. "¥") */
+  unit: string;
+  op: DataOp;
+  /** The level, e.g. "59.54". */
+  level: DecimalStr;
+  /** When the price is read (= trading stops). */
+  at: ISODate;
+  /** t = unix ms, p = price as a decimal string; oldest → newest. */
+  points: { t: number; p: DecimalStr }[];
 }
 
 // ───────────── trading ─────────────
@@ -178,6 +197,8 @@ export interface Quote {
   etaSeconds: number;
   /** Hidden by default ("Advanced"). */
   breakdown: { label: string; amount: MoneyStr }[];
+  /** DEMO_MODE only: a demo market or a paper trade (no transaction) — the app shows its small "Demo" tag. */
+  demo?: boolean | null;
 }
 
 export type OrderState = "placing" | "needs_signature" | "filled" | "partial" | "failed" | "refunded";
@@ -529,6 +550,8 @@ export interface WalletHistoryRow extends ActivityRow {}
 export interface WalletView {
   balance: Balance;
   history: WalletHistoryRow[];
+  /** The user's wallet on Solana Explorer ("See all activity"), on the cluster crew markets run on; null without a wallet. */
+  explorerUrl?: string | null;
 }
 export type DepositMethod = "apple_pay" | "card" | "crypto";
 export interface DepositIntent {
@@ -577,7 +600,19 @@ export interface AdvancedInfo {
   address: string;
   oneTapSignerId?: string | null;
   /** Orders and settlements, newest first; `explorerUrl` is on the cluster the venue runs on (devnet for pm-AMM in the demo). */
-  orders: { id: string; venue: string; title?: string | null; legs: { step: string; signature?: string | null; explorerUrl?: string | null }[] }[];
+  orders: {
+    id: string;
+    venue: string;
+    title?: string | null;
+    /** "Buy YES", "Sell NO", "Open market", "Settle", "Collect". */
+    action?: string | null;
+    /** Order amount; null for settle / collect rows. */
+    usd?: MoneyStr | null;
+    at?: ISODate | null;
+    /** Every leg is a paper / demo fill: no transaction to open. */
+    demo?: boolean | null;
+    legs: { step: string; signature?: string | null; explorerUrl?: string | null }[];
+  }[];
 }
 
 // ───────────── errors (screen 35) ─────────────
@@ -624,6 +659,7 @@ export interface ApiErrorBody {
  *  GET  /events?category&sort&q&cursor&limit  → {items: EventCard[], next?: string, total: number}
  *  GET  /events/{id}                          → EventDetail
  *  GET  /events/{id}/chart?range              → Chart
+ *  GET  /events/{id}/underlying?range         → UnderlyingChart | null   (crew price markets; null otherwise)
  *  GET  /events/{id}/comments                 → Comment[]        POST {body} → Comment
  *  POST /events/{id}/watch   DELETE /events/{id}/watch
  *  GET  /rounds?asset&duration              → {items: EventCard[]}   live Quick rounds, soonest close first
@@ -648,7 +684,7 @@ export interface ApiErrorBody {
  *  GET  /crew/data/weather/cities?q           → {items: WeatherPlace[]}    geocoding (Open-Meteo)
  *  GET  /crew/data/econ/series                → {items: EconChoice[]}      curated FRED series
  *  GET  /crew/data/sports/fixtures?q          → {items: FixtureChoice[]}   upcoming fixtures
- *  POST /crew/data/preview {settledBy}        → DataPreview                question suggestion + fixed rules + times
+ *  POST /crew/data/preview {settledBy, tz?}   → DataPreview                question suggestion (day in `tz`, the device's IANA zone) + fixed rules + times
  *  POST /crew/check   CreateMarketReq         → CreateCheck
  *  POST /crew/markets CreateMarketReq + {idempotencyKey} → {eventId, order?: Order}
  *  POST /crew/markets/{marketId}/resolve {outcome, proofUrl} → CrewInfo

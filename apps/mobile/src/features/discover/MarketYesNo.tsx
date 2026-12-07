@@ -7,7 +7,10 @@ import { Avatar, Btn, DemoTag, RoundBtn, Tag, Txt, goBack, useBottomPad, useTopP
 import { Icon } from "@/ui/icons";
 import { LineChart, MarketIcon, SolidSide } from "@/ui/market";
 import { api } from "@/lib/api";
-import { K, queryClient, useChart } from "@/lib/queries";
+import { K, queryClient, useChart, useUnderlying } from "@/lib/queries";
+import { RulesCard } from "@/features/create/RulesCard";
+import { BestPriceSheet, hasPrices } from "./BestPriceSheet";
+import { UnderlyingCard } from "./UnderlyingCard";
 import { day, left } from "@/lib/format";
 import { FriendsRow, YN, capital, go, toChat, toTrade, upColor } from "./shared";
 import { countdown, useNow } from "./RoundCard";
@@ -35,14 +38,14 @@ async function shareEvent(title: string) {
 /** Card row with a leading bolt and a chevron ("Best price · 4 markets"). */
 function InfoRow({ label, onPress }: { label: string; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>
+    <Pressable accessibilityRole={onPress ? "button" : "text"} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={({ pressed }) => ({ backgroundColor: C.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>
       <Icon name="bolt" size={22} color={C.purpleText} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt s={14} w="semi">
+        <Txt s={15} w="semi">
           {label}
         </Txt>
       </View>
-      <Icon name="chevron" size={18} color={C.muted} />
+      {onPress ? <Icon name="chevron" size={18} color={C.muted} /> : null}
     </Pressable>
   );
 }
@@ -53,11 +56,14 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
   const { width } = useWindowDimensions();
   const [range, setRange] = React.useState<ChartRange>("1W");
   const chart = useChart(event.id, range);
+  const [bestOpen, setBestOpen] = React.useState(false);
 
   const round = event.round ?? null;
   // A round's big number and chart follow the UP side (its market may not be the first one).
   const market = (round && event.markets.find((m) => m.id === round.up.marketId)) || event.markets[0];
   const crew = event.crewInfo ?? null;
+  const priceFeed = crew?.settledByData?.kind === "price_feed";
+  const underlying = useUnderlying(event.id, range, priceFeed);
   const now = useNow(round ? 1000 : 60_000);
   const roundLeft = round ? new Date(round.closesAt).getTime() - now : 0;
   const tradable = event.status === "open" && (market?.status ?? "open") === "open" && (!crew || crew.phase === "trading") && (!round || roundLeft > 0);
@@ -179,17 +185,24 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
         </View>
 
         {series && series.points.length > 1 ? (
-          <LineChart series={[{ color: C.yes, points: series.points }]} width={width - 40} height={120} label={`Chance of ${round ? "UP" : "YES"} ${words}`} />
+          // Crew markets: sparse points (one per trade), placed by time and held until the next trade.
+          <LineChart series={[{ color: C.yes, points: series.points }]} width={width - 40} height={120} label={`Chance of ${round ? "UP" : "YES"} ${words}`} timeX={event.crew} step={event.crew} lo={event.crew ? 0 : undefined} hi={event.crew ? 100 : undefined} />
+        ) : chart.isPending ? (
+          <View style={{ height: 120, borderRadius: 16, backgroundColor: C.line }} />
         ) : (
-          <View style={{ height: 120, borderRadius: 16, backgroundColor: chart.isPending ? C.line : "transparent" }} />
+          <View style={{ height: 120, borderRadius: 16, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }}>
+            <Txt s={14} c={C.muted} center>
+              {event.status === "open" ? "The chart starts with the first trades." : `No trades ${words}.`}
+            </Txt>
+          </View>
         )}
 
         <View style={{ flexDirection: "row", gap: 6 }}>
           {RANGES.map((r) => {
             const on = r.key === range;
             return (
-              <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`Chart ${r.words}`} accessibilityState={{ selected: on }} hitSlop={{ top: 8, bottom: 8 }} onPress={() => setRange(r.key)} style={{ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 10, backgroundColor: on ? C.cardHi : "transparent" }}>
-                <Txt s={13} w="semi" c={on ? C.text : C.muted}>
+              <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`Chart ${r.words}`} accessibilityState={{ selected: on }} hitSlop={{ top: 8, bottom: 8 }} onPress={() => setRange(r.key)} style={{ paddingVertical: 8, paddingHorizontal: 13, borderRadius: 10, backgroundColor: on ? C.cardHi : "transparent" }}>
+                <Txt s={14} w="semi" c={on ? C.text : C.muted}>
                   {r.label}
                 </Txt>
               </Pressable>
@@ -197,11 +210,22 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
           })}
         </View>
 
+        {priceFeed && underlying.data && (tradable || underlying.data.points.length >= 2) ? <UnderlyingCard data={underlying.data} width={width - 40} live={tradable} /> : null}
+
         {crew && crew.phase === "trading" ? (
           <InfoRow label="Back this market" onPress={() => go(`/liquidity/${encodeURIComponent(crew.marketId)}`)} />
-        ) : (
-          <InfoRow label={event.sources > 1 ? `Best price · ${event.sources} markets` : "Best price"} onPress={() => go("/coverage")} />
+        ) : crew ? null : (
+          <InfoRow label={event.sources > 1 ? `Best price · ${event.sources} markets` : "Best price"} onPress={hasPrices(market) ? () => setBestOpen(true) : undefined} />
         )}
+
+        {crew ? (
+          <View style={{ gap: 8 }}>
+            <Txt s={15} w="semi" accessibilityRole="header">
+              Rules
+            </Txt>
+            <RulesCard settledBy={crew.settledByData} tradingStops={crew.tradingStops} resultBy={crew.resultBy} fullText={event.rules} fallbackSource={crew.settledBy} />
+          </View>
+        ) : null}
 
         {event.friendsIn && event.friendsIn.count > 0 ? <FriendsRow friends={event.friendsIn} multi={false} /> : null}
 
@@ -220,7 +244,7 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
                     {top1.user.handle}
                   </Txt>
                   {top1.stake ? (
-                    <Txt s={12} w="semi" c={sideText(top1.stake.outcome)}>
+                    <Txt s={13} w="semi" c={sideText(top1.stake.outcome)}>
                       {" "}
                       {YN(top1.stake.outcome)}
                     </Txt>
@@ -236,6 +260,7 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
       </ScrollView>
 
       <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: C.line, flexDirection: "row", gap: 10 }}>{footer}</View>
+      <BestPriceSheet visible={bestOpen} market={market} sources={event.sources} onClose={() => setBestOpen(false)} />
     </>
   );
 }

@@ -44,7 +44,7 @@ function ChoiceRow({ title, sub, on, onPress, last }: { title: string; sub?: str
           {title}
         </Txt>
         {sub ? (
-          <Txt s={12} c={C.muted} numberOfLines={1}>
+          <Txt s={13} c={C.muted} numberOfLines={1}>
             {sub}
           </Txt>
         ) : null}
@@ -61,7 +61,7 @@ function ListCard({ children }: { children: React.ReactNode }) {
 
 function Note({ children, error }: { children: string; error?: boolean }) {
   return (
-    <Txt s={13} c={error ? C.noText : C.muted}>
+    <Txt s={14} c={error ? C.noText : C.muted} lh={1.35}>
       {children}
     </Txt>
   );
@@ -177,7 +177,7 @@ export function PricePanel() {
           <Note>{p.hours === "Any time" ? "Read at that minute. Trading stops then." : `Pick a time when it trades (${p.hours}). Trading stops then.`}</Note>
         </>
       ) : null}
-      <WhenSheet visible={picking} title="Price at" value={d.priceAt} soonMinutes={list.data?.minLeadMinutes} onClose={() => setPicking(false)} onPick={(iso) => d.set({ priceAt: iso })} />
+      <WhenSheet visible={picking} title="Price at" value={d.priceAt} leadMinutes={list.data?.minLeadMinutes} onClose={() => setPicking(false)} onPick={(iso) => d.set({ priceAt: iso })} />
     </>
   );
 }

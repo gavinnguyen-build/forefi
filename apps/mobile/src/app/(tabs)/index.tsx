@@ -30,7 +30,7 @@ function Who({ user, at, children, right }: { user: UserLite; at: string; childr
         <Avatar user={user} size={40} fs={16} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt s={14}>{children}</Txt>
-          <Txt s={12} c={C.muted}>
+          <Txt s={13} c={C.muted}>
             {ago(at)}
           </Txt>
         </View>
@@ -120,7 +120,7 @@ function CreatedCard({ item }: { item: CreatedItem }) {
       {f && f.count > 0 ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <AvatarStack users={f.avatars} size={20} ring={C.card} />
-          <Txt s={12} c={C.muted}>
+          <Txt s={13} c={C.muted}>
             {f.count} {f.count === 1 ? "friend" : "friends"} in
           </Txt>
         </View>

@@ -145,6 +145,8 @@ export class CrewService {
         );
         const marketId = m.rows[0]!.id;
         marketIds.push(marketId);
+        // The chart starts at the starting odds the creator picked (what the program initialises the pool to).
+        await db.query("insert into price_points (market_id, ts, yes_price_micros) values ($1, now(), $2) on conflict do nothing", [marketId, yesPrice.toString()]);
         await db.query(
           `insert into pm_amm_markets (market_id, creator_id, onchain_address, seed_micros, initial_price_bps, resolution_mode, resolution_detail, bond_micros, invited, authority)
            values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::uuid[], $10)`,

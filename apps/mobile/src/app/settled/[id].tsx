@@ -82,16 +82,16 @@ export default function Settled() {
                     ["ROI", pct(row.roiPct)],
                   ] as const
                 ).map(([k, v]) => (
-                  <Txt key={k} s={14} c={C.muted}>
+                  <Txt key={k} s={15} c={C.muted}>
                     {k}{" "}
-                    <Txt s={14} w="semi">
+                    <Txt s={15} w="semi">
                       {v}
                     </Txt>
                   </Txt>
                 ))}
               </View>
             </View>
-            <Btn label={`Done · ${usd(row.got, { trimZero: true })} added to balance`} kind="yes" h={58} bold onPress={() => router.replace("/wallet" as never)} style={{ alignSelf: "stretch" }} />
+            <Btn label="Done" kind="yes" h={58} bold onPress={() => router.replace("/wallet" as never)} style={{ alignSelf: "stretch" }} />
             <Btn label="Share the win" kind="muted" h={52} fs={16} onPress={() => router.push(`/share?settlementId=${row.id}` as never)} style={{ alignSelf: "stretch" }} />
           </>
         ) : (

@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ApiErrorBody, Order, Outcome } from "@forefi/shared-types";
 import { C, sideColor } from "@/ui/theme";
-import { Chip, Txt, goBack } from "@/ui/kit";
+import { Chip, DemoTag, Txt, goBack } from "@/ui/kit";
 import { Keypad, Sheet, SlideToConfirm, applyKey, haptic } from "@/ui/trade";
 import { newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -151,6 +151,12 @@ export default function Trade() {
           </View>
 
           <Pressable accessibilityRole={edge ? "button" : "text"} accessibilityLabel={edge ? "Change amount" : undefined} disabled={!edge || busy} onPress={() => setEdge(null)} style={{ alignItems: "center", gap: 4, paddingVertical: 6 }}>
+            {/* Demo mode: a paper trade at the live price (or a demo market) — same tag as on the cards. */}
+            {quote?.demo || event.data?.demo ? (
+              <View style={{ alignSelf: "center", marginBottom: 2 }}>
+                <DemoTag />
+              </View>
+            ) : null}
             <Txt w="display" s={60} lh={1} style={{ letterSpacing: -2 }} numberOfLines={1} adjustsFontSizeToFit>
               ${amount || "0"}
             </Txt>

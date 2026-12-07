@@ -5,12 +5,12 @@ import { Image, Pressable, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { dayTime } from "@/lib/format";
 import { C, F } from "@/ui/theme";
-import { Screen, Txt, hair } from "@/ui/kit";
+import { Screen, Txt } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { BigBtn, FormBody, Label, Spacer, go } from "@/features/social/parts";
-import { localZone, questionValid, toReq, useDraft } from "@/features/create/draft";
+import { localZone, questionValid, settledBy, toReq, useDraft } from "@/features/create/draft";
+import { RulesCard } from "@/features/create/RulesCard";
 import { StepHeader } from "@/features/create/parts";
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -22,24 +22,12 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
-function TimeRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
-  return (
-    <View style={[{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 12, minHeight: 44 }, last ? null : hair]}>
-      <Txt s={15} w="semi">
-        {label}
-      </Txt>
-      <Txt s={15} c={C.text2}>
-        {dayTime(value)}
-      </Txt>
-    </View>
-  );
-}
-
 export default function CreateQuestion() {
   const d = useDraft();
   const p = d.preview;
   const valid = questionValid(d);
   const labels = p && p.answers !== "yes_no" ? p.answers : null;
+  const sb = settledBy(d);
 
   // There is no upload endpoint: the picked photo is a local preview only and is never sent (coverUrl stays null).
   const pickCover = async () => {
@@ -110,20 +98,10 @@ export default function CreateQuestion() {
         ) : null}
 
         <View style={{ gap: 8 }}>
-          <Label>{labels ? "Rules" : "YES if"}</Label>
-          <View accessibilityLabel={`Rules: ${p.yesIf}`} style={{ borderRadius: 16, backgroundColor: C.card, padding: 14 }}>
-            <Txt s={15} c={C.text2} lh={1.4}>
-              {p.yesIf}
-            </Txt>
-          </View>
-          <Txt s={13} c={C.muted}>{`Settled by ${p.label}. The rule is fixed; you can reword the question.`}</Txt>
+          <Label>Rules</Label>
+          <RulesCard settledBy={sb} tradingStops={p.tradingStops} resultBy={p.resultBy} fullText={p.yesIf} />
+          <Txt s={13} c={C.muted} lh={1.35}>{`The rule is fixed; you can reword the question. Times in ${localZone()}.`}</Txt>
         </View>
-
-        <View style={{ backgroundColor: C.card, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 16 }}>
-          <TimeRow label="Trading stops" value={p.tradingStops} />
-          <TimeRow label="Result by" value={p.resultBy} last />
-        </View>
-        <Txt s={12} c={C.muted} center>{`Times in ${localZone()}`}</Txt>
 
         {similar ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Similar market exists: ${similar.title}. Trade it`} onPress={() => go(`/event/${similar.id}`)} style={({ pressed }) => ({ backgroundColor: C.purpleTint, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.8 : 1 })}>

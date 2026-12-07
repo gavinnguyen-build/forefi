@@ -66,6 +66,7 @@ describe("order state machine", () => {
     const wireQuote = quoteToWire(q);
     expect(wireQuote.usdMicros).toBe("10000000");
     expect(wireQuote.payload).toBeUndefined();
+    expect(wireQuote.demo).toBe(false);
     // Plain words only in the breakdown — no venue / chain / token names.
     expect(wireQuote.breakdown).toEqual([
       { label: "Trading fee", amount: "100000" },
@@ -559,6 +560,8 @@ describe("crew markets, redeem, sweep, chart", () => {
     // The collateral is recorded from the start: the app hides crew markets in an earlier (devnet test) collateral.
     expect(m.meta.collateralMint).toBe(USDC_MINT);
     expect(await getPosition(db.pool, user.id, r.marketIds[0]!, "yes")).toBeNull(); // a seed is liquidity, not a bet
+    // The chart starts at the starting odds.
+    expect((await db.pool.query("select yes_price_micros from price_points where market_id = $1", [r.marketIds[0]])).rows).toEqual([{ yes_price_micros: 300_000n }]);
 
     // liquidity quote + add
     const lq = await w.services.crew.liquidityQuote(r.marketIds[0]!, 10n * USD);
@@ -642,6 +645,46 @@ describe("crew markets, redeem, sweep, chart", () => {
     world.history = [];
     expect((await w.services.chart.chart(marketId, "1H")).points).toHaveLength(3); // served from the table now
     await expectApiError(w.services.chart.chart(marketId, "5Y"), "invalid");
+  });
+
+  it("pm-AMM fill: stores the pool's new price (read back from the venue) as a chart point", async () => {
+    const { w, pmAmm } = setup();
+    const user = await addUser(w, { grant: GRANT });
+    const marketId = await addMarket(db.pool, "pm_amm");
+    pmAmm.live = { yes: 612_000n, no: 388_000n };
+    const order = await drain(w.services, (await buy(w, user, marketId, 10n * USD)).id);
+    expect(order.state).toBe("RECONCILED");
+    const pts = (await db.pool.query("select yes_price_micros from price_points where market_id = $1", [marketId])).rows;
+    expect(pts).toEqual([{ yes_price_micros: 612_000n }]);
+    expect((await db.pool.query("select yes_price_micros, no_price_micros from markets where id = $1", [marketId])).rows[0]).toEqual({ yes_price_micros: 612_000n, no_price_micros: 388_000n });
+    // Other venues: no extra read, no point.
+    const { w: w2, world } = setup();
+    const u2 = await addUser(w2, { grant: GRANT });
+    const other = await addMarket(db.pool, "world");
+    world.live = { yes: 700_000n, no: 300_000n };
+    expect((await drain(w2.services, (await buy(w2, u2, other, 10n * USD)).id)).state).toBe("RECONCILED");
+    expect(await count("select count(*) as n from price_points where market_id = $1", [other])).toBe(0);
+  });
+
+  it("pm-AMM chart: carries the last price before the range to its start and ends at the current price", async () => {
+    const { w } = setup();
+    const marketId = await addMarket(db.pool, "pm_amm");
+    await db.pool.query("update markets set yes_price_micros = 640000 where id = $1", [marketId]);
+    await db.pool.query("insert into price_points (market_id, ts, yes_price_micros) values ($1, now() - interval '3 hours', 500000), ($1, now() - interval '30 minutes', 640000)", [marketId]);
+    const before = Date.now();
+    const { points } = await w.services.chart.chart(marketId, "1H");
+    expect(points.map((p) => p.c)).toEqual([50, 64, 64]);
+    expect(points[0]!.t).toBeGreaterThanOrEqual(before - 3_600_000 - 1000);
+    expect(points[0]!.t).toBeLessThanOrEqual(Date.now() - 3_600_000);
+    expect(points[2]!.t).toBeGreaterThanOrEqual(before);
+    // Closed market: no "now" point; ALL has no carry-forward.
+    await db.pool.query("update markets set status = 'closed' where id = $1", [marketId]);
+    expect((await w.services.chart.chart(marketId, "ALL")).points.map((p) => p.c)).toEqual([50, 64]);
+    // A brand-new open market with only its starting price still draws a line.
+    const fresh = await addMarket(db.pool, "pm_amm");
+    await db.pool.query("update markets set yes_price_micros = 300000 where id = $1", [fresh]);
+    await db.pool.query("insert into price_points (market_id, ts, yes_price_micros) values ($1, now() - interval '1 minute', 300000)", [fresh]);
+    expect((await w.services.chart.chart(fresh, "1D")).points.map((p) => p.c)).toEqual([30, 30]);
   });
 });
 

@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ApiErrorBody, Order, Outcome } from "@forefi/shared-types";
 import { C, sideText } from "@/ui/theme";
-import { Chip, Txt, goBack } from "@/ui/kit";
+import { Chip, DemoTag, Txt, goBack } from "@/ui/kit";
 import { Sheet, SlideToConfirm, haptic } from "@/ui/trade";
 import { newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -97,12 +97,16 @@ export default function Sell() {
   return (
     <Sheet caption={position ? rowTitle(position) : event.data?.title} captionColor={C.muted} gap={18} onDismiss={() => goBack("/portfolio")}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Txt w="display" s={22}>
-          Sell{" "}
-          <Txt w="display" s={22} c={sideText(outcome)}>
-            {sideLabel(outcome)}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Txt w="display" s={22}>
+            Sell{" "}
+            <Txt w="display" s={22} c={sideText(outcome)}>
+              {sideLabel(outcome)}
+            </Txt>
           </Txt>
-        </Txt>
+          {/* Demo mode: a paper trade at the live price (or a demo market) — same tag as on the cards. */}
+          {quote?.demo || event.data?.demo ? <DemoTag /> : null}
+        </View>
         {position ? (
           <Txt s={14} c={C.text2}>
             {shares(position.shares)} shares · {cents(position.sellPrice)}

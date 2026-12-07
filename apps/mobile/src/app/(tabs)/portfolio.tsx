@@ -47,7 +47,7 @@ function Row({
           <Txt s={15} w="bold">
             {right}
           </Txt>
-          <Txt s={12} w="semi" c={rightSubColor}>
+          <Txt s={13} w="semi" c={rightSubColor}>
             {rightSub}
           </Txt>
         </View>
@@ -62,8 +62,8 @@ function Row({
 
 function Held({ outcome, amount }: { outcome: Outcome; amount: string }) {
   return (
-    <Txt s={12} c={C.muted}>
-      <Txt s={12} w="bold" c={sideText(outcome)}>
+    <Txt s={13} c={C.muted}>
+      <Txt s={13} w="bold" c={sideText(outcome)}>
         {sideLabel(outcome)}
       </Txt>{" "}
       · {shares(amount)} shares
@@ -196,7 +196,7 @@ export default function Portfolio() {
                     imageUrl={o.imageUrl}
                     category={o.category}
                     sub={
-                      <Txt s={12} w="semi" c={C.purpleText}>
+                      <Txt s={13} w="semi" c={C.purpleText}>
                         Placing your bet…
                       </Txt>
                     }
@@ -240,7 +240,7 @@ export default function Portfolio() {
               imageUrl={r.imageUrl}
               category="crew"
               sub={
-                <Txt s={12} c={C.muted}>
+                <Txt s={13} c={C.muted}>
                   {usdCompact(r.traded)} traded · {usd(r.feesEarned)} fees
                 </Txt>
               }

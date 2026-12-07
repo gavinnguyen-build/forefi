@@ -194,6 +194,8 @@ class CrewInfo(CamelModel):
     bond: Money
     can_resolve: bool
     can_dispute: bool
+    # The structured data spec (D6) for the app's rules table; None for legacy link markets.
+    settled_by_data: CrewSettledBy | None = None
 
 
 class Stake(CamelModel):
@@ -255,6 +257,21 @@ class ChartSeries(CamelModel):
 ChartRange = Literal["1H", "1D", "1W", "1M", "ALL"]
 
 
+class UnderlyingPoint(CamelModel):
+    t: int
+    p: str  # decimal string (price × 10^expo, exact)
+
+
+class UnderlyingChart(CamelModel):
+    symbol: str
+    name: str
+    unit: str
+    op: DataOp
+    level: str
+    at: datetime
+    points: list[UnderlyingPoint]
+
+
 class Chart(CamelModel):
     range: ChartRange
     series: list[ChartSeries]
@@ -288,6 +305,7 @@ class Quote(CamelModel):
     expires_at: datetime
     eta_seconds: int
     breakdown: list[BreakdownLine]
+    demo: bool | None = None  # demo mode: a demo market or a paper trade (no transaction)
 
 
 class ApiErrorBody(CamelModel):
@@ -661,6 +679,8 @@ class FixtureChoices(CamelModel):
 
 class DataPreviewReq(CamelModel):
     settled_by: CrewSettledBy
+    # IANA zone of the device: the suggested question names the day in the user's local calendar.
+    tz: str | None = Field(default=None, max_length=64)
 
 
 class DataPreview(CamelModel):
@@ -734,6 +754,8 @@ class LiquidityAddReq(CamelModel):
 class WalletView(CamelModel):
     balance: Balance
     history: list[ActivityRow]
+    # The user's wallet on Solana Explorer ("See all activity"); the cluster follows PM_AMM_CLUSTER.
+    explorer_url: str | None = None
 
 
 DepositMethod = Literal["apple_pay", "card", "crypto"]
@@ -826,6 +848,10 @@ class AdvancedOrder(CamelModel):
     venue: str
     legs: list[AdvancedLeg]
     title: str | None = None
+    action: str | None = None  # "Buy YES", "Sell NO", "Settle", "Collect"
+    usd: Money | None = None
+    at: datetime | None = None
+    demo: bool | None = None  # every leg is paper / simulated: nothing on chain
 
 
 class AdvancedInfo(CamelModel):

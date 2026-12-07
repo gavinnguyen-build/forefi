@@ -72,6 +72,38 @@ export class ChartService {
         }
       }
     }
+    if ((await this.venueOf(marketId)) === "pm_amm") points = await this.crewLine(marketId, r, points);
     return { points: downsample(points) };
+  }
+
+  private async venueOf(marketId: string): Promise<string | null> {
+    const r = await this.db.query<{ venue_id: string }>("select venue_id from markets where id = $1", [marketId]);
+    return r.rows[0]?.venue_id ?? null;
+  }
+
+  /**
+   * Crew markets move only when someone trades, so the range may hold few points. Draw the line the odds really
+   * took: the last stored price before the range carried to its start, and the market's current price at now
+   * while it is open. Every value is a stored price; nothing is interpolated.
+   */
+  private async crewLine(marketId: string, range: ChartRange, points: ChartPoint[]): Promise<ChartPoint[]> {
+    const ms = RANGE_MS[range];
+    const nowMs = Date.now();
+    const out = [...points];
+    if (ms !== null) {
+      const start = nowMs - ms;
+      const before = await this.db.query<{ yes_price_micros: bigint }>(
+        "select yes_price_micros from price_points where market_id = $1 and ts < $2 order by ts desc limit 1",
+        [marketId, new Date(start)],
+      );
+      const prev = before.rows[0];
+      if (prev && (out.length === 0 || out[0]!.t > start)) out.unshift({ t: start, c: toChance(prev.yes_price_micros) });
+    }
+    const cur = await this.db.query<{ yes_price_micros: bigint | null; status: string }>("select yes_price_micros, status from markets where id = $1", [marketId]);
+    const m = cur.rows[0];
+    if (m && m.status === "open" && m.yes_price_micros !== null && (out.length === 0 || out[out.length - 1]!.t < nowMs)) {
+      out.push({ t: nowMs, c: toChance(m.yes_price_micros) });
+    }
+    return out;
   }
 }

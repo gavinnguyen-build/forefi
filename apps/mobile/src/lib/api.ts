@@ -36,6 +36,7 @@ import type {
   QuoteReq,
   SettledRow,
   SharpPick,
+  UnderlyingChart,
   WalletView,
   WithdrawIntent,
 } from "@forefi/shared-types";
@@ -94,6 +95,15 @@ async function call<T>(method: string, path: string, body?: unknown, opts: { aut
   return json as T;
 }
 
+/** IANA zone of the device ("Asia/Ho_Chi_Minh"), when the platform knows it. */
+export function deviceZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const qs = (o: Record<string, string | number | undefined | null>) => {
   const p = Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "");
   return p.length ? "?" + p.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&") : "";
@@ -125,6 +135,8 @@ export const api = {
   events: (p: { category?: Category; sort?: string; q?: string; cursor?: string; limit?: number }) => call<{ items: EventCard[]; next?: string | null; total: number }>("GET", "/events" + qs(p)),
   event: (id: string) => call<EventDetail>("GET", `/events/${id}`),
   chart: (id: string, range: ChartRange) => call<Chart>("GET", `/events/${id}/chart${qs({ range })}`),
+  /** Crew price markets: the asset's recorded price around the level (null for any other market). */
+  underlying: (id: string, range: ChartRange) => call<UnderlyingChart | null>("GET", `/events/${id}/underlying${qs({ range })}`),
   comments: (id: string) => call<Comment[]>("GET", `/events/${id}/comments`),
   comment: (id: string, body: string) => call<Comment>("POST", `/events/${id}/comments`, { body }),
   watch: (id: string, on: boolean) => call<void>(on ? "POST" : "DELETE", `/events/${id}/watch`),
@@ -155,7 +167,8 @@ export const api = {
   crewCities: (q: string) => call<{ items: WeatherPlace[] }>("GET", `/crew/data/weather/cities${qs({ q })}`),
   crewEcon: () => call<{ items: EconChoice[] }>("GET", "/crew/data/econ/series"),
   crewFixtures: (q: string) => call<{ items: FixtureChoice[] }>("GET", `/crew/data/sports/fixtures${qs({ q })}`),
-  crewPreview: (settledBy: CrewSettledBy) => call<DataPreview>("POST", "/crew/data/preview", { settledBy }),
+  /** `tz` (the device's zone) dates the suggested question in the creator's own calendar ("on Dec 8?"). */
+  crewPreview: (settledBy: CrewSettledBy, tz: string | undefined = deviceZone()) => call<DataPreview>("POST", "/crew/data/preview", { settledBy, tz }),
   crewCreate: (req: CreateMarketReq, idempotencyKey: string) => call<{ eventId: string; order?: Order | null }>("POST", "/crew/markets", { ...req, idempotencyKey }),
   crewResolve: (marketId: string, outcome: "yes" | "no", proofUrl: string) => call<CrewInfo>("POST", `/crew/markets/${marketId}/resolve`, { outcome, proofUrl }),
   crewDispute: (marketId: string, why: string, proofUrl?: string) => call<CrewInfo>("POST", `/crew/markets/${marketId}/dispute`, { why, proofUrl }),

@@ -78,7 +78,7 @@ export function EventRow({ event, sub, showDelta, last, iconR }: { event: EventC
             {event.title}
           </Txt>
           {sub ? (
-            <Txt s={12} c={C.muted}>
+            <Txt s={13} c={C.muted}>
               {sub}
             </Txt>
           ) : null}
@@ -91,7 +91,7 @@ export function EventRow({ event, sub, showDelta, last, iconR }: { event: EventC
             {m ? `${m.chance}%` : "—"}
           </Txt>
           {d && !d.zero ? (
-            <Txt s={12} w="semi" c={upColor(d.up)}>
+            <Txt s={13} w="semi" c={upColor(d.up)}>
               {d.text}
             </Txt>
           ) : null}

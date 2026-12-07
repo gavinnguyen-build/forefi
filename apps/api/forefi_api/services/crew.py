@@ -84,10 +84,10 @@ async def derive(ctx: Ctx, req: s.CreateMarketReq) -> tuple[s.CreateMarketReq, s
         "trading_stops": p.trading_stops, "result_by": p.result_by}), None
 
 
-async def preview(ctx: Ctx, sb: s.SettledByFeed | s.SettledByWeather | s.SettledByEcon | s.SettledBySports
-                  ) -> s.DataPreview:
+async def preview(ctx: Ctx, sb: s.SettledByFeed | s.SettledByWeather | s.SettledByEcon | s.SettledBySports,
+                  tz: str | None = None) -> s.DataPreview:
     try:
-        return (await spec.derive(sb, http=ctx.data.http, sports=ctx.data.sports, st=ctx.settings)).preview
+        return (await spec.derive(sb, http=ctx.data.http, sports=ctx.data.sports, st=ctx.settings, tz=tz)).preview
     except spec.Invalid as exc:
         return spec.failed(str(exc))
 

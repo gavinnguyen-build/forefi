@@ -34,7 +34,7 @@ export function CreatorEarnings({ p }: { p: Profile }) {
           <Txt s={14} w="semi">
             Creator earnings
           </Txt>
-          <Txt s={12} c={C.text2}>
+          <Txt s={13} c={C.text2}>
             {p.made.length === 1 ? "1 market" : `${p.made.length} markets`}
           </Txt>
         </View>
@@ -100,7 +100,7 @@ export function StatTile({ value, label, color = C.text, purple, onPress }: { va
       <Txt w="display" s={20} c={color} numberOfLines={1}>
         {value}
       </Txt>
-      <Txt s={12} c={purple ? C.text2 : C.muted}>
+      <Txt s={13} c={purple ? C.text2 : C.muted}>
         {label}
       </Txt>
     </>
@@ -149,7 +149,7 @@ export function ActivityItem({ row, last }: { row: ActivityRow; last?: boolean }
         <Txt s={14} w="semi" numberOfLines={2}>
           {title}
         </Txt>
-        <Txt s={12} c={C.muted} numberOfLines={1}>
+        <Txt s={13} c={C.muted} numberOfLines={1}>
           {row.sub || relDay(row.at)}
         </Txt>
       </View>
@@ -179,7 +179,7 @@ export function MadeItem({ row, last }: { row: MadeRow; last?: boolean }) {
         <Txt s={14} w="semi" numberOfLines={2}>
           {row.title}
         </Txt>
-        <Txt s={12} c={C.muted} numberOfLines={1}>
+        <Txt s={13} c={C.muted} numberOfLines={1}>
           {`${Math.round(row.chance)}% · ${usdCompact(row.traded)} traded`}
         </Txt>
       </View>

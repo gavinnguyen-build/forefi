@@ -23,8 +23,8 @@ function PositionCard({ row }: { row: PositionRow }) {
         <Txt s={14} w="semi" lh={1.35} numberOfLines={2}>
           {title}
         </Txt>
-        <Txt s={12} c={C.muted}>
-          <Txt s={12} w="bold" c={sideText(row.outcome)}>
+        <Txt s={13} c={C.muted}>
+          <Txt s={13} w="bold" c={sideText(row.outcome)}>
             {row.outcome.toUpperCase()}
           </Txt>
           {` · ${shares(row.shares)} shares · avg ${cents(row.avgPrice)}`}
@@ -34,7 +34,7 @@ function PositionCard({ row }: { row: PositionRow }) {
         <Txt s={15} w="bold">
           {usd(row.value)}
         </Txt>
-        <Txt s={12} w="semi" c={row.pnlPct < 0 ? C.noText : C.yes}>
+        <Txt s={13} w="semi" c={row.pnlPct < 0 ? C.noText : C.yes}>
           {pct(row.pnlPct, { sign: true, dp: 1 })}
         </Txt>
       </View>
@@ -65,7 +65,7 @@ export default function UserProfile() {
               </Txt>
               {p && (p.sharp || p.tracked) ? (
                 <View style={{ paddingVertical: 3, paddingHorizontal: 7, borderRadius: 7, backgroundColor: C.purpleTint }}>
-                  <Txt s={11} w="bold" c={C.purpleText}>
+                  <Txt s={12} w="bold" c={C.purpleText}>
                     {p.sharp ? "SHARP" : "Tracked wallet"}
                   </Txt>
                 </View>

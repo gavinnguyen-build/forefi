@@ -181,7 +181,7 @@ export function Tag({ label, tone = "card" }: { label: string; tone?: "card" | "
   const m = { card: [C.card, C.text2], purple: [C.purpleTint, C.purpleText], yes: [C.yesTint, C.yes], no: [C.noTint, C.noText] }[tone] as [string, string];
   return (
     <View style={{ paddingVertical: 4, paddingHorizontal: tone === "card" ? 10 : 8, borderRadius: tone === "card" ? 10 : 8, backgroundColor: m[0], alignSelf: "flex-start" }}>
-      <Txt s={tone === "card" ? 12 : 11} w="semi" c={m[1]}>
+      <Txt s={12} w="semi" c={m[1]}>
         {label}
       </Txt>
     </View>

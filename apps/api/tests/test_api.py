@@ -776,13 +776,18 @@ async def test_wallet_history_and_advanced(client: httpx.AsyncClient, ctx: Ctx, 
     assert rows["bought"]["sub"] == "Today · 41 shares · copied maya" and rows["bought"]["category"] == "crypto"
     assert rows["added"]["title"] == "Apple Pay" and rows["added"]["amount"] == "100000000"
     assert rows["withdrew"]["amount"] == "-40000000"
+    # The "See all activity" link opens the wallet on Solana Explorer (a URL, never shown as text).
+    assert w["explorerUrl"] == "https://explorer.solana.com/address/DevWa11et1111111111111111111111111111111111"
     # Nothing technical on the main screens…
-    flat = json.dumps(w).lower()
+    flat = json.dumps({k: v for k, v in w.items() if k != "explorerUrl"}).lower()
     for word in ("5ig", "so1anaaddr", "jupiter", "solana", "usdc", "venue", "signature"):
         assert word not in flat, word
     # …only in Settings → Advanced.
     adv = (await client.get("/v1/me/advanced", headers=auth("sam"))).json()
-    assert adv["orders"][0] == {"id": o["id"], "venue": "jupiter", "title": "BTC above $120k", "legs": [
+    first = adv["orders"][0]
+    assert first.pop("at")
+    assert first == {"id": o["id"], "venue": "jupiter", "title": "BTC above $120k", "action": "Buy YES",
+                     "usd": "25000000", "demo": False, "legs": [
         {"step": "buy", "signature": "5igABC", "explorerUrl": "https://explorer.solana.com/tx/5igABC"}]}
     assert_no_floats(w)
     # A settled market the user held both answers of: its settle signature is listed once, plus the collect.

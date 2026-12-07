@@ -36,6 +36,8 @@ export interface KeepersConfig {
   /** After resultBy (else close), how long before an unsettled crew market is cancelled. */
   crewGraceHours: number;
   creatorFeesSeconds: number;
+  /** Underlying-price samples for crew price markets (oracle-points.ts). */
+  oraclePointsSeconds: number;
   /** Data sources of D6 crew markets (docs/venues/{weather,fred,sports}.md). Keys are never logged. */
   openMeteoArchiveUrl?: string;
   openMeteoApiKey?: string;
@@ -65,6 +67,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): KeepersConfig 
     pythApiKey: env.PYTH_API_KEY || undefined,
     crewGraceHours: int(env.CREW_RESULT_GRACE_HOURS, 24),
     creatorFeesSeconds: int(env.KEEPER_CREATOR_FEES_SECONDS, 300),
+    oraclePointsSeconds: int(env.KEEPER_ORACLE_POINTS_SECONDS, 30),
     openMeteoArchiveUrl: env.OPEN_METEO_ARCHIVE_URL || undefined,
     openMeteoApiKey: env.OPEN_METEO_API_KEY || undefined,
     fredApiUrl: env.FRED_API_URL || undefined,

@@ -15,6 +15,7 @@ import { Backoff, createExecutorClient } from "./executor.js";
 import { beat, startHealthServer } from "./health.js";
 import { createLogger, errMsg, type Logger } from "./log.js";
 import { runRedeemKeeper } from "./redeem.js";
+import { sampleOraclePoints } from "./oracle-points.js";
 import { runResolver } from "./resolver.js";
 import { runSweeper } from "./sweeper.js";
 
@@ -80,6 +81,10 @@ async function main(): Promise<void> {
     loop("redeem", cfg.redeemSeconds, stop.signal, log, () => runRedeemKeeper({ db, executor, pub: redis, log, backoff: redeemBackoff })),
     loop("sweep", cfg.sweepSeconds, stop.signal, log, () => runSweeper({ db, executor, log, backoff: sweepBackoff })),
     loop("resolver", cfg.resolverSeconds, stop.signal, log, () => runResolver({ db, executor, pub: redis, log, backoff: resolveBackoff, prices, graceMs, weather, econ, sports })),
+    loop("oraclePoints", cfg.oraclePointsSeconds, stop.signal, log, async () => {
+      const r = await sampleOraclePoints({ db, prices });
+      return { stored: r.stored, pruned: r.pruned };
+    }),
     loop("alerts", cfg.alertsSeconds, stop.signal, log, async () => {
       const closing = await notifyClosingSoon({ db, pub: redis });
       const moves = await notifyPriceMoves({ db, pub: redis });

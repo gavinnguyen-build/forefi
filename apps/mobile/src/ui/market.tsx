@@ -124,15 +124,38 @@ export interface ChartSeries {
   color: string;
   points: { t: number; c: number }[];
 }
+
+/** Path through points placed by time (x) and value (y); `step` holds each value until the next point. */
+export function timePath(points: { t: number; c: number }[], w: number, h: number, padY: number, lo: number, hi: number, t0: number, t1: number, step = false): string {
+  const span = hi - lo || 1;
+  const tspan = t1 - t0 || 1;
+  const x = (t: number) => ((t - t0) / tspan) * w;
+  const y = (v: number) => padY + (1 - (v - lo) / span) * (h - padY * 2);
+  let d = "";
+  points.forEach((p, i) => {
+    const px = x(p.t).toFixed(1);
+    const py = y(p.c).toFixed(1);
+    if (i === 0) d += `M${px} ${py}`;
+    else if (step) d += ` H${px} V${py}`;
+    else d += ` L${px} ${py}`;
+  });
+  return d;
+}
+
 /**
  * Market chart. One series → filled area + end dot (09 Market, h 120, three grid lines).
  * Several series → plain lines (10 Market · many answers, h 84, two grid lines).
+ * `timeX`: points sit at their time instead of evenly (sparse series, e.g. crew markets); `step` holds a price until it
+ * changes. `lo`/`hi` fix the value range (0–100 for chances).
  */
-export function LineChart({ series, width, height = 120, label }: { series: ChartSeries[]; width: number; height?: number; label?: string }) {
+export function LineChart({ series, width, height = 120, label, timeX, step, lo: fixedLo, hi: fixedHi }: { series: ChartSeries[]; width: number; height?: number; label?: string; timeX?: boolean; step?: boolean; lo?: number; hi?: number }) {
   const single = series.length === 1;
   const all = series.flatMap((s) => s.points.map((p) => p.c));
-  const lo = all.length ? Math.min(...all) : 0;
-  const hi = all.length ? Math.max(...all) : 100;
+  const lo = fixedLo ?? (all.length ? Math.min(...all) : 0);
+  const hi = fixedHi ?? (all.length ? Math.max(...all) : 100);
+  const ts = series.flatMap((s) => s.points.map((p) => p.t));
+  const t0 = ts.length ? Math.min(...ts) : 0;
+  const t1 = ts.length ? Math.max(...ts) : 1;
   const padY = single ? 20 : 14;
   const grid = single ? [height - 20, height / 2, 20] : [height - 22, 22];
   return (
@@ -141,13 +164,13 @@ export function LineChart({ series, width, height = 120, label }: { series: Char
       {series.map((s, i) => {
         const vals = s.points.map((p) => p.c);
         if (vals.length < 2) return null;
-        const d = linePath(vals, width, height, padY, lo, hi);
+        const d = timeX ? timePath(s.points, width, height, padY, lo, hi, t0, t1, step) : linePath(vals, width, height, padY, lo, hi);
         const lastY = padY + (1 - ((vals[vals.length - 1] ?? 0) - lo) / (hi - lo || 1)) * (height - padY * 2);
         return (
           <React.Fragment key={i}>
             {single ? <Path d={`${d} L${width} ${height} L0 ${height} Z`} fill={s.color} opacity={0.12} /> : null}
             <Path d={d} fill="none" stroke={s.color} strokeWidth={3} strokeLinejoin="round" />
-            {single ? <Circle cx={width} cy={lastY} r={5} fill={s.color} /> : null}
+            {single ? <Circle cx={width - 5} cy={lastY} r={5} fill={s.color} /> : null}
           </React.Fragment>
         );
       })}
@@ -169,7 +192,7 @@ export function TintSide({ outcome, price, onPress, h = 52, inline, style, label
         </Txt>
       ) : (
         <>
-          <Txt s={12} w="semi" c={sideText(outcome)}>
+          <Txt s={13} w="semi" c={sideText(outcome)}>
             {label}
           </Txt>
           <Txt s={17} w="semi" c={sideText(outcome)}>

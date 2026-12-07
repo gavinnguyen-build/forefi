@@ -1,13 +1,14 @@
 /** 33 Settings — design/Settings.dc.html */
 import React from "react";
-import { FlatList, Linking, Modal, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Modal, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
 import type { AdvancedInfo, Me } from "@forefi/shared-types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { usd } from "@/lib/format";
+import { dayTime, usd } from "@/lib/format";
+import { openExternal } from "@/lib/links";
 import { K, queryClient, useMe, useSetMe } from "@/lib/queries";
 import { Header, Screen, Txt, useBottomPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
@@ -15,6 +16,7 @@ import { haptic } from "@/ui/trade";
 import { C } from "@/ui/theme";
 import { COUNTRIES, countryName } from "@/features/money/countries";
 import { RetryLine, errText } from "@/features/money/parts";
+import { txRows } from "@/features/money/txRows";
 import { DEFAULT_PER_BET, DEFAULT_PER_DAY, PER_BET, PER_DAY, cycleBet, cycleDay, dollarsToMicros, presetFrom } from "@/features/start/limits";
 
 const SLIPPAGE = [100, 200, 500] as const;
@@ -321,21 +323,46 @@ export default function Settings() {
   );
 }
 
-const STEP_LABEL: Record<string, string> = { create: "Open market", buy: "Buy", sell: "Sell", liquidity: "Add to pool", resolve: "Market settled", collect: "Winnings collected", redeem: "Winnings collected" };
-
-/** Settings → Advanced → Transactions: real signatures with explorer links (the only place they appear). */
+/** Settings → Advanced → Transactions: action · amount · time; a tap opens that transaction on Solana Explorer. */
 function TxList({ orders, loading }: { orders: AdvancedInfo["orders"]; loading: boolean }) {
-  const rows = orders.flatMap((o) => o.legs.map((l, i) => ({ key: `${o.id}:${i}`, title: o.title ?? o.venue, venue: o.venue, step: STEP_LABEL[l.step] ?? l.step, sig: l.signature ?? null, url: l.explorerUrl ?? null })));
-  if (loading) return <Txt s={13} c={C.text2} style={{ paddingVertical: 11 }}>Loading…</Txt>;
-  if (!rows.length) return <Txt s={13} c={C.text2} style={{ paddingVertical: 11 }}>No transactions yet.</Txt>;
+  const rows = txRows(orders);
+  if (loading) return <Txt s={14} c={C.text2} style={{ paddingVertical: 11 }}>Loading…</Txt>;
+  if (!rows.length) return <Txt s={14} c={C.text2} style={{ paddingVertical: 11 }}>No transactions yet.</Txt>;
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 6 }}>
-      {rows.slice(0, 30).map((r) => (
-        <Pressable key={r.key} accessibilityRole={r.url ? "link" : undefined} accessibilityLabel={`${r.step} ${r.title}`} disabled={!r.url} onPress={() => r.url && void Linking.openURL(r.url)} style={({ pressed }) => ({ paddingVertical: 9, gap: 2, opacity: pressed ? 0.7 : 1 })}>
-          <Txt s={14} w="semi" numberOfLines={1}>{`${r.step} · ${r.title}`}</Txt>
-          <Txt s={12} c={r.url ? C.purpleText : C.muted} numberOfLines={1} selectable>
-            {r.sig ? `${r.venue} · ${r.sig.slice(0, 10)}…${r.sig.slice(-6)}${r.url ? " · Explorer ↗" : ""}` : `${r.venue} · no transaction`}
-          </Txt>
+    <View style={{ borderBottomWidth: 1, borderBottomColor: C.line }}>
+      {rows.slice(0, 30).map((r, i, all) => (
+        <Pressable
+          key={r.key}
+          accessibilityRole={r.url ? "link" : "text"}
+          accessibilityLabel={[r.action, r.usd ? usd(r.usd) : null, r.at ? dayTime(r.at) : null, r.title, r.demo ? "Demo trade" : null].filter(Boolean).join(", ")}
+          disabled={!r.url}
+          onPress={() => void openExternal(r.url)}
+          style={({ pressed }) => [{ minHeight: 56, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.7 : 1 }, i < all.length - 1 ? { borderBottomWidth: 1, borderBottomColor: C.line } : null]}
+        >
+          <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+              <Txt s={15} w="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {r.action}
+              </Txt>
+              {r.usd ? (
+                <Txt s={15} w="semi" c={C.text2}>
+                  {usd(r.usd)}
+                </Txt>
+              ) : null}
+            </View>
+            <Txt s={13} c={C.muted} numberOfLines={1}>
+              {[r.at ? dayTime(r.at) : null, r.title].filter(Boolean).join(" · ")}
+            </Txt>
+          </View>
+          {r.demo ? (
+            <View style={{ paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: C.cardHi }}>
+              <Txt s={12} w="semi" c={C.muted}>
+                Demo trade
+              </Txt>
+            </View>
+          ) : r.url ? (
+            <Icon name="chevron" size={16} color={C.muted} />
+          ) : null}
         </Pressable>
       ))}
     </View>

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ... import schemas as s
 from ...settings import Settings
@@ -43,6 +44,16 @@ def _utc(dt: datetime) -> datetime:
 
 def short_day(d: date) -> str:
     return f"{MONTHS[d.month - 1][:3]} {d.day}"
+
+
+def local_day(dt: datetime, tz: str | None) -> date:
+    """The calendar day of `dt` in the user's zone (IANA name); UTC when missing or unknown."""
+    if tz:
+        try:
+            return _utc(dt).astimezone(ZoneInfo(tz)).date()
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return _utc(dt).date()
 
 
 def long_day(d: date) -> str:
@@ -85,7 +96,8 @@ def price_min_lead(st: Settings) -> timedelta:
 
 
 # ───────────── per kind ─────────────
-async def _price(sb: s.SettledByFeed, http: DataHttp, st: Settings, now: datetime) -> Derived:
+async def _price(sb: s.SettledByFeed, http: DataHttp, st: Settings, now: datetime,
+                 tz: str | None = None) -> Derived:
     f = prices.find(sb.symbol, devnet_onchain=st.pyth_devnet_onchain)
     if f is None:
         raise Invalid("Pick a price from the list.")
@@ -113,7 +125,7 @@ async def _price(sb: s.SettledByFeed, http: DataHttp, st: Settings, now: datetim
     who = f.symbol if f.group == "fx" else f.name
     stops, result_by = at, at + timedelta(minutes=5)
     op_word = "above" if sb.op == ">" else "below"
-    question = f"{who} {op_word} {money} on {short_day(at.date())}?"
+    question = f"{who} {op_word} {money} on {short_day(local_day(at, tz))}?"
     yes_if = (
         f"Resolves YES if the Pyth {f.pyth_symbol} price published for {long_time(at)} is strictly {op_word} {money}. "
         f"Equal or {'below' if sb.op == '>' else 'above'} resolves NO. Source: Pyth Network price feed {f.pyth_symbol} "
@@ -266,11 +278,12 @@ async def _sports(sb: s.SettledBySports, client: SportsClient, st: Settings, now
 
 
 async def derive(sb: s.SettledByFeed | s.SettledByWeather | s.SettledByEcon | s.SettledBySports, *, http: DataHttp,
-                 sports: SportsClient, st: Settings, now: datetime | None = None) -> Derived:
-    """Raises `Invalid` with a user-facing reason."""
+                 sports: SportsClient, st: Settings, now: datetime | None = None, tz: str | None = None) -> Derived:
+    """Raises `Invalid` with a user-facing reason. `tz` (the device's IANA zone) only words the suggested question
+    of a price market in the user's calendar day; the rule text stays in UTC."""
     now = now or datetime.now(UTC)
     if isinstance(sb, s.SettledByFeed):
-        return await _price(sb, http, st, now)
+        return await _price(sb, http, st, now, tz)
     if isinstance(sb, s.SettledByWeather):
         return _weather(sb, st, now)
     if isinstance(sb, s.SettledByEcon):

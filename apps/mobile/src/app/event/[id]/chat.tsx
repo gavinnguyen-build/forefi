@@ -33,7 +33,7 @@ function Message({ c }: { c: Comment }) {
           </Txt>
           {c.stake ? (
             <View style={{ paddingVertical: 2, paddingHorizontal: 6, borderRadius: 6, backgroundColor: sideTint(c.stake.outcome) }}>
-              <Txt s={11} w="bold" c={sideText(c.stake.outcome)}>
+              <Txt s={12} w="bold" c={sideText(c.stake.outcome)}>
                 {YN(c.stake.outcome)} {usd(c.stake.usd, { trimZero: true })}
               </Txt>
             </View>

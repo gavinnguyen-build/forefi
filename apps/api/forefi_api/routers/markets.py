@@ -53,6 +53,12 @@ async def event_chart(ctx: CtxDep, viewer: OptionalUserId, event_id: UUID,
     return await markets.event_chart(ctx, str(event_id), viewer, range)
 
 
+@router.get("/events/{event_id}/underlying", response_model=s.UnderlyingChart | None)
+async def event_underlying(ctx: CtxDep, viewer: OptionalUserId, event_id: UUID,
+                           range: Annotated[s.ChartRange, Query()] = "1D") -> s.UnderlyingChart | None:  # noqa: A002
+    return await markets.event_underlying(ctx, str(event_id), viewer, range)
+
+
 @router.get("/events/{event_id}/comments", response_model=list[s.Comment])
 async def list_comments(ctx: CtxDep, viewer: OptionalUserId, event_id: UUID) -> list[s.Comment]:
     await markets.get_event_row(ctx.db, str(event_id), viewer)

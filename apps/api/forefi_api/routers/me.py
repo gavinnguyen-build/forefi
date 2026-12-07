@@ -95,9 +95,11 @@ async def withdraw_creator_earnings(ctx: CtxDep, user_id: UserId, body: s.Creato
 
 @router.get("/me/wallet", response_model=s.WalletView)
 async def my_wallet(ctx: CtxDep, user_id: UserId) -> s.WalletView:
+    address = await ctx.db.fetchval("select address from wallets where user_id = $1::uuid", user_id)
     return s.WalletView(
         balance=await portfolio.balance(ctx, user_id),
         history=await portfolio.activity(ctx.db, user_id, trades=True, money=True, opened=False),
+        explorer_url=portfolio.account_explorer_url(address, ctx.settings.pm_amm_cluster) if address else None,
     )
 
 

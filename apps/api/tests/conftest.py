@@ -26,6 +26,7 @@ MIGRATIONS = [
     REPO_ROOT / "infra" / "supabase" / "migrations" / "0004_forefi_crew.sql",
     REPO_ROOT / "infra" / "supabase" / "migrations" / "0005_creator_payouts.sql",
     REPO_ROOT / "infra" / "supabase" / "migrations" / "0006_crew_data_markets.sql",
+    REPO_ROOT / "infra" / "supabase" / "migrations" / "0007_oracle_points.sql",
 ]
 FIXTURES = REPO_ROOT / "apps" / "api" / "tests" / "fixtures"
 KEEPER_FIXTURES = REPO_ROOT / "services" / "keepers" / "test" / "fixtures"

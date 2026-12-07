@@ -9,6 +9,11 @@ import { Btn, Header, Screen, Txt, useBottomPad } from "@/ui/kit";
 import { C } from "@/ui/theme";
 import { RetryLine } from "@/features/money/parts";
 import { activityTitle } from "@/features/social/parts";
+import { openExternal } from "@/lib/links";
+import { Icon } from "@/ui/icons";
+
+/** The wallet shows the latest rows; the rest is one tap away ("See all activity"). */
+const HISTORY_ROWS = 8;
 
 /** "Won · BTC above $120k", "Added · Apple Pay", "Creator fees", "Withdrew to wallet" (the API sends the name only). */
 function historyTitle(row: WalletHistoryRow): string {
@@ -26,7 +31,7 @@ function HistoryRow({ row, last }: { row: WalletHistoryRow; last: boolean }) {
         <Txt s={15} w="semi" numberOfLines={1}>
           {historyTitle(row)}
         </Txt>
-        <Txt s={12} c={C.muted}>
+        <Txt s={13} c={C.muted}>
           {relDay(row.at)}
         </Txt>
       </View>
@@ -118,9 +123,22 @@ export default function Wallet() {
           <RetryLine text="Couldn't load your wallet." onRetry={() => void wallet.refetch()} />
         ) : data && data.history.length > 0 ? (
           <View>
-            {data.history.map((row, i) => (
-              <HistoryRow key={row.id} row={row} last={i === data.history.length - 1} />
+            {data.history.slice(0, HISTORY_ROWS).map((row, i, rows) => (
+              <HistoryRow key={row.id} row={row} last={i === rows.length - 1} />
             ))}
+            {data.explorerUrl ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="See all activity"
+                onPress={() => void openExternal(data.explorerUrl)}
+                style={({ pressed }) => ({ marginTop: 8, minHeight: 48, borderRadius: 14, backgroundColor: C.card, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed ? 0.8 : 1 })}
+              >
+                <Txt s={15} w="semi" c={C.purpleText}>
+                  See all activity
+                </Txt>
+                <Icon name="chevron" size={16} color={C.purpleText} />
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           <Txt s={14} c={C.muted}>

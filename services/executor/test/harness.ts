@@ -274,7 +274,12 @@ export class MockVenue implements VenueAdapter {
   async getEvent(): Promise<NormalizedEvent | null> {
     return null;
   }
-  async *streamPrices(): AsyncIterable<PriceUpdate> {}
+  /** What one price poll answers (streamPrices yields it once per market, then ends). Null → nothing. */
+  live: { yes: bigint; no: bigint } | null = null;
+  async *streamPrices(markets: MarketRef[] = []): AsyncIterable<PriceUpdate> {
+    if (!this.live) return;
+    for (const m of markets) yield { venue: this.id, venueMarketId: m.venueMarketId, yesPrice: this.live.yes, noPrice: this.live.no, ts: Date.now() };
+  }
   async getPriceHistory(): Promise<PricePoint[]> {
     return this.history;
   }

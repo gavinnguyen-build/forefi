@@ -252,6 +252,18 @@ def explorer_url(signature: str, venue: str, pm_amm_cluster: str) -> str:
     return f"https://explorer.solana.com/tx/{signature}" + ("?cluster=devnet" if devnet else "")
 
 
+def account_explorer_url(address: str, cluster: str) -> str:
+    """The user's wallet on Solana Explorer; devnet when crew markets (pm-AMM) run there (the demo wallet does too)."""
+    devnet = cluster.strip().lower() == "devnet"
+    return f"https://explorer.solana.com/address/{address}" + ("?cluster=devnet" if devnet else "")
+
+
+def _action(side: str | None, outcome: str | None) -> str | None:
+    if side not in ("buy", "sell") or outcome not in ("yes", "no"):
+        return None
+    return f"{'Buy' if side == 'buy' else 'Sell'} {outcome.upper()}"
+
+
 async def advanced(db: Pool, user_id: str, pm_amm_cluster: str = "mainnet") -> s.AdvancedInfo:
     """Settings → Advanced only: the one place technical details may appear."""
     address = await db.fetchval("select address from wallets where user_id = $1::uuid", user_id)
@@ -260,26 +272,33 @@ async def advanced(db: Pool, user_id: str, pm_amm_cluster: str = "mainnet") -> s
            where user_id = $1::uuid and revoked_at is null and expires_at > now()
            order by created_at desc limit 1""", user_id)
     rows = await db.fetch(
-        """select o.id, o.venue_id, o.legs, o.created_at, coalesce(e.title, m.title) as title
+        """select o.id, o.venue_id, o.legs, o.created_at, o.side, o.outcome, o.usd_micros,
+                  coalesce(e.title, m.title) as title
              from orders o left join markets m on m.id = o.market_id left join events e on e.id = m.event_id
             where o.user_id = $1::uuid order by o.created_at desc limit 20""", user_id)
     result: list[tuple[datetime, s.AdvancedOrder]] = []
     for r in rows:
         legs: list[s.AdvancedLeg] = []
         raw: Any = r["legs"]
+        simulated = 0
         for leg in raw if isinstance(raw, list) else []:
             if isinstance(leg, dict):
                 sig = leg.get("signature")
                 step = str(leg.get("step") or "step")
                 if leg.get("paper"):
                     step = "Demo trade (paper, live price, no transaction)"
+                    simulated += 1
                 elif leg.get("demo"):
                     step = "Demo trade (no transaction)"
+                    simulated += 1
                 legs.append(s.AdvancedLeg(step=step, signature=str(sig) if sig else None,
                                           explorer_url=explorer_url(str(sig), r["venue_id"], pm_amm_cluster)
                                           if sig else None))
-        result.append((r["created_at"], s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs,
-                                                        title=r["title"])))
+        demo = bool(legs) and simulated == len(legs) and not any(leg.signature for leg in legs)
+        result.append((r["created_at"], s.AdvancedOrder(
+            id=str(r["id"]), venue=r["venue_id"], legs=legs, title=r["title"],
+            action="Open market" if any(leg.step == "create" for leg in legs) else _action(r["side"], r["outcome"]),
+            usd=int(r["usd_micros"]), at=r["created_at"], demo=demo)))
     # Settled markets the user held: the settle transaction (Forefi's market authority) and the automatic collect.
     settled = await db.fetch(
         """select st.id, st.created_at, st.redeem_tx, m.venue_id, coalesce(e.title, m.title) as title,
@@ -296,7 +315,9 @@ async def advanced(db: Pool, user_id: str, pm_amm_cluster: str = "mainnet") -> s
         seen_sigs.update(leg.signature for leg in legs if leg.signature)
         if not legs:
             continue
-        result.append((r["created_at"], s.AdvancedOrder(id=str(r["id"]), venue=r["venue_id"], legs=legs,
-                                                        title=r["title"])))
+        result.append((r["created_at"], s.AdvancedOrder(
+            id=str(r["id"]), venue=r["venue_id"], legs=legs, title=r["title"],
+            action="Settle" if any(leg.step == "resolve" for leg in legs) else "Collect",
+            usd=None, at=r["created_at"], demo=False)))
     result.sort(key=lambda x: x[0], reverse=True)
     return s.AdvancedInfo(address=address or "", one_tap_signer_id=signer, orders=[o for _, o in result])

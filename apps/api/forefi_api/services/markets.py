@@ -6,7 +6,10 @@ import base64
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
+
+from pydantic import TypeAdapter, ValidationError
 
 from .. import mapping
 from .. import schemas as s
@@ -14,6 +17,7 @@ from ..context import Ctx
 from ..db import Pool
 from ..errors import ApiError, invalid, not_found
 from ..settings import BASE58_KEY, get_settings
+from .crew_data import prices as crew_prices
 
 EVENT_COLS = (
     "e.id, e.venue_id, e.title, e.category, e.image_url, e.rules, e.resolution_source, e.close_time, e.status, "
@@ -365,7 +369,22 @@ def crew_info_from_row(r: Any, viewer_id: str | None, now: datetime | None = Non
         can_resolve=is_creator and phase == "awaiting_result" and r["resolution_mode"] != "oracle",
         can_dispute=(viewer_id is not None and not is_creator and phase == "proposed"
                      and deadline is not None and now < deadline),
+        settled_by_data=_settled_by_data(detail),
     )
+
+
+_SETTLED_BY = TypeAdapter(s.CrewSettledBy)
+
+
+def _settled_by_data(detail: dict[str, Any]) -> Any:
+    """The stored data spec (D6) as the API type; None for legacy link markets or a row that doesn't parse."""
+    raw = detail.get("settledBy")
+    if not isinstance(raw, dict) or raw.get("kind") not in ("price_feed", "weather", "econ", "sports"):
+        return None
+    try:
+        return _SETTLED_BY.validate_python(raw)
+    except ValidationError:
+        return None
 
 
 async def crew_row_for_market(db: Pool, market_id: str) -> Any:
@@ -537,3 +556,55 @@ async def event_chart(ctx: Ctx, event_id: str, viewer_id: str | None, range_: s.
     if series and len(series[0].points) >= 2:
         change = round(series[0].points[-1].c - series[0].points[0].c)
     return s.Chart(range=range_, series=series, change_pct=change)
+
+
+# ───────────── underlying price (crew price markets) ─────────────
+UNDERLYING_MAX_POINTS = 500
+# Pyth answers "price at t" with an update within 60 s of t (docs/venues/pyth.md): nothing later belongs to the market.
+UNDERLYING_READ_WINDOW = timedelta(seconds=60)
+
+
+def oracle_price_str(price: int, expo: int) -> str:
+    """Pyth integer price × 10^expo as an exact decimal string ('5954000000', -8 → '59.54'). No floats."""
+    t = format(Decimal(price).scaleb(expo), "f")
+    if "." in t:
+        t = t.rstrip("0").rstrip(".")
+    return "0" if t in ("", "-0") else t
+
+
+def _downsample(rows: list[Any], cap: int) -> list[Any]:
+    if len(rows) <= cap:
+        return rows
+    step = (len(rows) - 1) / (cap - 1)
+    return [rows[round(i * step)] for i in range(cap)]
+
+
+async def event_underlying(ctx: Ctx, event_id: str, viewer_id: str | None,
+                           range_: s.ChartRange) -> s.UnderlyingChart | None:
+    """The price a crew price market settles on, as the keepers sampled it (oracle_points); None for other markets."""
+    await get_event_row(ctx.db, event_id, viewer_id)  # visibility
+    row = await ctx.db.fetchrow(
+        """select pm.resolution_detail->'settledBy' as sb, m.close_time
+             from pm_amm_markets pm join markets m on m.id = pm.market_id
+            where m.event_id = $1::uuid order by m.sort_order, m.created_at limit 1""", event_id)
+    if row is None:
+        return None
+    sb = _settled_by_data({"settledBy": row["sb"]})
+    if not isinstance(sb, s.SettledByFeed):
+        return None
+    feed = crew_prices.find(sb.symbol)
+    feed_id = (sb.feed_id or (feed.feed_id if feed else "")).removeprefix("0x").lower()
+    at = sb.at or row["close_time"]
+    if not feed_id or at is None:
+        return None
+    since = datetime.now(UTC) - _RANGE_DELTA[range_] if range_ in _RANGE_DELTA else datetime(1970, 1, 1, tzinfo=UTC)
+    # Only what led up to the read: the feed keeps being sampled for other markets after this one's time.
+    until = at + UNDERLYING_READ_WINDOW
+    rows = await ctx.db.fetch(
+        """select ts, price, expo from (
+             select ts, price, expo from oracle_points where feed_id = $1 and ts >= $2 and ts <= $3
+             order by ts desc limit 5000) t order by ts""", feed_id, since, until)
+    points = [s.UnderlyingPoint(t=int(r["ts"].timestamp() * 1000), p=oracle_price_str(int(r["price"]), int(r["expo"])))
+              for r in _downsample(list(rows), UNDERLYING_MAX_POINTS)]
+    return s.UnderlyingChart(symbol=feed.symbol if feed else sb.symbol, name=feed.name if feed else sb.symbol,
+                             unit=feed.unit if feed else "$", op=sb.op, level=sb.value, at=at, points=points)

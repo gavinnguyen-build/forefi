@@ -47,7 +47,7 @@ export function RoundCard({ event, compact }: { event: EventCard; compact?: bool
           <Txt s={15} w="semi" numberOfLines={1}>
             {name}
           </Txt>
-          <Txt s={12} c={C.muted} numberOfLines={1}>
+          <Txt s={13} c={C.muted} numberOfLines={1}>
             {event.title}
           </Txt>
         </View>

@@ -102,28 +102,32 @@ function Words({ n }: { n: Notification }) {
 function Row({ n, last }: { n: Notification; last: boolean }) {
   const copy = (n.action === "copy" || n.kind === "follow_trade") && n.marketId && n.outcome ? { marketId: n.marketId, outcome: n.outcome } : null;
   const view = !copy && (n.action === "view" || n.kind === "challenge") && (n.eventId || n.user);
+  // The Copy button sits next to the row's pressable, not inside it (a button can't hold another button on web).
   return (
-    <Pressable accessibilityRole="button" onPress={() => open(n)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 }, last ? null : hair]}>
-      <Lead n={n} />
-      <Words n={n} />
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: 12 }, last ? null : hair]}>
+      <Pressable accessibilityRole="button" onPress={() => open(n)} style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}>
+        <Lead n={n} />
+        <Words n={n} />
+        {copy ? null : view ? (
+          <View style={{ height: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: C.cardHi, alignItems: "center", justifyContent: "center" }}>
+            <Txt s={14} w="semi">
+              View
+            </Txt>
+          </View>
+        ) : (
+          <Txt s={13} c={C.muted}>
+            {ago(n.at)}
+          </Txt>
+        )}
+      </Pressable>
       {copy ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Copy ${YN(copy.outcome)}`} hitSlop={{ top: 5, bottom: 5 }} onPress={() => toTrade(copy.marketId, copy.outcome, n.user?.id, n.eventId ?? undefined)} style={({ pressed }) => ({ height: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: C.purple, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-          <Txt s={13} w="semi" c={C.white}>
+          <Txt s={14} w="semi" c={C.white}>
             Copy
           </Txt>
         </Pressable>
-      ) : view ? (
-        <View style={{ height: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: C.cardHi, alignItems: "center", justifyContent: "center" }}>
-          <Txt s={13} w="semi">
-            View
-          </Txt>
-        </View>
-      ) : (
-        <Txt s={12} c={C.muted}>
-          {ago(n.at)}
-        </Txt>
-      )}
-    </Pressable>
+      ) : null}
+    </View>
   );
 }
 

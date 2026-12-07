@@ -13,6 +13,7 @@ import type { BalanceService } from "./balance.js";
 import { type Chain, type Chains, chainForVenue, PreflightError } from "./chain.js";
 import type { Timing } from "./config.js";
 import type { DemoBook } from "./demo.js";
+import { recordFillPrice } from "./crew-price.js";
 import { crewLegs, crewOrderFailed, crewOrderFilled, liquidityOrderFilled, rebuildCrewCreate } from "./crew-core.js";
 import {
   applyFillToPosition,
@@ -677,7 +678,19 @@ export class OrderMachine {
       );
     });
     await this.afterMoney(row);
+    if (o.venue_id === "pm_amm" && o.quote.kind === "trade" && dShares > 0n) await this.recordCrewPrice(o);
     return row;
+  }
+
+  /** pm-AMM trade filled: store the pool's new price as a chart point now (crew-price.ts). Never fails the order. */
+  private async recordCrewPrice(o: OrderRow): Promise<void> {
+    try {
+      const market = await getMarket(this.d.pool, o.quote.venueMarketDbId);
+      const adapter = this.d.adapters.pm_amm;
+      if (market && adapter) await recordFillPrice(this.d.pool, adapter, market);
+    } catch (err) {
+      console.warn(`[executor] crew price point ${o.market_id}:`, err instanceof Error ? err.message : err);
+    }
   }
 
   // ───────────── PARTIAL / FILLED ─────────────

@@ -5,9 +5,11 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import type { UserLite } from "@forefi/shared-types";
 import { useSearch, useSharps } from "@/lib/queries";
 import { C, F } from "@/ui/theme";
-import { Avatar, Btn, Chip, RoundBtn, SkeletonRow, Txt, goBack, hair, useTopPad } from "@/ui/kit";
+import { Avatar, Btn, RoundBtn, SkeletonRow, Txt, goBack, hair, useTopPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { Sheet } from "@/ui/trade";
+import { localZone } from "./draft";
+import { ceilTo, dayName, days, earliest, hhmm, leadLine, monthDay, presetSub, presets, startOfDay, summary, withDay, withTime } from "./when";
 
 /** "Open a market" + "n/3" + the three 4px progress segments. */
 export function StepHeader({ step, close, onBack }: { step: 1 | 2 | 3; close?: boolean; onBack?: () => void }) {
@@ -79,79 +81,144 @@ function SheetModal({ visible, onClose, children }: { visible: boolean; onClose:
   );
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const DAY_MS = 86_400_000;
-const p2 = (n: number) => String(n).padStart(2, "0");
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-
-/** Day chips + a half-hour stepper, in the device's time zone. */
-export function WhenSheet({ visible, title, value, min, soonMinutes, onClose, onPick }: { visible: boolean; title: string; value: string | null; min?: string | null; soonMinutes?: number; onClose: () => void; onPick: (iso: string) => void }) {
-  const initial = React.useCallback(() => {
-    if (value) return new Date(value);
-    const base = min ? new Date(new Date(min).getTime() + DAY_MS) : new Date(Date.now() + DAY_MS);
-    base.setMinutes(0, 0, 0);
-    return base;
-  }, [value, min]);
-  const [at, setAt] = React.useState<Date>(initial);
-  React.useEffect(() => {
-    if (visible) setAt(initial());
-  }, [visible, initial]);
-
-  const today = startOfDay(new Date());
-  const days = React.useMemo(() => Array.from({ length: 90 }, (_, i) => new Date(today + i * DAY_MS)), [today]);
-  const dayLabel = (d: Date, i: number) => (i === 0 ? "Today" : i === 1 ? "Tomorrow" : `${MONTHS[d.getMonth()]} ${d.getDate()}`);
-  const setDay = (d: Date) => setAt(new Date(d.getFullYear(), d.getMonth(), d.getDate(), at.getHours(), at.getMinutes()));
-  const step = (mins: number) => setAt(new Date(at.getTime() + mins * 60_000));
-  const floor = Math.max(Date.now(), min ? new Date(min).getTime() : 0);
-  const ok = at.getTime() > floor;
-  // Demo mode only: the server allows a read time a few minutes out (minLeadMinutes < 60).
-  const soon = soonMinutes !== undefined && soonMinutes < 60 ? [soonMinutes + 1, soonMinutes + 5] : [];
-  const inMinutes = (m: number) => {
-    const t = new Date(Date.now() + m * 60_000);
-    t.setSeconds(0, 0);
-    t.setMinutes(t.getMinutes() + 1);
-    return t;
-  };
-
+/** A big tappable card: label + its exact time (presets of the "Price at" sheet). */
+function PresetCard({ label, sub, on, onPress, wide }: { label: string; sub?: string; on: boolean; onPress: () => void; wide?: boolean }) {
   return (
-    <SheetModal visible={visible} onClose={onClose}>
-      <Txt w="display" s={22}>
-        {title}
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={sub ? `${label}, ${sub}` : label}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={({ pressed }) => ({ width: wide ? "100%" : "48.5%", minHeight: 62, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, justifyContent: "center", gap: 2, backgroundColor: on ? C.purple : C.cardHi, opacity: pressed ? 0.8 : 1 })}
+    >
+      <Txt s={16} w="semi" c={on ? C.white : C.text} numberOfLines={1}>
+        {label}
       </Txt>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
-        {days.map((d, i) => (
-          <Chip key={i} label={dayLabel(d, i)} selected={startOfDay(at) === d.getTime()} onPress={() => setDay(d)} h={44} style={{ flex: 0, paddingHorizontal: 14 }} />
-        ))}
-      </ScrollView>
-      {soon.length ? (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {soon.map((m) => (
-            <Chip key={m} label={`In ${m} min`} selected={false} onPress={() => setAt(inMinutes(m))} h={44} style={{ flex: 1 }} />
-          ))}
-        </View>
-      ) : null}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.night, borderRadius: 16, padding: 10 }}>
-        <RoundBtn label="Earlier" bg={C.cardHi} onPress={() => step(-30)}>
-          <Txt w="display" s={22}>
-            −
-          </Txt>
-        </RoundBtn>
-        <Txt w="display" s={32}>{`${p2(at.getHours())}:${p2(at.getMinutes())}`}</Txt>
-        <RoundBtn label="Later" bg={C.cardHi} onPress={() => step(30)}>
-          <Txt w="display" s={22}>
-            +
-          </Txt>
-        </RoundBtn>
-      </View>
-      {!ok ? (
-        <Txt s={13} c={C.noText} center>
-          {min ? "Pick a time after trading stops." : "Pick a time in the future."}
+      {sub ? (
+        <Txt s={13} c={on ? C.white : C.muted} numberOfLines={1}>
+          {sub}
         </Txt>
       ) : null}
-      <Btn label="Done" h={58} r={18} fs={17} bold disabled={!ok} onPress={() => (onPick(at.toISOString()), onClose())} />
+    </Pressable>
+  );
+}
+
+const CLOCK = [
+  [9, 0],
+  [12, 0],
+  [18, 0],
+  [21, 0],
+] as const;
+
+/**
+ * "Price at": a few big presets, or a day + time of your own. Device time zone; the summary says when, in words.
+ * `leadMinutes` is the server's floor (`minLeadMinutes`: under 60 only in demo mode).
+ */
+export function WhenSheet(props: { visible: boolean; title: string; value: string | null; min?: string | null; leadMinutes?: number; onClose: () => void; onPick: (iso: string) => void }) {
+  // The body mounts each time the sheet opens, so it starts from the current time and the picked value.
+  return (
+    <SheetModal visible={props.visible} onClose={props.onClose}>
+      {props.visible ? <WhenBody {...props} /> : null}
     </SheetModal>
   );
 }
+
+function WhenBody({ title, value, min, leadMinutes = 60, onClose, onPick }: { title: string; value: string | null; min?: string | null; leadMinutes?: number; onClose: () => void; onPick: (iso: string) => void }) {
+  const [now] = React.useState(() => new Date());
+  const minDate = React.useMemo(() => (min ? new Date(min) : null), [min]);
+  const list = React.useMemo(() => presets(now, leadMinutes, minDate), [now, leadMinutes, minDate]);
+  const [at, setAt] = React.useState<Date | null>(() => (value ? new Date(value) : null));
+  // A preset key, "custom", or null (nothing picked yet).
+  const [mode, setMode] = React.useState<string | null>(() => (value ? "custom" : null));
+
+  const floor = earliest(now, leadMinutes, minDate);
+  const custom = mode === "custom";
+  const shown = at ?? (custom ? ceilTo(floor + 30 * 60_000, 30) : null);
+  const ok = !!shown && shown.getTime() >= floor;
+  const sum = shown ? summary(shown, now) : null;
+  const dayList = React.useMemo(() => days(now, 30), [now]);
+
+  const openCustom = () => {
+    setMode("custom");
+    if (!at) setAt(ceilTo(floor + 30 * 60_000, 30));
+  };
+  const step = (mins: number) => shown && setAt(new Date(shown.getTime() + mins * 60_000));
+  const zone = localZone();
+
+  return (
+    <>
+      <Txt w="display" s={24}>
+        {title}
+      </Txt>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
+        {list.map((p) => (
+          <PresetCard key={p.key} label={p.label} sub={presetSub(p.at, now)} on={mode === p.key} onPress={() => (setMode(p.key), setAt(p.at))} />
+        ))}
+        <PresetCard wide label="Pick a day and time" on={custom} onPress={openCustom} />
+      </View>
+
+      {custom && shown ? (
+        <View style={{ gap: 12 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ marginHorizontal: -20, flexGrow: 0 }}>
+            {dayList.map((d) => {
+              const on = startOfDay(shown).getTime() === d.getTime();
+              const name = dayName(d, now);
+              return (
+                <Pressable key={d.getTime()} accessibilityRole="button" accessibilityLabel={`${name}, ${monthDay(d)}`} accessibilityState={{ selected: on }} onPress={() => setAt(withDay(shown, d))} style={({ pressed }) => ({ minWidth: 72, height: 58, paddingHorizontal: 12, borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: on ? C.purple : C.cardHi, opacity: pressed ? 0.8 : 1 })}>
+                  <Txt s={15} w="semi" c={on ? C.white : C.text} numberOfLines={1}>
+                    {name}
+                  </Txt>
+                  <Txt s={13} c={on ? C.white : C.muted} numberOfLines={1}>
+                    {monthDay(d)}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: C.night, borderRadius: 16, padding: 10 }}>
+            <RoundBtn label="15 minutes earlier" bg={C.cardHi} onPress={() => step(-15)}>
+              <Txt w="display" s={24}>
+                −
+              </Txt>
+            </RoundBtn>
+            <Txt w="display" s={34} accessibilityLabel={`Time ${hhmm(shown)}`}>
+              {hhmm(shown)}
+            </Txt>
+            <RoundBtn label="15 minutes later" bg={C.cardHi} onPress={() => step(15)}>
+              <Txt w="display" s={24}>
+                +
+              </Txt>
+            </RoundBtn>
+          </View>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {CLOCK.map(([h, m]) => {
+              const on = shown.getHours() === h && shown.getMinutes() === m;
+              return (
+                <Pressable key={h} accessibilityRole="button" accessibilityLabel={`At ${p2(h)}:${p2(m)}`} accessibilityState={{ selected: on }} onPress={() => setAt(withTime(shown, h, m))} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: on ? C.purple : C.cardHi, opacity: pressed ? 0.8 : 1 })}>
+                  <Txt s={15} w="semi" c={on ? C.white : C.text}>{`${p2(h)}:${p2(m)}`}</Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {sum ? (
+        <View accessibilityLiveRegion="polite" style={{ backgroundColor: C.night, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, gap: 3 }}>
+          <Txt s={18} w="semi" c={ok ? C.text : C.noText}>
+            {sum.main}
+          </Txt>
+          <Txt s={13} c={ok ? C.muted : C.noText}>
+            {ok ? `${sum.sub} · ${zone}` : minDate ? "Pick a time after trading stops." : leadLine(leadMinutes)}
+          </Txt>
+        </View>
+      ) : null}
+      <Btn label="Done" h={58} r={18} fs={17} bold disabled={!ok} onPress={() => shown && (onPick(shown.toISOString()), onClose())} />
+    </>
+  );
+}
+
+const p2 = (n: number) => String(n).padStart(2, "0");
 
 /** People picker for "Challenge friends": sharps by default, search results once typing. */
 export function PeopleSheet({ visible, picked, onToggle, onClose }: { visible: boolean; picked: UserLite[]; onToggle: (u: UserLite) => void; onClose: () => void }) {
@@ -198,7 +265,7 @@ export function PeopleSheet({ visible, picked, onToggle, onClose }: { visible: b
                     {u.handle}
                   </Txt>
                   {u.blurb ? (
-                    <Txt s={12} c={C.muted} numberOfLines={1}>
+                    <Txt s={13} c={C.muted} numberOfLines={1}>
                       {u.blurb}
                     </Txt>
                   ) : null}

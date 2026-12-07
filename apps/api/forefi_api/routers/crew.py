@@ -98,4 +98,4 @@ async def data_fixtures(ctx: CtxDep, user_id: UserId, q: str = "") -> s.FixtureC
 
 @router.post("/data/preview", response_model=s.DataPreview)
 async def data_preview(ctx: CtxDep, user_id: UserId, body: s.DataPreviewReq) -> s.DataPreview:
-    return await crew.preview(ctx, body.settled_by)
+    return await crew.preview(ctx, body.settled_by, body.tz)

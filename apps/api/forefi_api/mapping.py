@@ -458,6 +458,7 @@ def quote_from_executor(d: Mapping[str, Any]) -> s.Quote:
         expires_at=d["expiresAt"],
         eta_seconds=int(pick("etaSeconds") or 0),
         breakdown=[s.BreakdownLine(label=str(b["label"]), amount=b["amount"]) for b in (d.get("breakdown") or [])],
+        demo=True if d.get("demo") is True else None,
     )
 
 

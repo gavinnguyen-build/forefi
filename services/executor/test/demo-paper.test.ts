@@ -6,6 +6,7 @@
 import type { QuoteRequest, VenueQuote } from "@forefi/shared-types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPosition } from "../src/db.js";
+import { quoteToWire } from "../src/quote.js";
 import type { DemoConfig } from "../src/demo.js";
 import { addMarket, addUser, createTestDb, createWorld, eventStates, MockVenue, type TestDb, type World } from "./harness.js";
 
@@ -51,6 +52,7 @@ describe("paper trades on real markets", () => {
     // The real quote path, asked without a wallet (fee estimated by the venue).
     expect(jupiter.wallets.at(-1)).toBeUndefined();
     expect(q.row.payload).toMatchObject({ demo: true, paper: true });
+    expect(quoteToWire(q).demo).toBe(true); // the app's "Demo" tag on Buy / Sell
     expect(q.row.fee_micros).toBe(100_000n); // the venue's fee is in the price, exactly as quoted
     const quotedShares = q.row.shares;
 

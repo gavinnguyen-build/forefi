@@ -54,7 +54,7 @@ export default function CreateData() {
             {error}
           </Txt>
         ) : (
-          <Txt s={12} c={C.muted} center>
+          <Txt s={13} c={C.muted} center>
             Settles itself from this data. No data means NO.
           </Txt>
         )}

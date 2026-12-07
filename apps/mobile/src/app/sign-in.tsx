@@ -46,7 +46,7 @@ export default function SignIn() {
           <Btn label="Continue with Google" kind="ghost" loading={busy === "google"} disabled={busy !== null} left={<GoogleG size={18} />} onPress={() => void go("google")} />
           <Btn label="Use email instead" kind="text" h={48} r={16} fs={15} fg={C.text2} disabled={busy !== null} onPress={() => router.push("/email" as never)} />
         </View>
-        <Txt s={12} c={C.muted}>
+        <Txt s={13} c={C.muted}>
           18+ only · Terms · Privacy
         </Txt>
       </View>
