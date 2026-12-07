@@ -1,12 +1,14 @@
 # Forefi
 
-[![ci](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![ci](https://github.com/gavinnguyen-build/forefi/actions/workflows/ci.yml/badge.svg)](https://github.com/gavinnguyen-build/forefi/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-9945FF.svg)](LICENSE)
 
-**Call it before it happens.** Every market. One balance. Your crew.
+**Call it before it happens.**
 
-A mobile app for prediction markets on Solana. You hold one dollar balance. You type an amount, you see your shares, you slide to buy. Forefi sends each order to the venue with the best all-in price. Your crew can open its own markets, which run on PREDICT's pm-AMM.
+Prediction markets are scattered across venues, and the one your friends actually care about often doesn't exist. Forefi is a mobile app on Solana that fixes both.
 
+- **Trade in seconds.** Hold one dollar balance. Type an amount, see your shares, slide to buy. Forefi routes each order to the venue with the best all-in price.
+- **Make your own market.** Your crew can open a market on anything with a clear outcome and an end time, powered by PREDICT's pm-AMM.
 
 | Feed | Explore | Market |
 |---|---|---|
@@ -18,26 +20,34 @@ Screenshots: the Expo web build running on real indexed data (Jupiter Prediction
 
 ---
 
-## Problem
+## Why Solana: where a group chat becomes a market
 
-Prediction markets are split across venues. Each one has its own wallet, its own deposit flow and its own fees. A newcomer has to pick a venue, bridge, swap, approve and sign for every trade, and then claim winnings by hand. Small social bets ("will it rain on our trip?", "BTC above 100k on Friday?") have nowhere to live: order books stay empty for markets that small.
+A crew bet lives or dies in the moment. Someone says "no way that happens", and you have until the hype fades to turn it into a market.
 
-## Solution
+- **Speed that keeps up with the chat.** Sub-second block times mean your friends see the price move while they're still arguing.
+- **Fees that respect a $2 opinion.** Network fees are typically a fraction of a cent, so small calls stay worth making.
+- **Infrastructure we can plug into.** Stablecoins, wallets, oracles and trading venues are already here, so we spend our time on the product.
+- **A crowd that shows up for consumer apps.** Solana users have embraced social, community-driven products such as pump.fun. Forefi is built for that habit.
+- **Open by default.** Crew markets live on-chain, where other apps can build on them.
+- **Convenience without giving up control.** One embedded wallet (Privy) holds your USDC. Approve per-trade and daily limits once, then trade with a tap. See [Security](#security).
 
-- **One `$` balance.** Deposits (any token, any chain, or card) arrive as USDC on Solana. Sells and winnings go back to the balance automatically. There is no claim step.
-- **Type $ → see shares → slide.** Each order goes to one venue: the one with the best price after fees (`services/router`, Rust). Your position remembers its venue, so a sell goes back to the same venue.
-- **Social layer.** You can follow traders, copy a trade at the live price, and see sharp public wallets on day one (tracked from Jupiter's leaderboard).
-- **Crew markets on pm-AMM.** You can open a Yes/No or multiple-choice market in three steps. Forefi only allows markets it can settle from machine-readable data: Pyth (prices), Open-Meteo (weather), FRED (economy) and API-Sports (sports). The keeper settles each market by its own rules and saves the evidence.
+Other chains can offer some of these. Solana gives Forefi all of them in the same place as the venues it routes to.
 
-## Why Solana
+## Why pm-AMM: the market maker your group chat doesn't have
 
-- **One balance, one wallet.** A single embedded Solana wallet (Privy) holds USDC. Every venue Forefi routes to settles on Solana, so the user never bridges or picks a chain.
-- **Sign once, with limits.** The user grants a signer with a per-trade and per-day $ limit. Each trade after that is one tap. Solana's fees and finality make that feel instant. The backend's signing path is guarded (see [Security](#security)).
-- **Crew markets on pm-AMM.** pm-AMM is an on-chain AMM built for outcome tokens. With it, anyone can create a market with a few dollars of liquidity, and the market has a price from the first second.
+A crew market has one creator, a few friends, a few dollars of liquidity and a fixed end time.
 
-## Why pm-AMM
+- **Born liquid.** The first friend can trade without waiting for a second one to take the other side.
+- **Built for yes or no.** It's designed around outcome tokens that end at $1 or $0.
+- **Every opinion moves the price.** The odds become a live scoreboard of what your crew believes.
+- **Change your mind.** Sell before the result instead of being locked in.
+- **Long-tail friendly.** A question only five people care about can still have a market.
+- **No quoting desk.** The creator adds liquidity once and the curve does the quoting.
 
-A crew market has one creator, a few friends, a few dollars of liquidity and a fixed end time. Here is how each market design handles that.
+No pm-AMM, no instant market maker designed for outcomes. No cheap, fast chain, no reason to bet $2 on it.
+
+<details>
+<summary><b>The math: pm-AMM vs order book, parimutuel, LMSR and constant product</b></summary>
 
 | Design | How price is formed | What goes wrong for small, expiring markets |
 |---|---|---|
@@ -64,6 +74,8 @@ PREDICT's program implements this curve. The YES reserve is `x = L_eff·(uΦ(u) 
 | pm-AMM, `L_eff = 100/φ(0) = 250.66`: solve `y(u') = 150` | 87.84 | 63.7% |
 
 At the same reserves, the pm-AMM moves the price less around 50%, which is where new crew markets start. As the end nears, `L_eff` shrinks: with ¼ of the time left, `L_eff` is half of what it was (`√¼ = ½`). Prices then react more to late information. LPs get the released reserves instead of being run over at expiry.
+
+</details>
 
 ## Architecture
 
@@ -104,7 +116,7 @@ Status source: [`docs/PROGRESS.md`](docs/PROGRESS.md). Verified notes per venue:
 Requires Node 24 (or ≥20), pnpm 12, [uv](https://docs.astral.sh/uv/), Rust stable and Docker.
 
 ```bash
-git clone https://github.com/OWNER/REPO.git forefi && cd forefi
+git clone https://github.com/gavinnguyen-build/forefi.git forefi && cd forefi
 cp .env.example .env          # works as is for the demo; dev sign-in needs no Privy keys
 pnpm install
 pnpm dev:infra                # Postgres :5442 + Redis :6389
