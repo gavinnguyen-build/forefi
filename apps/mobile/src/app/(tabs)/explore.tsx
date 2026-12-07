@@ -6,9 +6,10 @@ import { C } from "@/ui/theme";
 import { EmptyCard, Pill, Screen, SkeletonRow, Txt, useTopPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { Cover, TintSide } from "@/ui/market";
-import { useEvents } from "@/lib/queries";
+import { useEvents, useRounds } from "@/lib/queries";
 import { count, day } from "@/lib/format";
 import { EventRow, Retry, go, lead, toEvent, toTrade } from "@/features/discover/shared";
+import { RoundCard } from "@/features/discover/RoundCard";
 
 const PILLS: { key: Category; label: string }[] = [
   { key: "trending", label: "Trending" },
@@ -20,8 +21,15 @@ const PILLS: { key: Category; label: string }[] = [
 
 /** Rows shown before the "From your crew" section, as on the canvas. */
 const ROWS_BEFORE_CREW = 3;
+/** Quick rounds shown in their section (soonest close first). */
+const ROUNDS_SHOWN = 3;
 
-type Item = { t: "row"; e: EventCard; gapTop?: boolean } | { t: "crewHead" } | { t: "crew"; e: EventCard; first: boolean };
+type Item =
+  | { t: "row"; e: EventCard; gapTop?: boolean }
+  | { t: "crewHead" }
+  | { t: "crew"; e: EventCard; first: boolean }
+  | { t: "roundsHead" }
+  | { t: "round"; e: EventCard; first: boolean };
 
 function CrewCard({ event, first }: { event: EventCard; first: boolean }) {
   const m = lead(event);
@@ -42,8 +50,8 @@ function CrewCard({ event, first }: { event: EventCard; first: boolean }) {
       </Pressable>
       {m ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <TintSide inline h={40} outcome="yes" price={m.yesPrice} onPress={() => toTrade(m.id, "yes")} />
-          <TintSide inline h={40} outcome="no" price={m.noPrice} onPress={() => toTrade(m.id, "no")} />
+          <TintSide inline h={40} outcome="yes" price={m.yesPrice} onPress={() => toTrade(m.id, "yes", undefined, event.id)} />
+          <TintSide inline h={40} outcome="no" price={m.noPrice} onPress={() => toTrade(m.id, "no", undefined, event.id)} />
         </View>
       ) : null}
     </View>
@@ -57,10 +65,14 @@ export default function Explore() {
   const trending = useEvents("trending");
   const list = useEvents(cat);
   const crew = useEvents("crew");
+  const rounds = useRounds();
 
   const total = trending.data?.pages[0]?.total;
   const rows = React.useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const crewCards = React.useMemo(() => (cat === "crew" ? [] : (crew.data?.pages[0]?.items ?? [])), [cat, crew.data]);
+
+  // Quick rounds are crypto up/down rounds: they show on Trending and Crypto.
+  const roundCards = React.useMemo(() => (cat === "trending" || cat === "crypto" ? (rounds.data?.items ?? []).slice(0, ROUNDS_SHOWN) : []), [cat, rounds.data]);
 
   const items = React.useMemo<Item[]>(() => {
     const out: Item[] = rows.slice(0, ROWS_BEFORE_CREW).map((e) => ({ t: "row", e }));
@@ -68,14 +80,19 @@ export default function Explore() {
       out.push({ t: "crewHead" });
       crewCards.forEach((e, i) => out.push({ t: "crew", e, first: i === 0 }));
     }
-    rows.slice(ROWS_BEFORE_CREW).forEach((e, i) => out.push({ t: "row", e, gapTop: i === 0 && crewCards.length > 0 }));
+    if (rows.length > 0 && roundCards.length > 0) {
+      out.push({ t: "roundsHead" });
+      roundCards.forEach((e, i) => out.push({ t: "round", e, first: i === 0 }));
+    }
+    const sections = crewCards.length > 0 || roundCards.length > 0;
+    rows.slice(ROWS_BEFORE_CREW).forEach((e, i) => out.push({ t: "row", e, gapTop: i === 0 && sections }));
     return out;
-  }, [rows, crewCards]);
+  }, [rows, crewCards, roundCards]);
 
   const refresh = async () => {
     setPulling(true);
     try {
-      await Promise.all([list.refetch(), crew.refetch()]);
+      await Promise.all([list.refetch(), crew.refetch(), rounds.refetch()]);
     } finally {
       setPulling(false);
     }
@@ -102,7 +119,7 @@ export default function Explore() {
 
       <FlatList
         data={items}
-        keyExtractor={(it) => (it.t === "crewHead" ? "crew-head" : `${it.t}:${it.e.id}`)}
+        keyExtractor={(it) => (it.t === "crewHead" ? "crew-head" : it.t === "roundsHead" ? "rounds-head" : `${it.t}:${it.e.id}`)}
         renderItem={({ item }) =>
           item.t === "row" ? (
             <View style={item.gapTop ? { marginTop: 12 } : undefined}>
@@ -112,6 +129,14 @@ export default function Explore() {
             <Txt s={16} w="semi" style={{ paddingTop: 16, paddingBottom: 6 }}>
               From your crew
             </Txt>
+          ) : item.t === "roundsHead" ? (
+            <Txt s={16} w="semi" style={{ paddingTop: 16, paddingBottom: 6 }}>
+              Quick rounds
+            </Txt>
+          ) : item.t === "round" ? (
+            <View style={item.first ? undefined : { marginTop: 8 }}>
+              <RoundCard event={item.e} compact />
+            </View>
           ) : (
             <CrewCard event={item.e} first={item.first} />
           )

@@ -55,8 +55,8 @@ export default async function Home() {
         </Link>
         <Link className="tile" href="/coverage">
           <div className="label">Coverage</div>
-          <div className="value">≥ 80%</div>
-          <div className="sub">goal, by count and by volume</div>
+          <div className="value">Per source</div>
+          <div className="sub">tradable markets in our index</div>
         </Link>
         <Link className="tile" href="/orders">
           <div className="label">Orders</div>

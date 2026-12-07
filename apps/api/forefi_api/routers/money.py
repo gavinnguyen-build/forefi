@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -57,44 +58,57 @@ async def withdraw_signed(ctx: CtxDep, user_id: UserId, withdraw_id: UUID,
     return {"status": status if status in ("awaiting_signature", "sent", "done", "failed") else "sent"}
 
 
-# User-facing names only — never internal ids (CLAUDE.md #10).
-_COVERAGE_LABELS = {"jupiter": "Polymarket", "dflow": "Kalshi", "world": "World", "pm_amm": "Crew markets"}
-_COVERAGE_ORDER = ("jupiter", "dflow", "world", "pm_amm")
+# Sources in the order people see them; World joins later. Labels only — never internal ids (CLAUDE.md #10).
+_COVERAGE_ORDER: tuple[s.MarketSource, ...] = ("polymarket", "forecast", "crew", "world")
+_SNAPSHOT_KEYS: dict[str, s.MarketSource] = {**mapping.PROVIDER_SOURCE, **{k: k for k in _COVERAGE_ORDER}}
+
+
+def _snapshot_count(value: Any) -> int | None:
+    """`by_source` values: a count, or {"markets": n, ...}."""
+    if isinstance(value, dict):
+        value = value.get("markets", value.get("tradable"))
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) or (isinstance(value, str) and value.isdigit()):
+        return max(0, int(value))
+    return None
 
 
 @router.get("/coverage", response_model=s.CoverageView)
 async def coverage(ctx: CtxDep) -> s.CoverageView:
-    rows = await ctx.db.fetch(
-        """select v.id, v.enabled, c.total_active, c.indexed, c.ts
-           from venues v left join lateral (
-             select total_active, indexed, ts from coverage_snapshots cs
-             where cs.venue_id = v.id order by cs.ts desc limit 1) c on true""")
-    by_id = {r["id"]: r for r in rows}
-    out: list[s.CoverageRow] = []
-    indexed = total = 0
-    updated: datetime | None = None
-    for venue in _COVERAGE_ORDER:
-        r = by_id.get(venue)
-        label = _COVERAGE_LABELS[venue]
-        if venue == mapping.CREW_VENUE and (r is None or r["ts"] is None):
-            live = await ctx.db.fetchval(
-                "select count(*) from markets where venue_id = $1 and status = 'open'", mapping.CREW_VENUE)
-            out.append(s.CoverageRow(label=label, pct=None, note=f"{int(live):,} live"))
-            continue
-        if r is None or r["ts"] is None:
-            out.append(s.CoverageRow(label=label, pct=None, note="Coming soon"))
-            continue
-        updated = r["ts"] if updated is None or r["ts"] > updated else updated
-        if venue == mapping.CREW_VENUE:
-            # Made here, so there is nothing "outside" to compare with.
-            out.append(s.CoverageRow(label=label, pct=None, note=f"{int(r['indexed']):,} live"))
-            continue
-        t, i = int(r["total_active"]), min(int(r["indexed"]), int(r["total_active"]))
-        if not r["enabled"]:
-            out.append(s.CoverageRow(label=label, pct=None, note="Coming soon"))
-            continue
-        indexed += i
-        total += t
-        out.append(s.CoverageRow(label=label, pct=mapping.div_round(i * 100, t) if t > 0 else None))
-    return s.CoverageView(pct=mapping.div_round(indexed * 100, total) if total > 0 else 0, indexed=indexed,
-                          total=total, rows=out, updated_at=updated or datetime.now(UTC))
+    """Tradable markets per source: the indexer's latest `by_source` count, else a live count of our own index."""
+    found: dict[str, tuple[int, datetime]] = {}
+    snaps = await ctx.db.fetch(
+        """select distinct on (venue_id) venue_id, by_source, ts from coverage_snapshots
+           where by_source <> '{}'::jsonb order by venue_id, ts desc""")
+    for r in snaps:
+        by_source = r["by_source"] if isinstance(r["by_source"], dict) else {}
+        for key, value in by_source.items():
+            source = _SNAPSHOT_KEYS.get(str(key))
+            n = _snapshot_count(value)
+            if source is None or n is None:
+                continue
+            if source not in found or r["ts"] > found[source][1]:
+                found[source] = (n, r["ts"])
+    live = await ctx.db.fetch(
+        f"""select {mapping.SOURCE_SQL} as source, count(*) as n, max(m.updated_at) as ts
+            from markets m join events e on e.id = m.event_id
+            where m.status = 'open' and e.status = 'open' and (e.close_time is null or e.close_time > now())
+            group by 1""")
+    counted = {mapping.PROVIDER_SOURCE.get(str(r["source"]), None): r for r in live if r["source"]}
+    out: list[s.CoverageSource] = []
+    for source in _COVERAGE_ORDER:
+        label = mapping.SOURCE_LABEL[source]
+        if source in found:
+            n, ts = found[source]
+            out.append(s.CoverageSource(source=source, label=label, markets=n, updated_at=ts))
+        elif source in counted:
+            r = counted[source]
+            out.append(s.CoverageSource(source=source, label=label, markets=int(r["n"]), updated_at=r["ts"]))
+        elif source == "world":
+            out.append(s.CoverageSource(source=source, label=label, markets=0, updated_at=None, note="Coming soon"))
+        else:
+            out.append(s.CoverageSource(source=source, label=label, markets=0, updated_at=None))
+    stamps = [x.updated_at for x in out if x.updated_at is not None]
+    return s.CoverageView(total=sum(x.markets for x in out), sources=out,
+                          updated_at=max(stamps) if stamps else datetime.now(UTC))

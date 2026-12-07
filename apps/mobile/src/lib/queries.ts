@@ -33,6 +33,7 @@ export const K = {
   order: (id: string) => ["order", id] as const,
   settlement: (id: string) => ["settlement", id] as const,
   coverage: ["coverage"] as const,
+  rounds: ["rounds"] as const,
   advanced: ["advanced"] as const,
 };
 
@@ -65,6 +66,8 @@ export const useFeed = (tab: FeedTab) =>
     queryFn: ({ pageParam }) => api.feed(tab, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
+    // Live carries Quick rounds that open and close every few minutes.
+    refetchInterval: tab === "live" ? 15_000 : false,
   });
 
 export const useEvents = (category: Category, sort?: string) =>
@@ -82,6 +85,8 @@ export const useSearch = (q: string) => useQuery({ queryKey: K.search(q), queryF
 export const useSharps = () => useQuery({ queryKey: K.sharps, queryFn: api.sharps });
 export const useUser = (id: string | undefined) => useQuery({ queryKey: K.user(id ?? ""), queryFn: () => api.user(id!), enabled: !!id });
 export const useLeaderboard = (p: Leaderboard["period"]) => useQuery({ queryKey: K.leaderboard(p), queryFn: () => api.leaderboard(p) });
+/** Live Quick rounds, soonest close first. Rounds last minutes, so this refreshes on its own. */
+export const useRounds = () => useQuery({ queryKey: K.rounds, queryFn: () => api.rounds(), refetchInterval: 15_000 });
 export const useCoverage = () => useQuery({ queryKey: K.coverage, queryFn: api.coverage, staleTime: 60_000 });
 export const useSettlement = (id: string | undefined) => useQuery({ queryKey: K.settlement(id ?? ""), queryFn: () => api.settlement(id!), enabled: !!id });
 

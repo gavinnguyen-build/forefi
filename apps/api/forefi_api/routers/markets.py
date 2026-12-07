@@ -32,6 +32,16 @@ async def list_events(
     return s.EventsPage(items=[b.card for b in bundles], next=nxt, total=total)
 
 
+@router.get("/rounds", response_model=s.RoundsPage)
+async def list_rounds(
+    ctx: CtxDep,
+    viewer: OptionalUserId,
+    asset: Annotated[str | None, Query(max_length=20)] = None,
+    duration: Annotated[int | None, Query(ge=1, le=1440)] = None,
+) -> s.RoundsPage:
+    return s.RoundsPage(items=await markets.list_rounds(ctx.db, viewer, asset=asset, duration=duration))
+
+
 @router.get("/events/{event_id}", response_model=s.EventDetail)
 async def event_detail(ctx: CtxDep, viewer: OptionalUserId, event_id: UUID) -> s.EventDetail:
     return await markets.event_detail(ctx, str(event_id), viewer)

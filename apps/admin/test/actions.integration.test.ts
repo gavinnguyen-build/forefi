@@ -8,7 +8,7 @@ const { approveMatchAction, rejectMatchAction } = await import("@/app/matches/ac
 const { upholdDisputeAction, rejectDisputeAction } = await import("@/app/disputes/actions");
 const { loadMatchQueue } = await import("@/lib/matches");
 const { loadOpenDisputes } = await import("@/lib/disputes");
-const { loadCoverageHistory, loadLatestCoverage, loadOpenCounts } = await import("@/lib/coverage");
+const { loadCoverageHistory, loadOpenCounts, loadSourceCoverage } = await import("@/lib/coverage");
 const { loadLatestOrders, loadOrder, loadOrderEvents, loadStateCounts24h } = await import("@/lib/orders");
 const { loadHealth } = await import("@/lib/health");
 const { getPool } = await import("@/lib/db");
@@ -185,14 +185,19 @@ describe("rejectDisputeAction", () => {
 describe("read queries run against the real schema", () => {
   it("coverage, orders and health", async () => {
     const db = getPool();
-    await q("insert into coverage_snapshots (venue_id, total_active, indexed, volume_total_micros, volume_indexed_micros, ts) select 'jupiter', 100, 50 + i, 1000000000, 900000000, now() - (i || ' hours')::interval from generate_series(0, 29) i");
-    const latest = await loadLatestCoverage(db);
-    expect(latest).toHaveLength(1);
-    expect(latest[0]).toMatchObject({ venueId: "jupiter", indexed: 50, total: 100, countBps: 5000, volumeBps: 9000, volumeTotalMicros: "1000000000" });
-    expect(await loadCoverageHistory(db, 24)).toHaveLength(24);
+    await q(`insert into coverage_snapshots (venue_id, total_active, indexed, by_source, ts)
+             select 'jupiter', 0, 0, jsonb_build_object('polymarket', 100 + i, 'bisonfi', 4), now() - (i || ' hours')::interval
+             from generate_series(0, 29) i`);
+    const lines = await loadSourceCoverage(db);
+    expect(lines.map((l) => l.source)).toEqual(["polymarket", "forecast", "crew", "world"]);
+    expect(lines.slice(0, 2).map((l) => [l.markets, l.from])).toEqual([[100, "snapshot"], [4, "snapshot"]]);
+    expect(lines[0]!.indexed).toBeGreaterThan(0); // live count of open markets, for comparison
+    const history = await loadCoverageHistory(db, 24);
+    expect(history).toHaveLength(24);
+    expect(history[0]!.counts).toEqual({ polymarket: 100, forecast: 4 });
     const counts = await loadOpenCounts(db);
-    expect(counts.byVenue.map((c) => c.key).sort()).toEqual(["dflow", "jupiter", "pm_amm", "world"]);
-    expect(counts.byVenue.find((c) => c.key === "jupiter")!.markets).toBeGreaterThan(0);
+    expect(counts.bySource.map((c) => c.key).sort()).toEqual(["Crew", "Forecast", "Polymarket", "World"]);
+    expect(counts.bySource.find((c) => c.key === "Polymarket")!.markets).toBeGreaterThan(0);
     expect(counts.byCategory.find((c) => c.key === "crypto")!.events).toBeGreaterThan(0);
 
     const user = (await q<{ id: string }>("insert into users (handle) values ('trader') returning id"))[0]!.id;

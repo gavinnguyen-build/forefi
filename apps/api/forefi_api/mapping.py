@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast, get_args
 
 from . import schemas as s
@@ -130,8 +130,20 @@ def chances(markets: Sequence[Row], is_multi: bool) -> dict[str, int]:
     return out
 
 
+def min_usd(meta: Any) -> int | None:
+    """`markets.meta.minUsdMicros` (Jupiter: 5 USDC) → micros, else None."""
+    raw = meta.get("minUsdMicros") if isinstance(meta, Mapping) else None
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int) or (isinstance(raw, str) and raw.isdigit()):
+        v = int(raw)
+        return v if v > 0 else None
+    return None
+
+
 def market_lite(m: Row, chance: int, color: str | None = None) -> s.MarketLite:
     yes, prev = m["yes_price_micros"], m["prev_yes_price_micros"]
+    meta = m.get("meta")
     return s.MarketLite(
         id=str(m["id"]),
         title=m["title"],
@@ -142,7 +154,73 @@ def market_lite(m: Row, chance: int, color: str | None = None) -> s.MarketLite:
         status=m["status"],
         result=m["result"],
         color=color,
+        min_usd=min_usd(meta),
     )
+
+
+# ───────────── sources & Quick rounds ─────────────
+# `events.provider` → the client's MarketSource, and the name people see (CLAUDE.md #10: never internal ids).
+PROVIDER_SOURCE: dict[str, s.MarketSource] = {
+    "polymarket": "polymarket", "bisonfi": "forecast", "crew": "crew", "world": "world"}
+VENUE_SOURCE: dict[str, s.MarketSource] = {"jupiter": "polymarket", "pm_amm": "crew", "world": "world"}
+SOURCE_LABEL: dict[str, str] = {"polymarket": "Polymarket", "forecast": "Forecast", "crew": "Crew",
+                                "world": "World"}
+# SQL for the same mapping, on `events e` (a code constant).
+SOURCE_SQL = (
+    "coalesce(nullif(e.provider, ''), case e.venue_id when 'pm_amm' then 'crew' when 'world' then 'world' "
+    "when 'jupiter' then 'polymarket' end)"
+)
+
+
+def event_source(provider: Any, venue_id: Any) -> s.MarketSource | None:
+    if provider:
+        return PROVIDER_SOURCE.get(str(provider))
+    return VENUE_SOURCE.get(str(venue_id or ""))
+
+
+def _round_side(raw: Any, by_venue_id: Mapping[str, Row]) -> s.RoundSide | None:
+    if not isinstance(raw, Mapping):
+        return None
+    outcome = raw.get("outcome")
+    m = by_venue_id.get(str(raw.get("venueMarketId") or ""))
+    if outcome not in ("yes", "no") or m is None:
+        return None
+    price = m["yes_price_micros"] if outcome == "yes" else m["no_price_micros"]
+    return s.RoundSide(market_id=str(m["id"]), outcome=outcome, price=int(price) if price is not None else None)
+
+
+def round_info(raw: Any, markets: Sequence[Row]) -> s.RoundInfo | None:
+    """`events.round` jsonb → RoundInfo, with venue market ids swapped for ours. None when anything is off."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return None
+    if not isinstance(raw, Mapping):
+        return None
+    by_venue_id = {str(m["venue_market_id"]): m for m in markets if m["venue_market_id"] is not None}
+    up, down = _round_side(raw.get("up"), by_venue_id), _round_side(raw.get("down"), by_venue_id)
+    try:
+        duration = int(raw.get("durationMin") or 0)
+    except (TypeError, ValueError):
+        return None
+    asset = str(raw.get("asset") or "").strip()
+    opens, closes = _iso(raw.get("opensAt")), _iso(raw.get("closesAt"))
+    if up is None or down is None or not asset or duration <= 0 or opens is None or closes is None:
+        return None
+    return s.RoundInfo(asset=asset, duration_min=duration, opens_at=opens, closes_at=closes, up=up, down=down)
+
+
+def _iso(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def sell_price(m: Row, outcome: str) -> int | None:

@@ -107,6 +107,7 @@ def create_app(settings: Settings | None = None, *, ctx: Ctx | None = None) -> F
         if settings.background_tasks:
             tasks = [asyncio.create_task(app.state.ctx.hub.run(), name="realtime-hub"),
                      asyncio.create_task(app.state.ctx.copy_engine.run(), name="copy-engine")]
+        app.state.bg_tasks = tasks
         if settings.dev_auth_enabled:
             log.warning("dev auth is ON (Bearer dev:<handle>) — never enable this in production")
         try:
@@ -140,7 +141,17 @@ def create_app(settings: Settings | None = None, *, ctx: Ctx | None = None) -> F
             await c.db.fetchval("select 1")
         except Exception:
             db_ok = False
-        return {"ok": db_ok, "db": db_ok, "executor": await c.executor.health(), "env": settings.env}
+        # Container healthcheck (docs/DEPLOY.md): DB, Redis, and the background loops still running.
+        redis_ok: bool | None = None
+        if c.redis is not None:
+            try:
+                redis_ok = bool(await asyncio.wait_for(c.redis.ping(), 2))
+            except Exception:
+                redis_ok = False
+        loops = {t.get_name(): not t.done() for t in getattr(app.state, "bg_tasks", [])}
+        ok = db_ok and redis_ok is not False and all(loops.values())
+        return {"ok": ok, "db": db_ok, "redis": redis_ok, "loops": loops,
+                "executor": await c.executor.health(), "env": settings.env}
 
     return app
 

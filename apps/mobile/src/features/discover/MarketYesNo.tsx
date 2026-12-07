@@ -122,8 +122,8 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
   } else {
     footer = (
       <View pointerEvents={tradable ? "auto" : "none"} accessibilityState={{ disabled: !tradable }} style={{ flex: 1, flexDirection: "row", gap: 10, opacity: tradable ? 1 : 0.45 }}>
-        <SolidSide outcome="yes" price={market?.yesPrice ?? null} onPress={() => market && toTrade(market.id, "yes")} />
-        <SolidSide outcome="no" price={market?.noPrice ?? null} onPress={() => market && toTrade(market.id, "no")} />
+        <SolidSide outcome="yes" price={market?.yesPrice ?? null} onPress={() => market && toTrade(market.id, "yes", undefined, event.id)} />
+        <SolidSide outcome="no" price={market?.noPrice ?? null} onPress={() => market && toTrade(market.id, "no", undefined, event.id)} />
       </View>
     );
   }

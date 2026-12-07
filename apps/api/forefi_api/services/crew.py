@@ -96,7 +96,16 @@ async def check(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateChe
         if row is not None:
             similar = (await markets.build_bundles(ctx.db, [row], viewer_id))[0].card
     return s.CreateCheck(ok=reason is None, reason=reason, similar=similar, total=req.seed + req.bond,
-                         creator_fee_pct=CREATOR_FEE_PCT)
+                         creator_fee_pct=CREATOR_FEE_PCT,
+                         creator_earnings=await creator_earnings(ctx.db, viewer_id))
+
+
+async def creator_earnings(db: Any, user_id: str) -> int:
+    """Creator fees earned so far across every market the user opened (USDC micros)."""
+    total = await db.fetchval(
+        "select coalesce(sum(creator_fees_micros), 0)::bigint from pm_amm_markets where creator_id = $1::uuid",
+        user_id)
+    return int(total or 0)
 
 
 async def create(ctx: Ctx, viewer_id: str, req: s.CreateMarketReq) -> s.CreateMarketRes:

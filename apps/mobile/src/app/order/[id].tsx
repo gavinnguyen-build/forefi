@@ -11,7 +11,7 @@ import { haptic } from "@/ui/trade";
 import { useAuth } from "@/lib/auth";
 import { K, refreshMoney, useOrder } from "@/lib/queries";
 import { usd } from "@/lib/format";
-import { YoureIn } from "@/features/trade/blocks";
+import { EdgeState, YoureIn } from "@/features/trade/blocks";
 import { FAILED_LINE, errBody, leaveTo, rowTitle, sideLabel, signIfNeeded } from "@/features/trade/flow";
 
 function Spinner() {
@@ -92,7 +92,10 @@ export default function OrderStatus() {
       qc.setQueryData(K.order(order.id), next);
       if (next.state === "needs_signature") setLine("That didn't go through. Try again.");
     } catch (e) {
-      setLine(errBody(e).message);
+      const b = errBody(e);
+      // A region answer turns the screen into the designed edge state.
+      if (b.code === "region_blocked") qc.setQueryData(K.order(order.id), { ...order, state: "failed", error: b });
+      else setLine(b.message);
     } finally {
       setSigning(false);
     }
@@ -134,6 +137,14 @@ export default function OrderStatus() {
               <YoureIn sharesFilled={order.sharesFilled} outcome={order.outcome} onShare={() => router.replace(`/share?orderId=${order.id}` as never)} onDone={() => leaveTo("/")} />
             </View>
           )
+        ) : failed && order.error?.code === "region_blocked" ? (
+          // 35 Edge states → "Not open in your region".
+          <>
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <EdgeState error={order.error} onAddMoney={() => leaveTo("/")} onCancel={() => leaveTo("/")} onStillIn={() => leaveTo("/")} onSimilar={() => leaveTo("/explore")} />
+            </View>
+            {backToFeed}
+          </>
         ) : failed ? (
           <>
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>

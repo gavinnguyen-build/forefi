@@ -9,8 +9,6 @@ import { Header, Screen, Txt, useBottomPad } from "@/ui/kit";
 import { C } from "@/ui/theme";
 import { Gradient, RetryLine } from "@/features/money/parts";
 
-const clamp = (n: number) => Math.max(0, Math.min(100, n));
-
 /** "Updated 2 min ago" */
 function updated(iso: string): string {
   const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
@@ -20,20 +18,24 @@ function updated(iso: string): string {
   return `Updated ${relDay(iso)}`;
 }
 
-function CoverageRow({ row }: { row: CoverageView["rows"][number] }) {
-  const has = row.pct != null;
-  // No percentage: a live count ("1,284 live") fills the bar in purple as drawn; anything else ("Coming soon") leaves the track empty.
-  const fill = has ? clamp(row.pct!) : /\d/.test(row.note ?? "") ? 100 : 0;
+type Source = CoverageView["sources"][number];
+
+/**
+ * One source as a count row, in the style of the canvas "Crew markets · 1,284 live" row: purple fill.
+ * The bar compares sources with each other (largest = full), never with an outside catalogue.
+ */
+function SourceRow({ row, max }: { row: Source; max: number }) {
+  const fill = row.markets > 0 && max > 0 ? Math.max(2, Math.round((row.markets / max) * 100)) : 0;
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 6 }} accessible accessibilityLabel={`${row.label}, ${row.markets > 0 ? `${count(row.markets)} live` : (row.note ?? "0 live")}`}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
         <Txt s={15} w="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
           {row.label}
         </Txt>
-        <Txt s={15}>{has ? `${Math.round(row.pct!)}%` : (row.note ?? "")}</Txt>
+        <Txt s={15}>{row.markets > 0 || !row.note ? `${count(row.markets)} live` : row.note}</Txt>
       </View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: C.cardHi }}>
-        <View style={{ width: `${fill}%`, height: 6, borderRadius: 3, backgroundColor: has ? C.yes : C.purple }} />
+        <View style={{ width: `${fill}%`, height: 6, borderRadius: 3, backgroundColor: C.purple }} />
       </View>
     </View>
   );
@@ -44,6 +46,8 @@ export default function Coverage() {
   const coverage = useCoverage();
   const bottom = useBottomPad(30);
   const data = coverage.data;
+  const live = data?.sources.filter((x) => x.markets > 0) ?? [];
+  const max = live.reduce((m, x) => Math.max(m, x.markets), 0);
 
   return (
     <Screen>
@@ -55,19 +59,19 @@ export default function Coverage() {
               <Txt s={14} c={C.muted}>
                 Markets you can trade here
               </Txt>
-              <Txt w="display" s={52} lh={1}>
-                {Math.round(data.pct)}%
+              <Txt w="display" s={52} lh={1} numberOfLines={1} adjustsFontSizeToFit>
+                {count(data.total)}
               </Txt>
               <View style={{ height: 10, borderRadius: 5, backgroundColor: C.cardHi }}>
-                <Gradient w={`${clamp(data.pct)}%`} h={10} r={5} />
+                {data.total > 0 ? <Gradient w="100%" h={10} r={5} /> : null}
               </View>
               <Txt s={13} c={C.muted}>
-                {count(data.indexed)} of {count(data.total)} live markets
+                {live.length ? live.map((x) => x.label).join(" · ") : "Nothing live yet"}
               </Txt>
             </View>
             <View style={{ gap: 14 }}>
-              {data.rows.map((row) => (
-                <CoverageRow key={row.label} row={row} />
+              {data.sources.map((row) => (
+                <SourceRow key={row.source} row={row} max={max} />
               ))}
             </View>
             <Txt s={13} c={C.muted} center>

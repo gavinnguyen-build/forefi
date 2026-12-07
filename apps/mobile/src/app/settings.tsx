@@ -224,9 +224,24 @@ export default function Settings() {
         ) : (
           <>
             <Section title="Trading" first>
-              <Row label="1-tap trading" bold right={<Switch label="1-tap trading" value={me.oneTap.enabled} disabled={busy} onChange={(on) => void (on ? grant(limits) : revoke())} />} />
-              <Row label="Max per bet" value={usd(dollarsToMicros(limits.bet), { dp: 0 })} onPress={() => changeLimits(cycleBet(limits.bet, limits.day))} />
-              <Row label="Max per day" value={usd(dollarsToMicros(limits.day), { dp: 0 })} onPress={() => changeLimits(cycleDay(limits.bet, limits.day))} />
+              {me.oneTap.available ? (
+                <>
+                  <Row label="1-tap trading" bold right={<Switch label="1-tap trading" value={me.oneTap.enabled} disabled={busy} onChange={(on) => void (on ? grant(limits) : revoke())} />} />
+                  <Row label="Max per bet" value={usd(dollarsToMicros(limits.bet), { dp: 0 })} onPress={() => changeLimits(cycleBet(limits.bet, limits.day))} />
+                  <Row label="Max per day" value={usd(dollarsToMicros(limits.day), { dp: 0 })} onPress={() => changeLimits(cycleDay(limits.bet, limits.day))} />
+                </>
+              ) : (
+                // Not offered yet: every trade is confirmed on this phone. Same "Coming soon" as the bank row on 32.
+                <Row
+                  label="1-tap trading"
+                  bold
+                  right={
+                    <Txt s={13} c={C.muted}>
+                      Coming soon
+                    </Txt>
+                  }
+                />
+              )}
               <Row
                 label="Price protection"
                 value={`${me.slippageBps / 100}%`}
@@ -277,11 +292,13 @@ export default function Settings() {
           </>
         )}
         <View style={{ flex: 1 }} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Turn off 1-tap everywhere" disabled={busy || !me} onPress={() => void revoke()} style={({ pressed }) => ({ height: 50, borderRadius: 16, backgroundColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
-          <Txt s={15} w="semi" c={C.noText}>
-            Turn off 1-tap everywhere
-          </Txt>
-        </Pressable>
+        {me && !me.oneTap.available ? null : (
+          <Pressable accessibilityRole="button" accessibilityLabel="Turn off 1-tap everywhere" disabled={busy || !me} onPress={() => void revoke()} style={({ pressed }) => ({ height: 50, borderRadius: 16, backgroundColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+            <Txt s={15} w="semi" c={C.noText}>
+              Turn off 1-tap everywhere
+            </Txt>
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" accessibilityLabel="Log out" disabled={busy} onPress={() => void logout()} style={({ pressed }) => ({ height: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
           <Txt s={15} w="med" c={C.muted}>
             Log out

@@ -27,7 +27,9 @@ export default async function setup(): Promise<() => Promise<void>> {
   const db = new Client({ connectionString: url.toString() });
   await db.connect();
   try {
-    await db.query(readFileSync(path.join(ROOT, "infra/supabase/migrations/0001_init.sql"), "utf8"));
+    for (const f of ["0001_init.sql", "0002_api_prefs.sql", "0003_sources_rounds.sql"]) {
+      await db.query(readFileSync(path.join(ROOT, "infra/supabase/migrations", f), "utf8"));
+    }
   } finally {
     await db.end();
   }

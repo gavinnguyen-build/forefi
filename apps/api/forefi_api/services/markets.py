@@ -16,12 +16,13 @@ from ..errors import ApiError, invalid, not_found
 
 EVENT_COLS = (
     "e.id, e.venue_id, e.title, e.category, e.image_url, e.rules, e.resolution_source, e.close_time, e.status, "
-    "e.is_multi, e.volume_24h_micros, e.volume_micros, e.creator_user_id, e.created_at, e.updated_at"
+    "e.is_multi, e.volume_24h_micros, e.volume_micros, e.creator_user_id, e.created_at, e.updated_at, "
+    "e.provider, e.round"
 )
 MARKET_COLS = (
     "m.id, m.event_id, m.venue_id, m.title, m.status, m.result, m.close_time, m.yes_price_micros, "
     "m.no_price_micros, m.yes_bid_micros, m.no_bid_micros, m.prev_yes_price_micros, m.volume_micros, "
-    "m.liquidity_micros, m.sort_order, m.updated_at, m.created_at"
+    "m.liquidity_micros, m.sort_order, m.updated_at, m.created_at, m.meta, m.venue_market_id"
 )
 
 SORTS = {
@@ -42,19 +43,27 @@ SORTS["newest"] = SORTS["new"]
 def visible_sql(viewer: str) -> str:
     """Crew markets can be limited to the creator's crew or to tagged people.
 
+    Crew shows Forefi markets only (docs/DECISIONS.md D4): a pm_amm event must be
+    registered here (made through the app, or a featured market) — other apps'
+    markets on the same open program are never shown.
+
     `viewer` is a placeholder such as "$1" (uuid or null) — a code constant.
     """
     return f"""(e.venue_id <> 'pm_amm'
       or e.creator_user_id = {viewer}::uuid
-      or not exists (select 1 from pm_amm_markets pv join markets mv on mv.id = pv.market_id
-                     where mv.event_id = e.id
-                       and coalesce(pv.resolution_detail->>'visibility', 'everyone') <> 'everyone')
-      or exists (select 1 from pm_amm_markets pv join markets mv on mv.id = pv.market_id
-                 where mv.event_id = e.id
-                   and ({viewer}::uuid = any(pv.invited)
-                     or (pv.resolution_detail->>'visibility' = 'crew'
-                         and exists (select 1 from follows fv
-                                     where fv.follower_id = {viewer}::uuid and fv.followee_id = pv.creator_id)))))"""
+      or ((e.creator_user_id is not null
+           or exists (select 1 from pm_amm_markets pr join markets mr on mr.id = pr.market_id
+                      where mr.event_id = e.id))
+          and (not exists (select 1 from pm_amm_markets pv join markets mv on mv.id = pv.market_id
+                           where mv.event_id = e.id
+                             and coalesce(pv.resolution_detail->>'visibility', 'everyone') <> 'everyone')
+               or exists (select 1 from pm_amm_markets pv join markets mv on mv.id = pv.market_id
+                          where mv.event_id = e.id
+                            and ({viewer}::uuid = any(pv.invited)
+                              or (pv.resolution_detail->>'visibility' = 'crew'
+                                  and exists (select 1 from follows fv
+                                              where fv.follower_id = {viewer}::uuid
+                                                and fv.followee_id = pv.creator_id)))))))"""
 
 
 def like_escape(q: str) -> str:
@@ -140,6 +149,8 @@ async def build_bundles(db: Pool, events: Sequence[Any], viewer_id: str | None) 
             answer_count=len(lites),
             volume24h=int(e["volume_24h_micros"]),
             volume=int(e["volume_micros"]),
+            source=mapping.event_source(e["provider"], e["venue_id"]),
+            round=mapping.round_info(e["round"], rows) if e["round"] is not None else None,
         )
         bundles.append(Bundle(card=card, markets={m.id: m for m in lites}, ordered=lites))
         if lites:
@@ -197,7 +208,8 @@ async def build_bundles(db: Pool, events: Sequence[Any], viewer_id: str | None) 
 
 async def list_events(db: Pool, viewer_id: str | None, *, category: str | None, sort: str | None, q: str | None,
                       offset: int, limit: int) -> tuple[list[Any], int]:
-    where = ["e.status = 'open'", visible_sql("$1")]
+    # Quick rounds live in their own section (Feed → Live, Explore → Quick rounds), not in the lists.
+    where = ["e.status = 'open'", "e.round is null", visible_sql("$1")]
     args: list[Any] = [viewer_id]
     cat = (category or "trending").lower()
     if cat == "crew":
@@ -225,6 +237,28 @@ async def list_events(db: Pool, viewer_id: str | None, *, category: str | None, 
         *args, limit, offset,
     )
     return list(rows), int(total)
+
+
+async def list_rounds(db: Pool, viewer_id: str | None, *, asset: str | None = None, duration: int | None = None,
+                      limit: int = 30) -> list[s.EventCard]:
+    """Live Quick rounds (Jupiter Forecast), soonest close first. Only rounds whose UP / DOWN map to our markets."""
+    where = ["e.round is not null", "e.status = 'open'", "e.close_time > now()", visible_sql("$1")]
+    args: list[Any] = [viewer_id]
+    if asset and asset.strip():
+        args.append(asset.strip().upper())
+        where.append(f"upper(e.round->>'asset') = ${len(args)}")
+    if duration is not None:
+        args.append(str(duration))
+        where.append(f"e.round->>'durationMin' = ${len(args)}")
+    args.append(limit)
+    rows = await db.fetch(
+        f"select {EVENT_COLS} from events e where {' and '.join(where)} "
+        f"order by e.close_time asc, e.id limit ${len(args)}",
+        *args,
+    )
+    now = datetime.now(UTC)
+    return [b.card for b in await build_bundles(db, rows, viewer_id)
+            if b.card.round is not None and b.card.round.closes_at > now]
 
 
 async def search_events(db: Pool, viewer_id: str | None, q: str, limit: int = 20) -> tuple[list[Any], int]:

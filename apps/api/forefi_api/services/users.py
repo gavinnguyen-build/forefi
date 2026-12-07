@@ -140,7 +140,8 @@ async def me(ctx: Ctx, user_id: str) -> s.Me:
         **dict(lite),
         onboarded=row["onboarded_at"] is not None,
         one_tap=s.OneTap(
-            enabled=grant is not None,
+            enabled=grant is not None and ctx.settings.one_tap_real_money,
+            available=ctx.settings.one_tap_real_money,
             per_trade=grant["per_trade_micros"] if grant else DEFAULT_PER_TRADE,
             per_day=grant["per_day_micros"] if grant else DEFAULT_PER_DAY,
             expires_at=grant["expires_at"] if grant else None,

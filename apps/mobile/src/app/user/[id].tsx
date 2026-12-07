@@ -2,14 +2,14 @@
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import type { PositionRow, Profile } from "@forefi/shared-types";
+import type { PositionRow } from "@forefi/shared-types";
 import { useFollow, useMe, useUser } from "@/lib/queries";
 import { cents, count, pct, shares, usd, usdCompact } from "@/lib/format";
 import { C, sideText } from "@/ui/theme";
-import { Avatar, Fi, Screen, SkeletonCard, Tabs, Txt, useTopPad } from "@/ui/kit";
+import { Avatar, Screen, SkeletonCard, Tabs, Txt, useTopPad } from "@/ui/kit";
 import { MarketIcon } from "@/ui/market";
 import { NavBar, type NavKey } from "@/ui/NavBar";
-import { ActivityItem, HalfBtn, MadeItem, Muted, Oops, StatTile, go, pnlColor } from "@/features/social/parts";
+import { ActivityItem, CreatorEarnings, HalfBtn, MadeItem, Muted, Oops, StatTile, go, pnlColor, winRate } from "@/features/social/parts";
 
 type Tab = "positions" | "made" | "activity";
 const NAV: Record<NavKey, string> = { home: "/", explore: "/explore", portfolio: "/portfolio", me: "/me" };
@@ -39,25 +39,6 @@ function PositionCard({ row }: { row: PositionRow }) {
         </Txt>
       </View>
     </Pressable>
-  );
-}
-
-function CreatorEarnings({ p }: { p: Profile }) {
-  return (
-    <View style={{ backgroundColor: "#1F1538", borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Fi w={58} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Txt s={14} w="semi">
-          Creator earnings
-        </Txt>
-        <Txt s={12} c={C.text2}>
-          {p.made.length === 1 ? "1 market" : `${p.made.length} markets`}
-        </Txt>
-      </View>
-      <Txt w="display" s={20} c={C.purpleText}>
-        {usd(p.creatorEarnings, { dp: 0 })}
-      </Txt>
-    </View>
   );
 }
 
@@ -95,7 +76,7 @@ export default function UserProfile() {
 
         <View style={{ flexDirection: "row", gap: 8 }}>
           <StatTile value={p ? usdCompact(p.pnl30d, true) : "—"} label="30-day P&L" color={p ? pnlColor(p.pnl30d) : C.text} />
-          <StatTile value={p ? pct(p.winRatePct) : "—"} label="Win rate" />
+          <StatTile value={p ? winRate(p) : "—"} label="Win rate" />
           <StatTile value={p ? count(p.followers) : "—"} label="Followers" />
         </View>
 

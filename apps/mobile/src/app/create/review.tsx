@@ -110,7 +110,8 @@ export default function CreateReview() {
           <Line label="Bond" value={usd(d.bond, { dp: 0 })} />
           <Line label="Trading stops" value={d.tradingStops ? dayTime(d.tradingStops) : "—"} />
           <Line label="Settled by" value={settledByLabel(d) || "—"} />
-          <Line label="You earn" value={c ? `${c.creatorFeePct}% of every trade` : "—"} color={C.purpleText} last />
+          <Line label="You earn" value={c ? `${c.creatorFeePct}% of every trade` : "—"} color={C.purpleText} />
+          <Line label="Earned so far" value={c ? usd(c.creatorEarnings) : "—"} color={C.purpleText} last />
         </View>
 
         {!complete ? (

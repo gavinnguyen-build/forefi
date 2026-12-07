@@ -32,9 +32,16 @@ export default function Deposit() {
   const [crypto, setCrypto] = React.useState<DepositIntent | null>(null);
 
   const next = React.useCallback(() => {
-    if (starting) router.replace("/onboarding/one-tap" as never);
+    if (starting) router.push("/onboarding/one-tap" as never);
     else goBack("/wallet");
   }, [starting]);
+
+  /** Back is always back. During get-started the step before Add money is sign-in (canvas: 02 → 01). */
+  const back = React.useCallback(() => {
+    if (!starting) return goBack("/wallet");
+    if (router.canGoBack()) return router.back();
+    void auth.logout().finally(() => router.replace("/sign-in" as never));
+  }, [starting, auth]);
 
   const finish = React.useCallback(() => {
     setCrypto(null);
@@ -80,7 +87,7 @@ export default function Deposit() {
 
   return (
     <Screen>
-      <Header title="Add money" onBack={next} />
+      <Header title="Add money" onBack={back} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: 20, paddingBottom: bottom, gap: 18 }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingTop: 28, paddingBottom: 8, alignItems: "center", gap: 6 }}>
           <Txt w="display" s={64} lh={1} style={{ letterSpacing: -1 }}>
@@ -119,7 +126,10 @@ export default function Deposit() {
           <MethodRow title="Crypto" sub="Any token, any chain" selected={method === "crypto"} onPress={() => setMethod("crypto")} last tile={<Gradient w={40} h={40} r={12} diagonal />} />
         </View>
         <View style={{ flex: 1 }} />
-        <Btn label={label} kind="light" h={58} bold loading={busy} onPress={() => void pay()} />
+        <View style={{ gap: 12 }}>
+          <Btn label={label} kind="light" h={58} bold loading={busy} onPress={() => void pay()} />
+          {starting ? <Btn label="Skip" kind="text" h={48} r={16} fs={15} disabled={busy} onPress={next} /> : null}
+        </View>
       </ScrollView>
       <CryptoDepositSheet intent={crypto} amountLabel={dollars} onClose={() => setCrypto(null)} onDone={finish} />
     </Screen>

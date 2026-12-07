@@ -11,6 +11,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } f
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { queryClient, useMe, useRealtime } from "@/lib/queries";
 import { C } from "@/ui/theme";
+import { withWebFrame } from "@/lib/web-frame";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -42,7 +43,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
 
   React.useEffect(() => {
@@ -71,3 +72,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default withWebFrame(RootLayout);

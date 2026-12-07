@@ -71,7 +71,9 @@ export default function Share() {
   } else if (profile.data) {
     const u = profile.data;
     const amount = usdCompact(u.pnl30d, true);
-    card = { label: "Last 30 days", big: amount, line: `${pct(u.winRatePct)} wins`, handle: at(u.handle), link: `https://forefi.app/u/${encodeURIComponent(u.handle.replace(/^@/, ""))}`, say: `${at(u.handle)} on Forefi: ${amount} in 30 days, ${pct(u.winRatePct)} wins` };
+    // Under 10 settled bets there is no win rate yet: "New" (same rule as the profile).
+    const rate = u.winRatePct == null ? null : `${pct(u.winRatePct)} wins`;
+    card = { label: "Last 30 days", big: amount, line: rate ?? "New", handle: at(u.handle), link: `https://forefi.app/u/${encodeURIComponent(u.handle.replace(/^@/, ""))}`, say: `${at(u.handle)} on Forefi: ${amount} in 30 days${rate ? `, ${rate}` : ""}` };
   }
 
   const active = settlementId ? settlement : orderId ? order : profile;

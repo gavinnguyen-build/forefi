@@ -3,7 +3,7 @@ import React from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Order, Outcome } from "@forefi/shared-types";
+import type { ApiErrorBody, Order, Outcome } from "@forefi/shared-types";
 import { C, sideText } from "@/ui/theme";
 import { Chip, Txt, goBack } from "@/ui/kit";
 import { Sheet, SlideToConfirm, haptic } from "@/ui/trade";
@@ -11,6 +11,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { K, refreshMoney, useEvent, usePortfolio } from "@/lib/queries";
 import { cents, shares, usd } from "@/lib/format";
+import { EdgeState } from "@/features/trade/blocks";
 import { FAILED_LINE, errBody, isFinal, leaveTo, placeAndSign, rowTitle, sideLabel, useQuote } from "@/features/trade/flow";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
@@ -35,6 +36,7 @@ export default function Sell() {
   const [part, setPart] = React.useState<number>(100);
   const [busy, setBusy] = React.useState(false);
   const [line, setLine] = React.useState<string | null>(null);
+  const [blockedErr, setBlockedErr] = React.useState<ApiErrorBody | null>(null);
   const slide = React.useRef<{ sig: string; key: string } | null>(null);
 
   const match = (r: { marketId: string; outcome: Outcome }) => r.marketId === marketId && r.outcome === outcome;
@@ -60,7 +62,8 @@ export default function Sell() {
       leaveTo("/portfolio");
     } else {
       haptic("error");
-      setLine(order.error?.message || FAILED_LINE);
+      if (order.error?.code === "region_blocked") setBlockedErr(order.error);
+      else setLine(order.error?.message || FAILED_LINE);
     }
   };
 
@@ -79,14 +82,17 @@ export default function Sell() {
       if (isFinal(e)) slide.current = null;
       const b = errBody(e);
       haptic("error");
-      setLine(b.message || FAILED_LINE);
+      if (b.code === "region_blocked") setBlockedErr(b);
+      else setLine(b.message || FAILED_LINE);
       if (b.code === "quote_expired" || b.code === "price_moved") refresh();
     } finally {
       setBusy(false);
     }
   };
 
-  const message = line ?? quoteError?.message ?? (loaded && !position ? "Nothing to sell here." : null);
+  // 35 Edge states: a region answer (from the quote or the order) shows the designed card instead of the controls.
+  const blocked = blockedErr ?? (quoteError?.code === "region_blocked" ? quoteError : null);
+  const message = blocked ? null : (line ?? quoteError?.message ?? (loaded && !position ? "Nothing to sell here." : null));
 
   return (
     <Sheet caption={position ? rowTitle(position) : event.data?.title} captionColor={C.muted} gap={18} onDismiss={() => goBack("/portfolio")}>
@@ -122,30 +128,36 @@ export default function Sell() {
         ) : null}
       </View>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {PARTS.map(([v, label]) => (
-          <Chip
-            key={v}
-            label={label}
-            h={44}
-            selected={part === v}
-            onPress={() => {
-              setPart(v);
-              setLine(null);
+      {blocked ? (
+        <EdgeState error={blocked} onAddMoney={() => leaveTo("/")} onCancel={() => setBlockedErr(null)} onStillIn={() => setBlockedErr(null)} onSimilar={() => leaveTo("/explore")} />
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {PARTS.map(([v, label]) => (
+              <Chip
+                key={v}
+                label={label}
+                h={44}
+                selected={part === v}
+                onPress={() => {
+                  setPart(v);
+                  setLine(null);
+                }}
+              />
+            ))}
+          </View>
+
+          <SlideToConfirm
+            label="Slide to sell"
+            color={C.text}
+            busy={busy}
+            disabled={!quote}
+            onConfirm={() => {
+              if (quote) void place(quote.quoteId);
             }}
           />
-        ))}
-      </View>
-
-      <SlideToConfirm
-        label="Slide to sell"
-        color={C.text}
-        busy={busy}
-        disabled={!quote}
-        onConfirm={() => {
-          if (quote) void place(quote.quoteId);
-        }}
-      />
+        </>
+      )}
     </Sheet>
   );
 }

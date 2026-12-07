@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     crew_dispute_window_hours: int = 24
 
     one_tap_days: int = 30
+    # 1-tap (server-side signing within the user's limits) with real money. Off by default: every trade is
+    # signed on the device until the executor's signer path is cleared. Same flag the executor reads.
+    one_tap_real_money: bool = False
     # Background workers (Redis relay, trade posts, auto-copy). Tests switch them off.
     background_tasks: bool = True
     copy_poll_seconds: float = 3.0

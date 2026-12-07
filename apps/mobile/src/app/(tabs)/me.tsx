@@ -2,11 +2,11 @@
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useBalance, useMe, useUser } from "@/lib/queries";
-import { count, pct, usd, usdCompact } from "@/lib/format";
+import { count, usd, usdCompact } from "@/lib/format";
 import { C } from "@/ui/theme";
 import { Avatar, EmptyCard, RoundBtn, Screen, SkeletonRow, Tabs, Txt, hair, useTopPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
-import { ActivityItem, HalfBtn, MadeItem, Oops, StatTile, go, pnlColor } from "@/features/social/parts";
+import { ActivityItem, CreatorEarnings, HalfBtn, MadeItem, Oops, StatTile, go, pnlColor, winRate } from "@/features/social/parts";
 
 type Tab = "activity" | "made" | "copying";
 
@@ -45,7 +45,7 @@ export default function MyProfile() {
 
         <View style={{ flexDirection: "row", gap: 8 }}>
           <StatTile value={p ? usdCompact(p.pnl30d, true) : "—"} label="30-day P&L" color={p ? pnlColor(p.pnl30d) : C.text} />
-          <StatTile value={p ? pct(p.winRatePct) : "—"} label="Win rate" />
+          <StatTile value={p ? winRate(p) : "—"} label="Win rate" />
           <StatTile value={p?.rank != null ? `#${count(p.rank)}` : "—"} label="Leaderboard" color={C.purpleText} purple onPress={() => go("/leaderboard")} />
         </View>
 
@@ -88,7 +88,14 @@ export default function MyProfile() {
           )
         ) : tab === "made" ? (
           p.made.length ? (
-            p.made.map((row, i) => <MadeItem key={row.marketId} row={row} last={i === p.made.length - 1} />)
+            <>
+              <View style={{ paddingTop: 8, paddingBottom: 4 }}>
+                <CreatorEarnings p={p} />
+              </View>
+              {p.made.map((row, i) => (
+                <MadeItem key={row.marketId} row={row} last={i === p.made.length - 1} />
+              ))}
+            </>
           ) : (
             <View style={{ paddingTop: 8 }}>
               <EmptyCard title="No markets yet" body="Ask a question. Earn on every trade." action="Open a market" onAction={() => go("/create")} />

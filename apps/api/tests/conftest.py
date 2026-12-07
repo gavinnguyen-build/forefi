@@ -22,6 +22,7 @@ from forefi_api.settings import REPO_ROOT, Settings
 MIGRATIONS = [
     REPO_ROOT / "infra" / "supabase" / "migrations" / "0001_init.sql",
     REPO_ROOT / "apps" / "api" / "migrations" / "0002_api_prefs.sql",
+    REPO_ROOT / "infra" / "supabase" / "migrations" / "0003_sources_rounds.sql",
 ]
 
 

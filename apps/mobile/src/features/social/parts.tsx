@@ -2,12 +2,12 @@
 import React from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
-import type { ActivityRow, EventDetail, MadeRow, Order } from "@forefi/shared-types";
+import type { ActivityRow, EventDetail, MadeRow, Order, Profile } from "@forefi/shared-types";
 import { api, ApiError } from "@/lib/api";
 import { useEvent, useMe, useUser } from "@/lib/queries";
-import { relDay, usd, usdCompact } from "@/lib/format";
+import { pct, relDay, usd, usdCompact } from "@/lib/format";
 import { C, F } from "@/ui/theme";
-import { Btn, Txt, hair, useBottomPad } from "@/ui/kit";
+import { Btn, Fi, Txt, hair, useBottomPad } from "@/ui/kit";
 import { MarketIcon } from "@/ui/market";
 
 /** Other groups' routes are plain path strings (typed routes are off). */
@@ -15,6 +15,29 @@ export const go = (path: string) => router.push(path as never);
 
 export const isNeg = (m: string | null | undefined) => !!m && m.trim().startsWith("-");
 export const pnlColor = (m: string | null | undefined) => (isNeg(m) ? C.noText : C.yes);
+
+/** Win rate for stat tiles and cards: "62%", or "New" until 10 bets have settled (the API sends null). */
+export const winRate = (p: Pick<Profile, "winRatePct">) => (p.winRatePct == null ? "New" : pct(p.winRatePct));
+
+/** "Creator earnings · 6 markets · $1,240" card from 20 Someone's profile (also on 19 My profile → My markets). */
+export function CreatorEarnings({ p }: { p: Profile }) {
+  return (
+    <View style={{ backgroundColor: "#1F1538", borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <Fi w={58} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt s={14} w="semi">
+          Creator earnings
+        </Txt>
+        <Txt s={12} c={C.text2}>
+          {p.made.length === 1 ? "1 market" : `${p.made.length} markets`}
+        </Txt>
+      </View>
+      <Txt w="display" s={20} c={C.purpleText}>
+        {usd(p.creatorEarnings, { dp: 0 })}
+      </Txt>
+    </View>
+  );
+}
 
 /** 3-up stat tile (19 / 20): Fredoka 20 value over a 12px label. */
 export function StatTile({ value, label, color = C.text, purple, onPress }: { value: string; label: string; color?: string; purple?: boolean; onPress?: () => void }) {

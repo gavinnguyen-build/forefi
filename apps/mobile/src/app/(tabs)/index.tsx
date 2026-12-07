@@ -10,6 +10,7 @@ import { sideText } from "@/ui/theme";
 import { useBalance, useFeed, useMe } from "@/lib/queries";
 import { ago, cents, delta, usd } from "@/lib/format";
 import { Retry, YN, go, toChat, toEvent, toTrade, toUser, upColor } from "@/features/discover/shared";
+import { RoundCard } from "@/features/discover/RoundCard";
 
 const TABS: { key: FeedTab; label: string }[] = [
   { key: "following", label: "Following" },
@@ -81,7 +82,7 @@ function TradeCard({ item }: { item: TradeItem }) {
         </View>
       </Pressable>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        {item.side === "buy" && market.status === "open" ? <Btn label={`Copy ${YN(item.outcome)}`} h={44} onPress={() => toTrade(market.id, item.outcome, user.id)} style={{ flex: 1 }} /> : <View style={{ flex: 1 }} />}
+        {item.side === "buy" && market.status === "open" ? <Btn label={`Copy ${YN(item.outcome)}`} h={44} onPress={() => toTrade(market.id, item.outcome, user.id, event.id)} style={{ flex: 1 }} /> : <View style={{ flex: 1 }} />}
         <Pressable accessibilityRole="button" accessibilityLabel={`Comments, ${item.comments}`} onPress={() => toChat(event.id)} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: C.cardHi, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}>
           <Icon name="comment" size={18} />
           <Txt s={14}>{item.comments}</Txt>
@@ -112,8 +113,8 @@ function CreatedCard({ item }: { item: CreatedItem }) {
         </Txt>
       </Pressable>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <TintSide outcome="yes" price={market.yesPrice} onPress={() => toTrade(market.id, "yes")} />
-        <TintSide outcome="no" price={market.noPrice} onPress={() => toTrade(market.id, "no")} />
+        <TintSide outcome="yes" price={market.yesPrice} onPress={() => toTrade(market.id, "yes", undefined, event.id)} />
+        <TintSide outcome="no" price={market.noPrice} onPress={() => toTrade(market.id, "no", undefined, event.id)} />
       </View>
       {f && f.count > 0 ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -147,6 +148,7 @@ function HotCard({ item }: { item: HotItem }) {
 function Card({ item }: { item: FeedItem }) {
   if (item.kind === "trade") return <TradeCard item={item} />;
   if (item.kind === "market_created") return <CreatedCard item={item} />;
+  if (item.kind === "round") return <RoundCard event={item.event} />;
   return <HotCard item={item} />;
 }
 
@@ -223,6 +225,8 @@ export default function Feed() {
             <Retry line="Couldn't load your feed." onRetry={() => void feed.refetch()} />
           ) : tab === "following" ? (
             <EmptyCard title="Quiet in here" body="Follow a few sharps to fill your feed." action="Find sharps" onAction={() => go("/onboarding/sharps?from=feed")} />
+          ) : tab === "live" ? (
+            <EmptyCard title="Quiet in here" body="Nothing live right now. Check back soon." />
           ) : (
             <EmptyCard title="Quiet in here" body="Nothing to show yet." />
           )

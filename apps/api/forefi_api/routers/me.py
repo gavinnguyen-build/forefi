@@ -39,6 +39,8 @@ async def patch_me(ctx: CtxDep, user_id: UserId, body: s.MePatch) -> s.Me:
 
 @router.post("/me/one-tap", response_model=s.Me)
 async def grant_one_tap(ctx: CtxDep, user_id: UserId, body: s.OneTapReq) -> s.Me:
+    if not ctx.settings.one_tap_real_money:
+        raise invalid("1-tap trading is coming soon. Confirm each trade on this phone for now.")
     if body.per_trade < 1_000_000 or body.per_day < body.per_trade:
         raise invalid("Set a per-bet limit of at least $1 and a daily limit above it.")
     # The wallet id only exists once the signer is added on the device — refresh it now.

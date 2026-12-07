@@ -121,6 +121,7 @@ export const api = {
   comments: (id: string) => call<Comment[]>("GET", `/events/${id}/comments`),
   comment: (id: string, body: string) => call<Comment>("POST", `/events/${id}/comments`, { body }),
   watch: (id: string, on: boolean) => call<void>(on ? "POST" : "DELETE", `/events/${id}/watch`),
+  rounds: (p: { asset?: string; duration?: number } = {}) => call<{ items: EventCard[] }>("GET", "/rounds" + qs(p)),
   search: (q: string) => call<{ markets: EventCard[]; marketsTotal: number; people: SharpPick[] }>("GET", "/search" + qs({ q })),
 
   // trading

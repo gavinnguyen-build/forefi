@@ -45,6 +45,8 @@ export default function OneTap() {
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** Off on the server (ONE_TAP_REAL_MONEY): shown as "Coming soon"; every trade is confirmed on this phone. */
+  const unavailable = me.data ? !me.data.oneTap.available : false;
 
   const next = () => {
     if (returning) goBack(from === "settings" ? "/settings" : "/");
@@ -77,10 +79,10 @@ export default function OneTap() {
             Trade in one tap
           </Txt>
           <Txt s={15} lh={1.5} c={error ? C.noText : C.muted} center accessibilityLiveRegion="polite">
-            {error ?? "Approve once. Trade anywhere."}
+            {error ?? (unavailable ? "Coming soon. For now you confirm each trade on this phone." : "Approve once. Trade anywhere.")}
           </Txt>
         </View>
-        <View style={{ backgroundColor: C.card, borderRadius: 22, paddingVertical: 6, paddingHorizontal: 18 }}>
+        <View pointerEvents={unavailable ? "none" : "auto"} accessibilityState={{ disabled: unavailable }} style={{ backgroundColor: C.card, borderRadius: 22, paddingVertical: 6, paddingHorizontal: 18, opacity: unavailable ? 0.45 : 1 }}>
           <LimitRow label="Max per bet" value={usd(dollarsToMicros(limits.bet), { dp: 0 })} onPress={() => setLimits((l) => cycleBet(l.bet, l.day))} />
           <LimitRow label="Max per day" value={usd(dollarsToMicros(limits.day), { dp: 0 })} onPress={() => setLimits((l) => cycleDay(l.bet, l.day))} />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 }}>
@@ -92,8 +94,14 @@ export default function OneTap() {
         </View>
         <View style={{ flex: 1 }} />
         <View style={{ gap: 12 }}>
-          <Btn label="Turn on 1-tap trading" loading={busy} onPress={() => void turnOn()} />
-          <Btn label="Not now" kind="text" h={48} r={16} fs={15} disabled={busy} onPress={next} />
+          {unavailable ? (
+            <Btn label="Continue" onPress={next} />
+          ) : (
+            <>
+              <Btn label="Turn on 1-tap trading" loading={busy} onPress={() => void turnOn()} />
+              <Btn label="Not now" kind="text" h={48} r={16} fs={15} disabled={busy} onPress={next} />
+            </>
+          )}
         </View>
       </ScrollView>
     </Screen>

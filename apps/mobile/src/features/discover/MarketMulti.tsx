@@ -22,7 +22,7 @@ function SideBtn({ outcome, label, a11y, disabled, onPress }: { outcome: Outcome
   );
 }
 
-function AnswerRow({ m, color, open }: { m: MarketLite; color: string; open: boolean }) {
+function AnswerRow({ m, color, open, eventId }: { m: MarketLite; color: string; open: boolean; eventId: string }) {
   const off = !open || m.status !== "open";
   return (
     <View style={{ backgroundColor: C.card, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -33,8 +33,8 @@ function AnswerRow({ m, color, open }: { m: MarketLite; color: string; open: boo
       <Txt w="display" s={20}>
         {m.chance}%
       </Txt>
-      <SideBtn outcome="yes" label={`Yes ${cents(m.yesPrice)}`} a11y={`${m.title}, Yes ${cents(m.yesPrice)}`} disabled={off} onPress={() => toTrade(m.id, "yes")} />
-      <SideBtn outcome="no" label="No" a11y={`${m.title}, No ${cents(m.noPrice)}`} disabled={off} onPress={() => toTrade(m.id, "no")} />
+      <SideBtn outcome="yes" label={`Yes ${cents(m.yesPrice)}`} a11y={`${m.title}, Yes ${cents(m.yesPrice)}`} disabled={off} onPress={() => toTrade(m.id, "yes", undefined, eventId)} />
+      <SideBtn outcome="no" label="No" a11y={`${m.title}, No ${cents(m.noPrice)}`} disabled={off} onPress={() => toTrade(m.id, "no", undefined, eventId)} />
     </View>
   );
 }
@@ -76,7 +76,7 @@ export function MarketMulti({ event }: { event: EventDetail }) {
 
         <View style={{ gap: 8 }}>
           {shown.map((m, i) => (
-            <AnswerRow key={m.id} m={m} color={colorOf(m, i)} open={event.status === "open"} />
+            <AnswerRow key={m.id} m={m} color={colorOf(m, i)} open={event.status === "open"} eventId={event.id} />
           ))}
         </View>
 

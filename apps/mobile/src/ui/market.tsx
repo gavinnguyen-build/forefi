@@ -161,11 +161,14 @@ export function LineChart({ series, width, height = 120, label }: { series: Char
   );
 }
 
-/** Tinted two-line YES / NO button (feed crew card: 52 high; market footer uses SolidSide). */
-export function TintSide({ outcome, price, onPress, h = 52, inline, style }: { outcome: "yes" | "no"; price: string | null; onPress?: () => void; h?: number; inline?: boolean; style?: StyleProp<ViewStyle> }) {
-  const label = outcome === "yes" ? "YES" : "NO";
+/**
+ * Tinted two-line YES / NO button (feed crew card: 52 high; market footer uses SolidSide).
+ * `label` renames the side in the same colours (Quick rounds: UP on the YES colours, DOWN on the NO colours).
+ */
+export function TintSide({ outcome, price, onPress, h = 52, inline, style, label: named, disabled }: { outcome: "yes" | "no"; price: string | null; onPress?: () => void; h?: number; inline?: boolean; style?: StyleProp<ViewStyle>; label?: string; disabled?: boolean }) {
+  const label = named ?? (outcome === "yes" ? "YES" : "NO");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${cents(price)}`} onPress={onPress} style={({ pressed }) => [{ flex: 1, height: h, borderRadius: inline ? 12 : 14, backgroundColor: sideTint(outcome), alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 }, style]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${cents(price)}`} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [{ flex: 1, height: h, borderRadius: inline ? 12 : 14, backgroundColor: sideTint(outcome), alignItems: "center", justifyContent: "center", opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
       {inline ? (
         <Txt s={14} w="bold" c={sideText(outcome)}>
           {label} {cents(price)}

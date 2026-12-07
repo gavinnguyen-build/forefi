@@ -11,7 +11,7 @@ from .. import schemas as s
 from ..context import Ctx
 from ..db import Pool
 from ..errors import invalid, not_found
-from . import markets, portfolio
+from . import crew, markets, portfolio
 from .copy_engine import SAME_PCT
 
 PAGE = 20
@@ -94,7 +94,7 @@ async def _hot_items(db: Pool, viewer_id: str, limit: int = 5) -> list[s.FeedIte
     rows = await db.fetch(
         f"""select m.id as market_id, m.event_id, m.updated_at
             from markets m join events e on e.id = m.event_id
-            where m.status = 'open' and e.status = 'open' and m.yes_price_micros is not null
+            where m.status = 'open' and e.status = 'open' and e.round is null and m.yes_price_micros is not null
               and m.prev_yes_price_micros is not null and m.yes_price_micros <> m.prev_yes_price_micros
               and {markets.visible_sql('$1')}
             order by abs(m.yes_price_micros - m.prev_yes_price_micros) desc, e.volume_24h_micros desc
@@ -121,14 +121,19 @@ async def _hot_items(db: Pool, viewer_id: str, limit: int = 5) -> list[s.FeedIte
 
 
 async def _live_items(db: Pool, viewer_id: str) -> list[s.FeedItem]:
+    """Quick rounds first (soonest close), then the other markets that close within a day."""
+    items: list[s.FeedItem] = [
+        s.FeedRound(id=f"round:{card.id}", event=card, at=card.round.opens_at)
+        for card in await markets.list_rounds(db, viewer_id) if card.round is not None
+    ]
     events = await db.fetch(
         f"""select {markets.EVENT_COLS} from events e
-            where e.status = 'open' and e.close_time > now() and e.close_time <= now() + interval '24 hours'
+            where e.status = 'open' and e.round is null
+              and e.close_time > now() and e.close_time <= now() + interval '24 hours'
               and {markets.visible_sql('$1')}
             order by e.volume_24h_micros desc, e.id limit 30""",
         viewer_id,
     )
-    items: list[s.FeedItem] = []
     for b in await markets.build_bundles(db, events, viewer_id):
         if b.leading and b.card.close_time:
             items.append(s.FeedHot(id=f"live:{b.card.id}", event=b.card, market=b.leading, at=b.card.close_time))
@@ -177,9 +182,17 @@ _TOPIC_LABEL = {"economy": "Macro", "crypto": "Crypto", "sports": "Sports", "pol
                 "culture": "Culture", "weather": "Weather", "local": "Local", "crew": "Crew"}
 
 
-def blurb(kind: str, top_category: str | None, wins: int, losses: int) -> str:
+MIN_SETTLED_FOR_RATE = 10  # below this a win rate says nothing: the app shows "New"
+
+
+def win_rate(wins: int, losses: int) -> int | None:
     total = wins + losses
-    rate = f"{mapping.div_round(wins * 100, total)}% wins" if total > 0 else "New here"
+    return mapping.div_round(wins * 100, total) if total >= MIN_SETTLED_FOR_RATE else None
+
+
+def blurb(kind: str, top_category: str | None, wins: int, losses: int) -> str:
+    pct = win_rate(wins, losses)
+    rate = f"{pct}% wins" if pct is not None else "New"
     if kind == "tracked":
         return f"Tracked wallet · {rate}"
     return f"{_TOPIC_LABEL.get((top_category or '').lower(), 'All-round')} · {rate}"
@@ -344,22 +357,28 @@ async def profile(ctx: Ctx, viewer_id: str, id_or_handle: str) -> s.Profile:
                    (select count(*) from follows f where f.follower_id = u.id) as following,
                    exists (select 1 from follows f where f.follower_id = $2::uuid and f.followee_id = u.id)
                      as is_following,
-                   (select coalesce(sum(pm.creator_fees_micros), 0)::bigint from pm_amm_markets pm
-                    where pm.creator_id = u.id) as earnings,
                    (select pnl_micros from user_stats st where st.user_id = u.id and st.period = 'season') as pnl,
                    (select wins from user_stats st where st.user_id = u.id and st.period = 'all') as wins,
-                   (select losses from user_stats st where st.user_id = u.id and st.period = 'all') as losses
+                   (select losses from user_stats st where st.user_id = u.id and st.period = 'all') as losses,
+                   (select count(*) filter (where se.won) from settlements se where se.user_id = u.id) as s_wins,
+                   (select count(*) filter (where not se.won) from settlements se where se.user_id = u.id)
+                     as s_losses
             from users u where u.id = $1::uuid""",
         user_id, viewer_id,
     )
     is_me = user_id == viewer_id
     visible = is_me or row["positions_public"]
-    wins, losses = int(row["wins"] or 0), int(row["losses"] or 0)
+    # user_stats (indexer) when it has the person, else their own settled bets here.
+    if row["wins"] is not None or row["losses"] is not None:
+        wins, losses = int(row["wins"] or 0), int(row["losses"] or 0)
+    else:
+        wins, losses = int(row["s_wins"] or 0), int(row["s_losses"] or 0)
     rank = await _rank(db, "season", user_id)
     return s.Profile(
         **dict(mapping.user_lite(row)),
         pnl30d=int(row["pnl"] or 0),
-        win_rate_pct=mapping.div_round(wins * 100, wins + losses) if wins + losses else 0,
+        win_rate_pct=win_rate(wins, losses),
+        settled_count=wins + losses,
         followers=row["followers"],
         following=row["following"],
         is_following=row["is_following"],
@@ -368,7 +387,7 @@ async def profile(ctx: Ctx, viewer_id: str, id_or_handle: str) -> s.Profile:
         auto_copy=None if is_me else await get_copy_rule(db, viewer_id, user_id),
         positions=await portfolio.open_positions(db, user_id) if visible else None,
         made=await markets.made_rows(db, user_id, viewer_id),
-        creator_earnings=int(row["earnings"]),
+        creator_earnings=await crew.creator_earnings(db, user_id),
         activity=await portfolio.activity(db, user_id, trades=visible, money=False, opened=True, limit=30),
         copying=await _copying(db, user_id) if is_me else None,
     )

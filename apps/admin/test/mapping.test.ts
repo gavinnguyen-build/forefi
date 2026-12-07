@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkBasicAuth } from "@/lib/auth";
-import { coverageTotals, toCoverageLine, type SnapshotRow } from "@/lib/coverage";
+import { coverageTotal, latestBySource, snapshotCount, sourceLines } from "@/lib/coverage";
 import { canDecide, toDisputeView, type DisputeRow } from "@/lib/disputes";
 import { canApprove, canReject, formatScore, toMatchGroups, type MatchRow, type MemberState } from "@/lib/matches";
 import { errorSummary, isStuck, mapLegs, stateTone } from "@/lib/orders";
@@ -127,17 +127,25 @@ describe("disputes", () => {
 });
 
 describe("coverage", () => {
-  const snap = (o: Partial<SnapshotRow>): SnapshotRow => ({
-    venue_id: "jupiter", venue_name: "Jupiter Prediction", enabled: true, total_active: 200, indexed: 190,
-    volume_total_micros: "1000000000000", volume_indexed_micros: "990000000000", ts: new Date(), ...o,
+  it("reads by_source counts in either shape", () => {
+    expect([snapshotCount(12), snapshotCount("40"), snapshotCount({ markets: 7 }), snapshotCount(-1), snapshotCount("x"), snapshotCount(null)]).toEqual([12, 40, 7, null, null, null]);
   });
-  it("maps snapshots and totals with integer math", () => {
-    const lines = [snap({}), snap({ venue_id: "pm_amm", total_active: 100, indexed: 20, volume_total_micros: "9000000000000000000000", volume_indexed_micros: "1000000000000000000000" })];
-    expect(toCoverageLine(lines[0]!)).toMatchObject({ countBps: 9500, volumeBps: 9900 });
-    const t = coverageTotals(lines.map(toCoverageLine));
-    expect(t).toMatchObject({ indexed: 210, total: 300, countBps: 7000, countMeetsGoal: false, volumeTotalMicros: "9000000001000000000000", volumeBps: 1111, volumeMeetsGoal: false });
-    expect(coverageTotals([toCoverageLine(snap({}))])).toMatchObject({ countMeetsGoal: true, volumeMeetsGoal: true });
-    expect(coverageTotals([])).toMatchObject({ countBps: null, countMeetsGoal: null });
+  it("takes the newest snapshot per source, and the live count where there is none", () => {
+    const old = new Date("2026-12-07T00:00:00Z");
+    const fresh = new Date("2026-12-07T01:00:00Z");
+    const snaps = latestBySource([
+      { venue_id: "jupiter", by_source: { polymarket: 10, bisonfi: { markets: 24 }, junk: 3 }, ts: old },
+      { venue_id: "jupiter2", by_source: { polymarket: 12000 }, ts: fresh },
+    ]);
+    const lines = sourceLines(snaps, new Map([["crew", { markets: 1279, ts: fresh }], ["polymarket", { markets: 11990, ts: fresh }]]));
+    expect(lines.map((l) => [l.label, l.markets, l.from])).toEqual([
+      ["Polymarket", 12000, "snapshot"],
+      ["Forecast", 24, "snapshot"],
+      ["Crew", 1279, "index"],
+      ["World", 0, "none"],
+    ]);
+    expect(lines[0]).toMatchObject({ indexed: 11990, updatedAt: fresh });
+    expect(coverageTotal(lines)).toBe(13303);
   });
 });
 

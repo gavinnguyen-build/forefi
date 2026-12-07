@@ -76,6 +76,8 @@ class UserLite(CamelModel):
 
 class OneTap(CamelModel):
     enabled: bool
+    # False while the server flag ONE_TAP_REAL_MONEY is off: every trade is signed on the device.
+    available: bool = False
     per_trade: Money
     per_day: Money
     expires_at: datetime | None = None
@@ -118,6 +120,8 @@ class MarketLite(CamelModel):
     status: Status
     result: Outcome | None = None
     color: str | None = None
+    # Smallest buy the market accepts (Jupiter: $5). Left out when there is none.
+    min_usd: Money | None = None
 
 
 class FriendsIn(CamelModel):
@@ -125,6 +129,30 @@ class FriendsIn(CamelModel):
     avatars: list[UserLite]
     outcome: Outcome | None = None
     answer: str | None = None
+
+
+MarketSource = Literal["polymarket", "forecast", "crew", "world"]
+
+
+class RoundSide(CamelModel):
+    """One side of a Quick round: what to buy when the user taps UP / DOWN."""
+
+    KEEP_NULL = frozenset({"price"})
+
+    market_id: str
+    outcome: Outcome
+    price: Price | None = None
+
+
+class RoundInfo(CamelModel):
+    """5- or 15-minute up/down round (Jupiter Forecast)."""
+
+    asset: str
+    duration_min: int
+    opens_at: datetime
+    closes_at: datetime
+    up: RoundSide
+    down: RoundSide
 
 
 class EventCard(CamelModel):
@@ -143,6 +171,12 @@ class EventCard(CamelModel):
     volume: Money
     sparkline: list[int] | None = None
     friends_in: FriendsIn | None = None
+    source: MarketSource | None = None
+    round: RoundInfo | None = None
+
+
+class RoundsPage(CamelModel):
+    items: list[EventCard]
 
 
 class CrewInfo(CamelModel):
@@ -388,7 +422,14 @@ class FeedHot(CamelModel):
     at: datetime
 
 
-FeedItem = FeedTrade | FeedCreated | FeedHot
+class FeedRound(CamelModel):
+    kind: Literal["round"] = "round"
+    id: str
+    event: EventCard
+    at: datetime
+
+
+FeedItem = FeedTrade | FeedCreated | FeedHot | FeedRound
 
 
 class FeedPage(CamelModel):
@@ -438,10 +479,12 @@ class ActivityRow(CamelModel):
 
 
 class Profile(UserLite):
-    KEEP_NULL = frozenset({"positions"})
+    KEEP_NULL = frozenset({"positions", "winRatePct"})
 
     pnl30d: Money = Field(alias="pnl30d")
-    win_rate_pct: int
+    # None until the user has 10 settled bets: the app shows "New".
+    win_rate_pct: int | None = None
+    settled_count: int = 0
     followers: int
     following: int
     is_following: bool
@@ -527,6 +570,7 @@ class CreateCheck(CamelModel):
     similar: EventCard | None = None
     total: Money
     creator_fee_pct: int
+    creator_earnings: Money = 0
 
 
 class CreateMarketRes(CamelModel):
@@ -608,19 +652,21 @@ class WithdrawSignedReq(CamelModel):
     signed: str
 
 
-class CoverageRow(CamelModel):
-    KEEP_NULL = frozenset({"pct"})
+class CoverageSource(CamelModel):
+    KEEP_NULL = frozenset({"updatedAt"})
 
+    source: MarketSource
     label: str
-    pct: int | None = None
+    markets: int
+    updated_at: datetime | None = None
     note: str | None = None
 
 
 class CoverageView(CamelModel):
-    pct: int
-    indexed: int
+    """Tradable markets per source, counted from our own index. No industry-wide %."""
+
     total: int
-    rows: list[CoverageRow]
+    sources: list[CoverageSource]
     updated_at: datetime
 
 

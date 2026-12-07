@@ -10,7 +10,7 @@ import { Keypad, Sheet, SlideToConfirm, applyKey, haptic } from "@/ui/trade";
 import { newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { K, refreshMoney, useBalance, useEvent, useUser } from "@/lib/queries";
-import { cents, fromMicros, shares, toMicros } from "@/lib/format";
+import { cents, fromMicros, shares, toMicros, usd } from "@/lib/format";
 import { EdgeState, YoureIn } from "@/features/trade/blocks";
 import { FAILED_LINE, errBody, isFinal, leaveTo, placeAndSign, sideLabel, useQuote } from "@/features/trade/flow";
 
@@ -23,7 +23,6 @@ const CHIPS = [
 
 export default function Trade() {
   const params = useLocalSearchParams<{ marketId?: string; outcome?: string; copiedFrom?: string; eventId?: string }>();
-  const marketId = one(params.marketId) ?? "";
   const eventId = one(params.eventId);
   const copiedFrom = one(params.copiedFrom);
 
@@ -33,6 +32,8 @@ export default function Trade() {
   const balance = useBalance();
   const copied = useUser(copiedFrom);
 
+  /** Quick rounds may put UP and DOWN on two markets, so the market follows the picked side. */
+  const [marketId, setMarketId] = React.useState(one(params.marketId) ?? "");
   const [side, setSide] = React.useState<Outcome>(one(params.outcome) === "no" ? "no" : "yes");
   const [amount, setAmount] = React.useState("25");
   const [busy, setBusy] = React.useState(false);
@@ -48,9 +49,22 @@ export default function Trade() {
   const caption = event.data ? (event.data.isMulti && market && market.title !== event.data.title ? `${event.data.title} · ${market.title}` : event.data.title) : undefined;
   const price = (o: Outcome): string | null => (o === "yes" ? market?.yesPrice : market?.noPrice) ?? seen[o] ?? null;
 
+  // Quick round: the two tabs are UP (YES colours) and DOWN (NO colours) instead of YES / NO.
+  const round = event.data?.round ?? null;
+  const tabs: { key: string; label: string; marketId: string; outcome: Outcome; color: string; price: string | null }[] = round
+    ? [
+        { key: "up", label: "UP", marketId: round.up.marketId, outcome: round.up.outcome, color: C.yes, price: round.up.marketId === marketId ? price(round.up.outcome) : round.up.price },
+        { key: "down", label: "DOWN", marketId: round.down.marketId, outcome: round.down.outcome, color: C.no, price: round.down.marketId === marketId ? price(round.down.outcome) : round.down.price },
+      ]
+    : (["yes", "no"] as const).map((o) => ({ key: o, label: sideLabel(o), marketId, outcome: o, color: sideColor(o), price: price(o) }));
+  const current = tabs.find((t) => t.marketId === marketId && t.outcome === side) ?? tabs.find((t) => t.outcome === side) ?? tabs[0]!;
+
   const usdMicros = toMicros(amount);
   const hasAmount = BigInt(usdMicros) > 0n;
-  const { quote, error: quoteError, refresh } = useQuote(marketId && hasAmount && !done ? { marketId, outcome: side, side: "buy", usd: usdMicros } : null);
+  // Below the market's minimum (Jupiter: $5) the slide stays off and nothing is asked of the server.
+  const minUsd = market?.minUsd ?? null;
+  const belowMin = !!minUsd && hasAmount && BigInt(usdMicros) < BigInt(minUsd);
+  const { quote, error: quoteError, refresh } = useQuote(marketId && hasAmount && !belowMin && !done ? { marketId, outcome: side, side: "buy", usd: usdMicros } : null);
 
   React.useEffect(() => {
     if (quote) setSeen((s) => (s[quote.outcome] === quote.avgPrice ? s : { ...s, [quote.outcome]: quote.avgPrice }));
@@ -100,8 +114,10 @@ export default function Trade() {
     }
   };
 
-  const pick = (o: Outcome) => {
-    setSide(o);
+  const pick = (t: { marketId: string; outcome: Outcome }) => {
+    if (t.marketId !== marketId) setSeen({});
+    setMarketId(t.marketId);
+    setSide(t.outcome);
     setEdge(null);
     setLine(null);
   };
@@ -110,7 +126,7 @@ export default function Trade() {
     setLine(null);
   };
 
-  const color = sideColor(side);
+  const color = current.color;
   const message = line ?? (quoteError && quoteError.code !== "region_blocked" ? quoteError.message : null);
   const blocked: ApiErrorBody | null = edge ?? (quoteError?.code === "region_blocked" ? quoteError : null);
 
@@ -121,12 +137,11 @@ export default function Trade() {
       ) : (
         <>
           <View style={{ flexDirection: "row", backgroundColor: C.night, borderRadius: 14, padding: 4 }} accessibilityRole="tablist">
-            {(["yes", "no"] as const).map((o) => {
-              const on = o === side;
-              const p = price(o);
-              const label = p ? `${sideLabel(o)} ${cents(p)}` : sideLabel(o);
+            {tabs.map((t) => {
+              const on = t.key === current.key;
+              const label = t.price ? `${t.label} ${cents(t.price)}` : t.label;
               return (
-                <Pressable key={o} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} disabled={busy} onPress={() => pick(o)} hitSlop={{ top: 4, bottom: 4 }} style={{ flex: 1, height: 40, borderRadius: 11, backgroundColor: on ? sideColor(o) : "transparent", alignItems: "center", justifyContent: "center" }}>
+                <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} disabled={busy} onPress={() => pick(t)} hitSlop={{ top: 4, bottom: 4 }} style={{ flex: 1, height: 40, borderRadius: 11, backgroundColor: on ? t.color : "transparent", alignItems: "center", justifyContent: "center" }}>
                   <Txt s={15} w="bold" c={on ? C.night : C.muted}>
                     {label}
                   </Txt>
@@ -154,7 +169,11 @@ export default function Trade() {
                 You copy at the live price. It can differ from {copied.data.handle}'s.
               </Txt>
             ) : null}
-            {message && !blocked ? (
+            {belowMin && !blocked ? (
+              <Txt s={13} c={C.noText} center>
+                Minimum {usd(minUsd, { trimZero: true })}
+              </Txt>
+            ) : message && !blocked ? (
               <Txt s={13} c={C.noText} center>
                 {message}
               </Txt>
@@ -192,10 +211,10 @@ export default function Trade() {
               <Keypad onKey={(k) => edit(applyKey(amount, k))} />
 
               <SlideToConfirm
-                label={`Slide to buy ${sideLabel(side)}`}
+                label={`Slide to buy ${current.label}`}
                 color={color}
                 busy={busy}
-                disabled={!quote}
+                disabled={!quote || belowMin}
                 onConfirm={() => {
                   if (quote) void place(quote.quoteId);
                 }}

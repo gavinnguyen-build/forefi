@@ -107,7 +107,7 @@ function Row({ n, last }: { n: Notification; last: boolean }) {
       <Lead n={n} />
       <Words n={n} />
       {copy ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Copy ${YN(copy.outcome)}`} hitSlop={{ top: 5, bottom: 5 }} onPress={() => toTrade(copy.marketId, copy.outcome, n.user?.id)} style={({ pressed }) => ({ height: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: C.purple, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Copy ${YN(copy.outcome)}`} hitSlop={{ top: 5, bottom: 5 }} onPress={() => toTrade(copy.marketId, copy.outcome, n.user?.id, n.eventId ?? undefined)} style={({ pressed }) => ({ height: 34, paddingHorizontal: 14, borderRadius: 11, backgroundColor: C.purple, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.8 : 1 })}>
           <Txt s={13} w="semi" c={C.white}>
             Copy
           </Txt>

@@ -13,8 +13,9 @@ export const go = (path: string) => router.push(path as never);
 export const toEvent = (id: string) => go(`/event/${encodeURIComponent(id)}`);
 export const toChat = (id: string) => go(`/event/${encodeURIComponent(id)}/chat`);
 export const toUser = (id: string) => go(`/user/${encodeURIComponent(id)}`);
-export const toTrade = (marketId: string, outcome: Outcome, copiedFrom?: string) =>
-  go(`/trade?marketId=${encodeURIComponent(marketId)}&outcome=${outcome}${copiedFrom ? `&copiedFrom=${encodeURIComponent(copiedFrom)}` : ""}`);
+/** `eventId` lets the Buy sheet show the market's minimum and a Quick round's UP / DOWN. */
+export const toTrade = (marketId: string, outcome: Outcome, copiedFrom?: string, eventId?: string) =>
+  go(`/trade?marketId=${encodeURIComponent(marketId)}&outcome=${outcome}${copiedFrom ? `&copiedFrom=${encodeURIComponent(copiedFrom)}` : ""}${eventId ? `&eventId=${encodeURIComponent(eventId)}` : ""}`);
 
 // ───────────── data ─────────────
 /** Yes/No: the single market. Many answers: the leading one. */

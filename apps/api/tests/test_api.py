@@ -32,7 +32,7 @@ async def test_dev_auth_session_upsert(client: httpx.AsyncClient, ctx: Ctx) -> N
     me = res.json()
     assert me["handle"] == "sam" and me["onboarded"] is False and me["tracked"] is False
     assert me["avatarColor"] in ("#5CE1FF", "#FF8CB8", "#14F195", "#B98AFF", "#9FE7FF")
-    assert me["oneTap"] == {"enabled": False, "perTrade": "250000000", "perDay": "1000000000"}
+    assert me["oneTap"] == {"enabled": False, "available": False, "perTrade": "250000000", "perDay": "1000000000"}
     assert me["slippageBps"] == 200 and me["notifications"] == "all"
     again = (await client.post("/v1/auth/session", headers=auth("sam"))).json()
     assert again["id"] == me["id"]
@@ -54,7 +54,7 @@ async def test_dev_auth_refused_in_production(ctx: Ctx) -> None:
     assert res.status_code == 401
 
 
-async def test_me_patch_one_tap_onboarded(client: httpx.AsyncClient) -> None:
+async def test_me_patch_one_tap_onboarded(client: httpx.AsyncClient, ctx: Ctx) -> None:
     await login(client, "sam")
     await login(client, "maya")
     res = await client.patch("/v1/me", headers=auth("sam"), json={
@@ -67,15 +67,25 @@ async def test_me_patch_one_tap_onboarded(client: httpx.AsyncClient) -> None:
     taken = await client.patch("/v1/me", headers=auth("sam"), json={"handle": "maya"})
     assert taken.status_code == 422 and taken.json()["code"] == "invalid"
 
-    res = await client.post("/v1/me/one-tap", headers=auth("sam"),
-                            json={"signerId": "quorum-1", "perTrade": "50000000", "perDay": "200000000"})
-    tap = res.json()["oneTap"]
-    assert tap["enabled"] is True and tap["perTrade"] == "50000000" and tap["perDay"] == "200000000"
-    days = (datetime.fromisoformat(tap["expiresAt"].replace("Z", "+00:00")) - datetime.now(UTC)).days
-    assert days in (29, 30)
-    adv = (await client.get("/v1/me/advanced", headers=auth("sam"))).json()
-    assert adv["oneTapSignerId"] == "quorum-1" and adv["address"].startswith("DevWa11et")
-    assert (await client.delete("/v1/me/one-tap", headers=auth("sam"))).json()["oneTap"]["enabled"] is False
+    grant = {"signerId": "quorum-1", "perTrade": "50000000", "perDay": "200000000"}
+    off = (await client.get("/v1/me", headers=auth("sam"))).json()["oneTap"]
+    assert off["available"] is False and off["enabled"] is False  # ONE_TAP_REAL_MONEY defaults to off
+    refused = await client.post("/v1/me/one-tap", headers=auth("sam"), json=grant)
+    assert refused.status_code == 422 and refused.json()["code"] == "invalid"
+    assert await ctx.db.fetchval("select count(*) from session_grants") == 0
+
+    flag_on = ctx.settings.model_copy(update={"one_tap_real_money": True})
+    on = create_app(ctx=Ctx(**{**ctx.__dict__, "settings": flag_on}))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=on), base_url="http://api") as c:
+        res = await c.post("/v1/me/one-tap", headers=auth("sam"), json=grant)
+        tap = res.json()["oneTap"]
+        assert tap["enabled"] is True and tap["available"] is True
+        assert tap["perTrade"] == "50000000" and tap["perDay"] == "200000000"
+        days = (datetime.fromisoformat(tap["expiresAt"].replace("Z", "+00:00")) - datetime.now(UTC)).days
+        assert days in (29, 30)
+        adv = (await c.get("/v1/me/advanced", headers=auth("sam"))).json()
+        assert adv["oneTapSignerId"] == "quorum-1" and adv["address"].startswith("DevWa11et")
+        assert (await c.delete("/v1/me/one-tap", headers=auth("sam"))).json()["oneTap"]["enabled"] is False
     assert (await client.post("/v1/me/onboarded", headers=auth("sam"))).json()["onboarded"] is True
 
 
@@ -84,7 +94,11 @@ async def test_events_list_filters_and_pagination(client: httpx.AsyncClient, ctx
     await seed_event(ctx.db, "BTC above $120k", volume=9_000_000)
     await seed_event(ctx.db, "Lakers win tonight", category="sports", volume=5_000_000,
                      close_in=timedelta(hours=3))
-    await seed_event(ctx.db, "Rain in Hanoi tomorrow", venue="pm_amm", category="weather", volume=1_000_000)
+    maker = await ctx.db.fetchval("insert into users (handle) values ('rainmaker') returning id::text")
+    await seed_event(ctx.db, "Rain in Hanoi tomorrow", venue="pm_amm", category="weather", volume=1_000_000,
+                     creator=maker)
+    # Another app's market on the same pm-AMM program: never shown (crew = Forefi markets only).
+    await seed_event(ctx.db, "Stranger devnet market", venue="pm_amm", category="crew", volume=8_000_000)
     res = await client.get("/v1/events", params={"category": "trending", "limit": 2})
     assert res.status_code == 200, res.text
     page = res.json()
@@ -388,7 +402,7 @@ async def test_follow_profile_sharps_leaderboard(client: httpx.AsyncClient, ctx:
     maya = await login(client, "maya")
     whale = str(await ctx.db.fetchval("insert into users (handle, kind) values ('whale', 'tracked') returning id"))
     for uid, pnl, wins, losses, cat in ((maya, 500_000_000, 71, 29, "economy"), (whale, 900_000_000, 62, 38, None),
-                                        (sam, -20_000_000, 1, 3, "crypto")):
+                                        (sam, -20_000_000, 3, 6, "crypto")):
         for period in ("day", "week", "season", "all"):
             await ctx.db.execute(
                 "insert into user_stats (user_id, period, pnl_micros, wins, losses, top_category) "
@@ -408,6 +422,11 @@ async def test_follow_profile_sharps_leaderboard(client: httpx.AsyncClient, ctx:
     prof = (await client.get("/v1/users/maya", headers=auth("sam"))).json()
     assert prof["isFollowing"] is True and prof["followers"] == 1 and prof["isMe"] is False
     assert prof["pnl30d"] == "500000000" and prof["winRatePct"] == 71 and prof["rank"] == 2 and prof["sharp"] is True
+    assert prof["settledCount"] == 100
+    new = (await client.get("/v1/users/sam", headers=auth("maya"))).json()
+    assert new["winRatePct"] is None and new["settledCount"] == 9  # under 10 settled → the app shows "New"
+    assert [x["blurb"] for x in (await client.get("/v1/sharps", headers=auth("maya"))).json()] == [
+        "Tracked wallet · 62% wins", "Crypto · New"]
     assert len(prof["positions"]) == 1 and "copying" not in prof and "autoCopy" not in prof
     await client.patch("/v1/me", headers=auth("maya"), json={"positionsPublic": False})
     hidden = (await client.get(f"/v1/users/{maya}", headers=auth("sam"))).json()
@@ -538,6 +557,7 @@ async def test_crew_check(client: httpx.AsyncClient, ctx: Ctx) -> None:
     await seed_event(ctx.db, "Rain in Hanoi this Friday")
     ok = (await client.post("/v1/crew/check", headers=auth("sam"), json=_crew_req())).json()
     assert ok["ok"] is True and ok["total"] == "25000000" and ok["creatorFeePct"] == 1 and "reason" not in ok
+    assert ok["creatorEarnings"] == "0"
     assert ok["similar"]["title"] == "Rain in Hanoi this Friday"
     past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     bad: list[dict[str, Any]] = [
@@ -806,31 +826,92 @@ async def test_relay_deposit_provider(client: httpx.AsyncClient, ctx: Ctx) -> No
 
 
 # ───────────── coverage ─────────────
-async def test_coverage_is_public_and_uses_friendly_names(client: httpx.AsyncClient, ctx: Ctx) -> None:
+async def test_coverage_counts_tradable_markets_per_source(client: httpx.AsyncClient, ctx: Ctx) -> None:
     empty = (await client.get("/v1/coverage")).json()
-    assert empty["pct"] == 0 and [r["label"] for r in empty["rows"]] == ["Polymarket", "Kalshi", "World",
-                                                                        "Crew markets"]
-    assert empty["rows"][3] == {"label": "Crew markets", "pct": None, "note": "0 live"}
-    await ctx.db.execute("update venues set enabled = false where id = 'dflow'")
-    try:
-        for venue, total, indexed, age in (("jupiter", 1000, 100, 2), ("jupiter", 1000, 930, 0),
-                                           ("world", 200, 150, 0), ("pm_amm", 1284, 1284, 0),
-                                           ("dflow", 500, 0, 0)):
-            await ctx.db.execute(
-                "insert into coverage_snapshots (venue_id, total_active, indexed, ts) "
-                "values ($1, $2, $3, now() - make_interval(hours => $4))", venue, total, indexed, age)
-        res = await client.get("/v1/coverage")  # no auth header
-        assert res.status_code == 200
-        cov = res.json()
-        assert (cov["pct"], cov["indexed"], cov["total"]) == (90, 1080, 1200)
-        assert cov["rows"] == [
-            {"label": "Polymarket", "pct": 93}, {"label": "Kalshi", "pct": None, "note": "Coming soon"},
-            {"label": "World", "pct": 75}, {"label": "Crew markets", "pct": None, "note": "1,284 live"}]
-        for internal in ("jupiter", "dflow", "pm_amm"):
-            assert internal not in res.text
-        assert_no_floats(cov)
-    finally:
-        await ctx.db.execute("update venues set enabled = true where id = 'dflow'")
+    assert empty["total"] == 0 and [(x["source"], x["label"], x["markets"]) for x in empty["sources"]] == [
+        ("polymarket", "Polymarket", 0), ("forecast", "Forecast", 0), ("crew", "Crew", 0), ("world", "World", 0)]
+    assert empty["sources"][3]["note"] == "Coming soon" and empty["sources"][0]["updatedAt"] is None
+
+    # Fallback: a live count of open markets in our own index, per events.provider.
+    await seed_event(ctx.db, "BTC above $120k", markets=[("A", 500_000, None), ("B", 400_000, None)])
+    crew_eid, _ = await seed_event(ctx.db, "Rain in Hanoi?", venue="pm_amm")
+    await seed_event(ctx.db, "Already over", close_in=timedelta(hours=-1))  # closed: not tradable
+    await ctx.db.execute("update events set provider = 'crew' where id = $1::uuid", crew_eid)
+    res = await client.get("/v1/coverage")  # no auth header
+    assert res.status_code == 200
+    cov = res.json()
+    assert [(x["label"], x["markets"]) for x in cov["sources"]] == [
+        ("Polymarket", 2), ("Forecast", 0), ("Crew", 1), ("World", 0)]
+    assert cov["total"] == 3 and cov["sources"][0]["updatedAt"] is not None
+
+    # The indexer's latest snapshot wins over the live count, source by source.
+    for by_source, age in (({"polymarket": 10}, 2), ({"polymarket": 12_000, "bisonfi": {"markets": 24}}, 0)):
+        await ctx.db.execute(
+            "insert into coverage_snapshots (venue_id, total_active, indexed, by_source, ts) "
+            "values ('jupiter', 0, 0, $1::jsonb, now() - make_interval(hours => $2))", by_source, age)
+    cov = (await client.get("/v1/coverage")).json()
+    assert [(x["label"], x["markets"]) for x in cov["sources"]] == [
+        ("Polymarket", 12_000), ("Forecast", 24), ("Crew", 1), ("World", 0)]
+    assert cov["total"] == 12_025 and "pct" not in res.text
+    for internal in ("jupiter", "bisonfi", "pm_amm", "dflow", "Kalshi"):
+        assert internal not in res.text
+    assert_no_floats(cov)
+
+
+# ───────────── Quick rounds ─────────────
+async def seed_round(db: Any, asset: str = "BTC", duration: int = 5, closes_in: timedelta = timedelta(minutes=3),
+                     up_price: int = 520_000) -> tuple[str, str]:
+    """A Jupiter Forecast round as the indexer writes it: one Yes/No market, UP = yes, DOWN = no."""
+    eid, mids = await seed_event(db, f"{asset} up or down · {duration} min", markets=[("Up", up_price, None)],
+                                 close_in=closes_in)
+    vmid = await db.fetchval("select venue_market_id from markets where id = $1::uuid", mids[0])
+    now = datetime.now(UTC)
+    opens = now + closes_in - timedelta(minutes=duration)
+    rnd = {"asset": asset, "durationMin": duration, "opensAt": opens.isoformat(),
+           "closesAt": (now + closes_in).isoformat(),
+           "up": {"venueMarketId": vmid, "outcome": "yes"}, "down": {"venueMarketId": vmid, "outcome": "no"}}
+    await db.execute("update events set provider = 'bisonfi', round = $2::jsonb where id = $1::uuid", eid, rnd)
+    await db.execute("update markets set meta = '{\"minUsdMicros\": \"5000000\"}'::jsonb where id = $1::uuid",
+                     mids[0])
+    return eid, mids[0]
+
+
+async def test_rounds_route_feed_live_and_min_usd(client: httpx.AsyncClient, ctx: Ctx) -> None:
+    await login(client, "sam")
+    assert (await client.get("/v1/rounds")).json() == {"items": []}
+    late, late_mid = await seed_round(ctx.db, "BTC", 15, timedelta(minutes=12))
+    soon, soon_mid = await seed_round(ctx.db, "BTC", 5, timedelta(minutes=2), up_price=610_000)
+    spcx, _ = await seed_round(ctx.db, "SPCX", 5, timedelta(minutes=4))
+    await seed_round(ctx.db, "BTC", 5, timedelta(minutes=-1))  # already closed
+    await seed_event(ctx.db, "Lakers win tonight", category="sports", close_in=timedelta(hours=2))
+    broken, _ = await seed_event(ctx.db, "Bad round", close_in=timedelta(minutes=3))
+    await ctx.db.execute("""update events set round = '{"asset": "BTC"}'::jsonb where id = $1::uuid""", broken)
+
+    res = (await client.get("/v1/rounds")).json()
+    assert [e["id"] for e in res["items"]] == [soon, spcx, late]  # soonest close first, broken one left out
+    card = res["items"][0]
+    assert card["source"] == "forecast" and card["markets"][0]["minUsd"] == "5000000"
+    r = card["round"]
+    assert (r["asset"], r["durationMin"]) == ("BTC", 5)
+    assert r["up"] == {"marketId": soon_mid, "outcome": "yes", "price": "610000"}
+    assert r["down"] == {"marketId": soon_mid, "outcome": "no", "price": "390000"}
+    assert [e["id"] for e in (await client.get("/v1/rounds", params={"asset": "btc", "duration": 15})).json()[
+        "items"]] == [late]
+    assert [e["id"] for e in (await client.get("/v1/rounds", params={"asset": "SPCX"})).json()["items"]] == [spcx]
+    assert late_mid
+
+    live = (await client.get("/v1/feed", headers=auth("sam"), params={"tab": "live"})).json()
+    assert [i["kind"] for i in live["items"]] == ["round", "round", "round", "hot"]
+    assert live["items"][0]["event"]["id"] == soon and live["items"][0]["id"] == f"round:{soon}"
+    assert live["items"][3]["event"]["title"] == "Lakers win tonight"
+    # Rounds stay out of the Explore lists; ordinary markets carry no round and no minimum.
+    listed = (await client.get("/v1/events")).json()["items"]
+    assert [e["title"] for e in listed] == ["Lakers win tonight"]
+    assert all("round" not in e and "minUsd" not in e["markets"][0] for e in listed)
+    assert listed[0]["source"] == "polymarket"
+    assert_no_floats([res, live])
+    for internal in ("bisonfi", "venueMarketId"):
+        assert internal not in json.dumps(res)
 
 
 # ───────────── realtime ─────────────
