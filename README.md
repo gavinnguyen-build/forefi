@@ -7,7 +7,6 @@
 
 A mobile app for prediction markets on Solana. You hold one dollar balance. You type an amount, you see your shares, you slide to buy. Forefi sends each order to the venue with the best all-in price. Your crew can open its own markets, which run on PREDICT's pm-AMM.
 
-<p align="center"><img src="docs/media/demo.gif" alt="Forefi demo" width="300"></p>
 
 | Feed | Explore | Market |
 |---|---|---|
@@ -113,7 +112,7 @@ pnpm demo:seed                # seed the local DB with demo data
 pnpm demo:run                 # start router, executor, API, workers and the Expo web app
 ```
 
-Then open `http://localhost:8095` (press `w` in Expo for web, `i` for the iOS simulator). The demo walkthrough is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md). For deployment (Hetzner + Coolify + Cloudflare Tunnel), see [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Then open `http://localhost:8095` (press `w` in Expo for web, `i` for the iOS simulator). For deployment (Hetzner + Coolify + Cloudflare Tunnel), see [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 <details><summary>Run each service by hand</summary>
 

@@ -1,4 +1,4 @@
-/** Shared helpers for the demo scripts (docs/DEMO_SCRIPT.md). Development only. */
+/** Shared helpers for the demo scripts (scripts/demo). Development only. */
 import { execFileSync, spawn, type SpawnOptions } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";

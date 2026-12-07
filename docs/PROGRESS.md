@@ -48,7 +48,7 @@ Câu hỏi đang chờ chủ dự án: xem báo cáo cuối Prompt 1 (huỷ kèo
 | `pnpm demo:seed` | reset DB local (:5442, từ chối nơi khác / production), migrations, giữ Polymarket (`--keep-markets`), 30 sharps thật từ `infra/demo/sharps.json`, Tun + 3 bạn demo, 2 kèo crew demo, World mock | chạy ~25 s |
 | `pnpm demo:run` | cả stack với `DEMO_MODE=1`, `DEMO_TIME_SCALE=60`, `WORLD_MODE=mock`; tự khởi động lại service bị rớt | chạy thật |
 | Demo path | executor `demo.ts` (kèo demo khớp trong DB, không giao dịch, không chữ ký; số dư demo), keepers `demo.ts` (kèo crew demo settle theo đồng hồ tăng tốc); từ chối khi production | executor 157, keepers 72, API 62 |
-| `pnpm demo:record` | Playwright 390×844 → `docs/media/demo-raw.webm` + ảnh từng cảnh | xem `docs/DEMO_SCRIPT.md` (live vs demo từng cảnh) |
+| `pnpm demo:record` | Playwright 390×844 → video + ảnh từng cảnh vào `docs/media/` (không commit) | |
 
 ## Chưa chạy thật được (thiếu key / tiền)
 | Việc | Cần |

@@ -1,5 +1,5 @@
 /**
- * Demo mode (docs/DEMO_SCRIPT.md). Development only: refused when ENV/NODE_ENV is production.
+ * Demo mode (scripts/demo). Development only: refused when ENV/NODE_ENV is production.
  *
  * What it does, and nothing more:
  *  - Markets whose event is labelled `events.meta.demo = true` (World served by the local mock, demo crew

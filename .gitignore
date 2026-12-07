@@ -47,3 +47,7 @@ test-results/
 playwright-report/
 .vercel/
 gitleaks-report*.json
+
+# demo:record output (kept out of git)
+docs/media/demo-raw.webm
+docs/media/[0-9][0-9]-*.png

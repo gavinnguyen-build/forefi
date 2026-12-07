@@ -1,4 +1,4 @@
-"""Demo mode (docs/DEMO_SCRIPT.md): only the demo user gets a balance without a wallet; refused in production."""
+"""Demo mode (scripts/demo): only the demo user gets a balance without a wallet; refused in production."""
 
 from __future__ import annotations
 

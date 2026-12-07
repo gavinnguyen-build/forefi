@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     fred_api_url: str = "https://api.stlouisfed.org"
     sports_api_key: str = ""
 
-    # Demo mode (docs/DEMO_SCRIPT.md). Same variables the executor and keepers read. Refused in production:
+    # Demo mode (scripts/demo). Same variables the executor and keepers read. Refused in production:
     # the API will not start with DEMO_MODE set when ENV is production.
     demo_mode: bool = False
     demo_user_handle: str = "tun"

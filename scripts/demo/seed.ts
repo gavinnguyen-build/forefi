@@ -1,5 +1,5 @@
 /**
- * pnpm demo:seed — reset the LOCAL dev database and load deterministic demo data (docs/DEMO_SCRIPT.md).
+ * pnpm demo:seed — reset the LOCAL dev database and load deterministic demo data (scripts/demo).
  *
  *   pnpm demo:seed                     fresh DB from the migrations + a bounded Polymarket index pass
  *   pnpm demo:seed --keep-markets      keep the Polymarket/Forecast rows already indexed (fast; recommended)
@@ -471,7 +471,7 @@ async function main(): Promise<void> {
   await c.end();
   const row = n.rows[0]!;
   console.log(`\n✓ demo data ready: ${row.events} open events / ${row.markets} open markets, ${row.sharps} sharps.`);
-  console.log("  Next: pnpm demo:run   (then sign in as Tun; docs/DEMO_SCRIPT.md)");
+  console.log("  Next: pnpm demo:run   (then sign in as Tun; scripts/demo)");
 }
 
 main().catch((e) => {

@@ -23,9 +23,9 @@ When the repo exists, replace `OWNER/REPO` in `README.md` (CI badge and clone UR
 - [ ] `apps/admin/app/coverage/page.tsx` is committed. It was ignored by the old `coverage/` rule in `.gitignore`, which is fixed now: `git add apps/admin/app/coverage`.
 - [ ] Secret scan is clean over the full history: `gitleaks git --log-opts="--all" --redact --config .gitleaks.toml .`
 - [ ] Local CI passes: `pnpm install --frozen-lockfile && pnpm typecheck && pnpm test`, then the `apps/api` and `services/router` commands in the README.
-- [ ] `docs/media/` holds `demo.gif` plus feed / explore / market / buy / crew-create / coverage `.png`.
+- [ ] `docs/media/` holds feed / explore / market / buy / crew-create / coverage `.png`.
 - [ ] README venue status still matches `docs/PROGRESS.md` (update it if real transactions happen before the deadline).
-- [ ] Video recorded (`pnpm demo:record`, `docs/DEMO_SCRIPT.md`) and uploaded.
+- [ ] Video recorded and uploaded.
 - [ ] Web app deployed (`docs/DEPLOY.md`) and opened in a fresh browser.
 
 ## Create the public repo and push
@@ -60,7 +60,7 @@ Do not rewrite history after the push. The gitleaks scan (2026-12-07, 11 commits
 | Criterion | Our answer | Evidence |
 |---|---|---|
 | Real user, real problem | Prediction markets are split across venues, wallets and claim steps. Small social bets have no venue at all. | README "Problem" |
-| Demo runs end to end | Sign in → feed → market → type $ → see shares → slide to buy → position → sell; open a crew market | Video, `docs/DEMO_SCRIPT.md` |
+| Demo runs end to end | Sign in → feed → market → type $ → see shares → slide to buy → position → sell; open a crew market | Video |
 | Why Solana | One USDC balance, one embedded wallet, sign once with limits, pm-AMM on-chain markets | README "Why Solana" |
 | Quality of execution | 465 TS + 59 Python + 41 Rust tests, a security review of the signing path, CI with a secret scan | README "Tests" and "Security" |
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Repeatable, filmable demo: seed the local dev DB, run the stack in demo mode, record the walkthrough. Never for production (docs/DEMO_SCRIPT.md).",
+  "description": "Repeatable, filmable demo: seed the local dev DB, run the stack in demo mode, record the walkthrough. Never for production (scripts/demo).",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests",

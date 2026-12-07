@@ -1,5 +1,5 @@
 /**
- * pnpm demo:record — drive the demo flow in the Expo web app at 390×844 and record it (docs/DEMO_SCRIPT.md).
+ * pnpm demo:record — drive the demo flow in the Expo web app at 390×844 and record it (scripts/demo).
  *
  *   pnpm demo:seed --keep-markets && pnpm demo:run --replace     (in another terminal)
  *   pnpm demo:record

@@ -1,5 +1,5 @@
 /**
- * pnpm demo:run — start the whole stack in demo mode (docs/DEMO_SCRIPT.md).
+ * pnpm demo:run — start the whole stack in demo mode (scripts/demo).
  *
  *   pnpm demo:run                 start everything; refuses if a port is busy
  *   pnpm demo:run --replace       first stop this repo's processes that hold the demo ports
@@ -160,7 +160,7 @@ async function main(): Promise<void> {
   }
   const status = await Promise.all(waitFor.map(async (s) => `${s.name} ${(await httpOk(s.health!)) ? "up" : "not answering"}`));
   console.log(`\n✓ demo stack: ${status.join(" · ")}`);
-  console.log("  App: http://localhost:8095  — sign in as Tun (dev handle \"tun\"). Script: docs/DEMO_SCRIPT.md. Record: pnpm demo:record");
+  console.log("  App: http://localhost:8095  — sign in as Tun (dev handle \"tun\"). Script: scripts/demo. Record: pnpm demo:record");
 }
 
 main().catch((e) => {

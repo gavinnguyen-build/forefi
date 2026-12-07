@@ -1,5 +1,5 @@
 /**
- * Demo mode (docs/DEMO_SCRIPT.md). Development only: refused when ENV/NODE_ENV is production.
+ * Demo mode (scripts/demo). Development only: refused when ENV/NODE_ENV is production.
  *
  * Settles demo crew markets — rows `pnpm demo:seed` loads with `events.meta.demo = true` and
  * `pm_amm_markets.resolution_detail.settledBy = {kind: "demo", outcome}` — on an accelerated clock.
