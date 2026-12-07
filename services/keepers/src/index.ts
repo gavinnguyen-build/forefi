@@ -5,3 +5,6 @@ export * from "./notify.js";
 export * from "./redeem.js";
 export * from "./resolver.js";
 export * from "./sweeper.js";
+export * from "./creator-fees.js";
+export * from "./featured.js";
+export * from "./pyth.js";

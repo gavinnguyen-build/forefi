@@ -30,6 +30,12 @@ export interface KeepersConfig {
   keeperKeypairPath?: string;
   solanaRpcUrl?: string;
   solanaDevnetRpcUrl?: string;
+  /** Pyth Hermes (docs/venues/pyth.md). The key is required by Hermes since 2026-08-26; never logged. */
+  pythHermesUrl?: string;
+  pythApiKey?: string;
+  /** After resultBy (else close), how long before an unsettled crew market is cancelled. */
+  crewGraceHours: number;
+  creatorFeesSeconds: number;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): KeepersConfig {
@@ -49,5 +55,9 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): KeepersConfig 
     keeperKeypairPath: env.KEEPER_KEYPAIR || undefined,
     solanaRpcUrl: env.SOLANA_RPC_URL || undefined,
     solanaDevnetRpcUrl: env.SOLANA_DEVNET_RPC_URL || undefined,
+    pythHermesUrl: env.PYTH_HERMES_URL || undefined,
+    pythApiKey: env.PYTH_API_KEY || undefined,
+    crewGraceHours: int(env.CREW_RESULT_GRACE_HOURS, 24),
+    creatorFeesSeconds: int(env.KEEPER_CREATOR_FEES_SECONDS, 300),
   };
 }

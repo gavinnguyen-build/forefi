@@ -12,6 +12,7 @@
     "dev:infra": "docker compose -f infra/docker-compose.yml up -d",
     "dev:executor": "pnpm --filter @forefi/executor dev",
     "dev:indexer": "pnpm --filter @forefi/indexer dev",
-    "dev:mobile": "pnpm --filter @forefi/mobile start"
+    "dev:mobile": "pnpm --filter @forefi/mobile start",
+    "seed:featured": "pnpm --filter @forefi/keepers exec tsx ../../scripts/seed-featured.ts"
   }
 }

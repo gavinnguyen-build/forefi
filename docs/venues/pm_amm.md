@@ -4,6 +4,13 @@ Venue id in this repo: `pm_amm` (never abbreviate to `predict`).
 Verified 2026-12-07 against the live docs, the GitHub repo at commit `d5b407b6` (2026-10-15), the npm tarball `@pm-amm/sdk@0.2.0`, and public RPC reads on devnet and mainnet-beta.
 Anything not confirmed from a real source is marked **UNVERIFIED**.
 
+## Forefi target (2026-12-07): mainnet, Forefi authority
+
+- **Cluster: mainnet-beta** (`PM_AMM_CLUSTER=mainnet`, collateral Circle USDC `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, RPC `SOLANA_RPC_URL`). Devnet is still selectable with `PM_AMM_CLUSTER=devnet` (`SOLANA_DEVNET_RPC_URL`, mock USDC).
+- **The program is unaudited** and has a single-key upgrade authority. Use small amounts only.
+- **Authority model (docs/DECISIONS.md D1):** `market.authority` = Forefi's key (`PM_AMM_RESOLVER_KEY`, executor only). The user or seed wallet funds the seed and owns the LP. The "creator resolves manually" note below describes the program; in Forefi the keeper settles (D2), and cancel works through groups.
+- Crew shows Forefi markets only (D4).
+
 ## Summary
 
 - One Anchor program, 34 instructions, same program id on devnet and mainnet-beta. Implements the Paradigm pm-AMM (Moallemi & Robinson 2024) with `L_eff = L_0 * sqrt(T - t)`.

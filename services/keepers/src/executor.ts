@@ -9,9 +9,14 @@ export interface ExecutorClient {
   redeem(userId: string, marketId: string, outcome: Outcome): Promise<{ tx: string | null }>;
   /** JupUSD → USDC. null = nothing to sweep. */
   sweep(userId: string): Promise<{ tx: string | null }>;
-  /** Sends the creator's `resolve` for a crew market, after the dispute window. */
-  resolveCrewMarket(marketId: string, outcome: Outcome): Promise<{ tx: string | null }>;
+  /**
+   * Settles a crew market on chain: "yes"/"no", or "cancel" (group → every answer NO;
+   * Yes/No → NO). Signed by Forefi's market authority inside the executor (docs/DECISIONS.md D1).
+   */
+  resolveCrewMarket(marketId: string, action: SettleAction): Promise<{ tx: string | null }>;
 }
+
+export type SettleAction = Outcome | "cancel";
 
 export class ExecutorError extends Error {
   constructor(
@@ -45,7 +50,7 @@ export function createExecutorClient(cfg: { url: string; internalKey: string; ti
   return {
     redeem: (userId, marketId, outcome) => post("/internal/redeem", { userId, marketId, outcome }),
     sweep: (userId) => post("/internal/sweep", { userId }),
-    resolveCrewMarket: (marketId, outcome) => post(`/internal/crew/markets/${encodeURIComponent(marketId)}/resolve`, { outcome }),
+    resolveCrewMarket: (marketId, action) => post(`/internal/crew/markets/${encodeURIComponent(marketId)}/resolve`, { outcome: action }),
   };
 }
 

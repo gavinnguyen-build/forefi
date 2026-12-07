@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Outcome } from "@forefi/shared-types";
@@ -25,7 +25,9 @@ export async function createTestDb(): Promise<TestDb> {
   const url = new URL(ADMIN_URL);
   url.pathname = `/${name}`;
   const db = createPool(url.toString(), 10);
-  await db.query(readFileSync(resolve(ROOT, "infra/supabase/migrations/0001_init.sql"), "utf8"));
+  // Every migration, in order (0001_init.sql first).
+  const migrations = resolve(ROOT, "infra/supabase/migrations");
+  for (const f of readdirSync(migrations).filter((x) => x.endsWith(".sql")).sort()) await db.query(readFileSync(resolve(migrations, f), "utf8"));
   return {
     db,
     async drop() {
@@ -106,12 +108,12 @@ export async function addCrewMarket(
 
 /** Executor double: records calls, fails on demand. */
 export class FakeExecutor implements ExecutorClient {
-  calls: { op: string; userId?: string; marketId?: string; outcome?: Outcome }[] = [];
+  calls: { op: string; userId?: string; marketId?: string; outcome?: Outcome | "cancel" }[] = [];
   failures = 0;
   tx: string | null = "sig111";
   delayMs = 0;
 
-  private async answer(call: { op: string; userId?: string; marketId?: string; outcome?: Outcome }): Promise<{ tx: string | null }> {
+  private async answer(call: { op: string; userId?: string; marketId?: string; outcome?: Outcome | "cancel" }): Promise<{ tx: string | null }> {
     this.calls.push(call);
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
     if (this.failures > 0) {
@@ -126,7 +128,7 @@ export class FakeExecutor implements ExecutorClient {
   sweep(userId: string): Promise<{ tx: string | null }> {
     return this.answer({ op: "sweep", userId });
   }
-  resolveCrewMarket(marketId: string, outcome: Outcome): Promise<{ tx: string | null }> {
+  resolveCrewMarket(marketId: string, outcome: Outcome | "cancel"): Promise<{ tx: string | null }> {
     return this.answer({ op: "resolve", marketId, outcome });
   }
 }

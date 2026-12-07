@@ -2,9 +2,12 @@ import { Redis } from "ioredis";
 import { isPmAmm, loadFeePayer, runAccrue, type FeePayer } from "./accrue.js";
 import { loadAdapters } from "./adapters.js";
 import { notifyClosingSoon, notifyPriceMoves } from "./alerts.js";
+import { syncCreatorFees } from "./creator-fees.js";
+import { createHermes } from "./pyth.js";
 import { createPool } from "./db.js";
 import { loadRootEnv, readConfig } from "./env.js";
 import { Backoff, createExecutorClient } from "./executor.js";
+import { beat, startHealthServer } from "./health.js";
 import { createLogger, errMsg, type Logger } from "./log.js";
 import { runRedeemKeeper } from "./redeem.js";
 import { runResolver } from "./resolver.js";
@@ -32,6 +35,7 @@ async function loop(name: string, seconds: number, signal: AbortSignal, log: Log
     } catch (e) {
       log.error(`${name} failed`, { error: errMsg(e) });
     }
+    beat(name);
     await sleep(Math.max(1, seconds) * 1000, signal);
   }
 }
@@ -52,10 +56,13 @@ async function main(): Promise<void> {
   const redeemBackoff = new Backoff();
   const sweepBackoff = new Backoff();
   const resolveBackoff = new Backoff();
+  const prices = createHermes({ url: cfg.pythHermesUrl, apiKey: cfg.pythApiKey });
+  if (!cfg.pythApiKey) log.warn("PYTH_API_KEY is not set: Hermes refuses price reads, price-feed crew markets will wait and then expire");
+  const graceMs = cfg.crewGraceHours * 3_600_000;
   const loops: Promise<void>[] = [
     loop("redeem", cfg.redeemSeconds, stop.signal, log, () => runRedeemKeeper({ db, executor, pub: redis, log, backoff: redeemBackoff })),
     loop("sweep", cfg.sweepSeconds, stop.signal, log, () => runSweeper({ db, executor, log, backoff: sweepBackoff })),
-    loop("resolver", cfg.resolverSeconds, stop.signal, log, () => runResolver({ db, executor, pub: redis, log, backoff: resolveBackoff })),
+    loop("resolver", cfg.resolverSeconds, stop.signal, log, () => runResolver({ db, executor, pub: redis, log, backoff: resolveBackoff, prices, graceMs })),
     loop("alerts", cfg.alertsSeconds, stop.signal, log, async () => {
       const closing = await notifyClosingSoon({ db, pub: redis });
       const moves = await notifyPriceMoves({ db, pub: redis });
@@ -82,6 +89,7 @@ async function main(): Promise<void> {
         log.error("could not load KEEPER_KEYPAIR: accrue keeper is off", { error: errMsg(e) });
       }
     }
+    loops.push(loop("creatorFees", cfg.creatorFeesSeconds, stop.signal, log, () => syncCreatorFees({ db, adapter, log })));
     loops.push(
       loop("accrue", cfg.accrueSeconds, stop.signal, log, () =>
         runAccrue({ db, adapter, payer, log, intervalMs: cfg.accrueIntervalMinutes * 60_000 }),
@@ -89,6 +97,8 @@ async function main(): Promise<void> {
     );
   }
 
+  // Container healthcheck (docs/DEPLOY.md): DB, Redis, last loop pass (the fastest loops run every few seconds).
+  startHealthServer({ service: "keepers", port: Number(process.env.KEEPERS_HEALTH_PORT ?? 8794), db, redis, staleMs: 10 * 60_000 });
   log.info("keepers running", { loops: loops.length, executor: cfg.executorUrl });
   await Promise.all(loops);
   redis?.disconnect();
