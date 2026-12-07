@@ -1,6 +1,6 @@
 # PROGRESS
 
-Cập nhật: 2026-12-07 (sau vòng rà soát). Hạn nộp: Thứ Ba 8/12/2026 16:00 ET.
+Cập nhật: 2026-12-07 (sau Prompt 1). Hạn nộp: Thứ Ba 8/12/2026 16:00 ET.
 
 ## Xong (đã chạy và kiểm)
 | Khối | Trạng thái | Kiểm bằng |
@@ -19,12 +19,25 @@ Cập nhật: 2026-12-07 (sau vòng rà soát). Hạn nộp: Thứ Ba 8/12/2026 
 
 Đã chạy ghép: Postgres + Redis + router + executor + API + app web. Luồng quote thật (API → executor → Jupiter orderbook) trả kết quả; lỗi "Minimum is $5", "No wallet yet" hiển thị đúng.
 
+## Prompt 1 (xong, chưa chạy tiền thật)
+| Khối | Đã làm | Kiểm |
+|---|---|---|
+| Bỏ DFlow/Kalshi | xoá adapter/fixture/venue `dflow`; indexer không bao giờ gọi `provider=kalshi` và lọc bỏ nếu có | migration 0003; test API khẳng định không còn chữ DFlow/Kalshi |
+| Jupiter | báo giá all-in (trừ `estimatedTotalFeeUsd`; chưa có ví thì ước 5%, ghi "estimated"); `depositMint`=USDC; min $5 / Forecast max $1.000; lỗi khu vực → "Not open in your region"; bộ giới hạn 1 RPS (`JUP_RPS`), lane hot/new/rounds, coverage ghi theo từng phần | venues 172, executor 124, indexer 43 |
+| Jupiter Forecast | adapter + indexer (vòng 5/15 phút, UP/DOWN, tự trả thưởng); thẻ vòng trên Feed Live và Explore "Quick rounds" | fixture thật; **chưa có vòng nào đang mở trên Jupiter** nên chưa mua/bán thật |
+| pm-AMM | mainnet; khoá Forefi làm authority mọi kèo (user vẫn bỏ tiền seed); resolver keeper: Pyth / đề xuất + dispute 24h / quá hạn → huỷ; `pnpm seed:featured --dry-run` (7 kèo tự viết); Crew chỉ hiện kèo Forefi | keepers 43; dry-run đọc mainnet; `docs/DECISIONS.md` |
+| Sửa từ review | win rate "New" dưới 10 kèo; coverage = số kèo theo nguồn; onboarding có Skip, back đi lùi; phí creator trên profile + Review | API 48, admin 33, chụp màn hình |
+| Guard | dung sai phí theo venue/loại lệnh (`signer/fees.ts`), người nhận lạ vẫn bị chặn; `ONE_TAP_REAL_MONEY` mặc định tắt | executor 124 |
+| Smoke + deploy | `scripts/smoke/` (4 bước, `--dry-run`, cần `--yes`); Dockerfile mọi service, `infra/docker-compose.prod.yml`, `docs/DEPLOY.md`, health endpoint; web export trong khung 390×844 | 8 image build + healthy; smoke bước 1 dry-run qua guard với giao dịch Jupiter thật |
+
+Câu hỏi đang chờ chủ dự án: xem báo cáo cuối Prompt 1 (huỷ kèo pm-AMM không phải hoàn tiền; phí creator về ví Forefi).
+
 ## Chưa chạy thật được (thiếu key / tiền)
 | Việc | Cần |
 |---|---|
 | Đăng nhập Privy, ký 1 chạm, ký trên máy, nạp thẻ/Apple Pay | app Privy: `PRIVY_APP_ID/SECRET`, client id, key quorum + policy |
 | Mua / bán / claim thật trên Jupiter | ví có USDC + SOL (mainnet, số nhỏ) + signer |
-| Tạo kèo / trade / resolve thật trên pm-AMM devnet | ví devnet có SOL (airdrop RPC trả 410; faucet của PREDICT chỉ cho mUSDC) |
+| Tạo kèo / trade / resolve thật trên pm-AMM mainnet | `PM_AMM_RESOLVER_KEY` (ví có SOL), `SEED_WALLET_KEY` (USDC + SOL), `PYTH_API_KEY`, RPC mainnet |
 | World | `WORLD_API_KEY` (form, 2–5 ngày) |
 | Nạp crypto đa chain | `RELAY_API_KEY` |
 | Matcher gộp kèo (LLM) | `LITELLM_URL/KEY` — chưa có thì không gộp gì (đúng quy tắc 7) |
@@ -43,7 +56,7 @@ Test hiện tại: TS 329 (venues 146, executor 89, indexer 31, keepers 22, posi
 - Tạo policy Privy theo đề xuất trong `docs/SECURITY_REVIEW.md` và kiểm hành vi ký phía server của Privy.
 
 ## Rủi ro / ghi chú
-- DFlow đã gỡ Kalshi → không viết adapter (SPEC §19.1). Jupiter thực tế chỉ còn Polymarket.
+- Kalshi đóng trên Solana; không dùng dữ liệu Kalshi (SPEC §0.12). Nguồn: Polymarket + Forecast (Jupiter), Crew (pm-AMM), World sau.
 - Jupiter trả JupUSD; phí thực 2–5%; lệnh tối thiểu $5. Báo giá khi chưa có ví là tham khảo (chưa gồm phí).
 - Refund: adapter không có cancel → lệnh hỏng trước khi lên chain thì FAILED, không có giao dịch hoàn tiền riêng.
 - Bond / dispute pm-AMM là off-chain (SPEC §0.3); chưa có cơ chế phạt bond.
