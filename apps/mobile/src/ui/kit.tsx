@@ -187,6 +187,11 @@ export function Tag({ label, tone = "card" }: { label: string; tone?: "card" | "
   );
 }
 
+/** "DEMO" tag on cards and market headers for demo markets (World served by the local mock: `EventCard.demo`). */
+export function DemoTag() {
+  return <Tag label="DEMO" tone="purple" />;
+}
+
 /** Underlined text tabs ("Following / For you / Live", "Open · 4 / Settled / Made by me"). */
 export function Tabs<T extends string>({ items, value, onChange, size = 16, border, pad = 6 }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; size?: number; border?: boolean; pad?: number }) {
   return (

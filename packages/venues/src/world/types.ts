@@ -3,14 +3,20 @@
  *
  * IMPORTANT: no World API response has ever been captured (every call needs
  * an x-api-key we do not have yet — docs/venues/world.md). The shapes below
- * are transcribed from the OpenAPI specs as summarised in that document.
- * Everything is optional and each assumption is marked `// UNVERIFIED:` where
- * it is used. On-chain constants are verified against mainnet.
+ * are transcribed from the per-endpoint OpenAPI blocks of docs.world.xyz
+ * (re-read 2026-12-07). Everything is optional; what the docs leave open is
+ * marked `// TODO(world-live): verify` where it is used. On-chain constants
+ * are verified against mainnet.
  */
 import type { TokenRef } from "@forefi/shared-types";
 
 export const WORLD_METADATA_URL = "https://api.world.xyz";
 export const WORLD_ORDER_URL = "https://quote-api.world.xyz";
+/**
+ * Endpoints page [docs]. TODO(world-live): verify — every code sample on the
+ * WebSocket pages uses `wss://api.world.xyz/api/v1/ws` instead.
+ */
+export const WORLD_WS_URL = "wss://quote-api.world.xyz/api/v1/ws";
 /** Transaction submission (JSON-RPC `sendTransaction` only). Lander adds the last signature. */
 export const WORLD_LANDER_URL = "https://lander.world.xyz";
 export const DEFAULT_SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com";
@@ -30,7 +36,7 @@ const ASSOCIATED_TOKEN_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const COMPUTE_BUDGET_PROGRAM = "ComputeBudget111111111111111111111111111111";
 /**
  * Router + World program are the top-level programs of a real v1 buy (fixture).
- * UNVERIFIED: a v0 build probably also carries ComputeBudget and Associated
+ * TODO(world-live): verify — a v0 build probably also carries ComputeBudget and Associated
  * Token instructions at top level; they are listed so the allowlist does not
  * reject such a build. Token-2022 is deliberately NOT listed (a top-level
  * token instruction could be a plain transfer).
@@ -108,9 +114,11 @@ export interface WorldMarket {
   status?: string;
   result?: string;
   disputeWindowSeconds?: number | null;
+  volume?: number | null;
   volumeFp?: string | null;
   volume24hFp?: string | null;
   openInterestFp?: string | null;
+  uniqueTraders?: number | null;
   yesBid?: string | null;
   yesAsk?: string | null;
   noBid?: string | null;
@@ -131,6 +139,10 @@ export interface WorldEvent {
   strikeDate?: number | null;
   category?: string | null;
   tags?: string[] | null;
+  volume?: number | null;
+  volume24h?: number | null;
+  liquidity?: number | null;
+  uniqueTraders?: number | null;
   volumeFp?: string | null;
   volume24hFp?: string | null;
   liquidityFp?: string | null;
@@ -167,9 +179,11 @@ export interface WorldOrderResponse {
   priceImpactPct?: string;
   executionMode?: string;
   transactionVersion?: string;
-  platformFee?: { amount?: string; feeBps?: number; mode?: string } | null;
+  /** OpenAPI `PlatformFee` {amount, feeBps, mode}; the fees recipe also prints `feeAccount`. */
+  platformFee?: { amount?: string; feeBps?: number; mode?: string; feeAccount?: string } | null;
   transaction?: string;
   lastValidBlockHeight?: number;
+  routePlan?: { venue?: string; inputMint?: string; outputMint?: string; inAmount?: string; outAmount?: string }[];
   destinationWalletMustSign?: boolean;
 }
 
@@ -205,6 +219,24 @@ export interface WorldTrade {
 export interface WorldErrorBody {
   code?: string;
   msg?: string;
+}
+
+/** `GET /api/v1/market/{ticker}/percentage-history` [docs]: `percentage` is a probability in [0, 1], `ts` unix seconds. */
+export interface WorldPercentageHistory {
+  yesMint?: string;
+  noMint?: string;
+  points?: { ts?: number; percentage?: number | string }[] | null;
+}
+
+/** `world_prices` WebSocket message [docs]: 8-decimal probability strings, nullable. */
+export interface WorldPriceMessage {
+  channel?: string;
+  type?: string;
+  market_ticker?: string;
+  yes_bid?: string | null;
+  yes_ask?: string | null;
+  no_bid?: string | null;
+  no_ask?: string | null;
 }
 
 /** The parts of a jsonParsed `getTransaction` result we read (verified against the fixture). */

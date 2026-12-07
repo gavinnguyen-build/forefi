@@ -31,7 +31,9 @@ import {
   type WorldMarket,
   type WorldOrderResponse,
   type WorldOrderbook,
+  type WorldPercentageHistory,
   type WorldPosition,
+  type WorldPriceMessage,
   type WorldRules,
   type WorldTrade,
 } from "./types.js";
@@ -54,7 +56,7 @@ export function probToMicros(v: string | number | null | undefined): bigint | un
 
 /**
  * Rules arrive as `{ template, tokens }`: a sentence with `{key}` placeholders.
- * UNVERIFIED: the exact shape of `tokens`. Handled: a map `key → value`, a map
+ * TODO(world-live): verify — the exact shape of `tokens`. Handled: a map `key → value`, a map
  * `key → { type, value }`, or an array of `{ key|name, type, value }`.
  * `timestamp` tokens (unix seconds) are rendered as UTC ISO strings.
  */
@@ -81,6 +83,15 @@ export function renderRules(r: WorldRules | string | null | undefined): string |
   return r.template.replace(/\{(\w+)\}/g, (whole, key: string) => values.get(key) ?? whole).trim();
 }
 
+/**
+ * `volume` / `volume24h` are documented only as integers.
+ * TODO(world-live): verify — assumed whole dollars of CASH (1 contract pays $1); compare with `volumeFp` once keyed.
+ */
+export function wholeUsd(v: number | null | undefined): bigint | undefined {
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) return undefined;
+  return BigInt(v) * ONE;
+}
+
 /** Lifecycle: initialized → active → determined → finalized; `inactive` = active with an empty book. */
 export function worldMarketStatus(m: Pick<WorldMarket, "status" | "result">): MarketStatus {
   // A voided ("scalar") market pays both sides by scalarOutcomePct: closest shared status is cancelled.
@@ -97,9 +108,9 @@ export function worldMarketStatus(m: Pick<WorldMarket, "status" | "result">): Ma
 }
 
 export function normalizeWorldMarket(m: WorldMarket, ev: { ticker?: string; title?: string; single: boolean }): NormalizedMarket {
-  // UNVERIFIED: which settlement mints can appear as keys of `accounts`; CASH is the only one documented.
+  // TODO(world-live): verify — which settlement mints can appear as keys of `accounts`; CASH is the only one documented.
   const acct = m.accounts?.[CASH_MINT] ?? null;
-  // UNVERIFIED: that yesSubTitle is the answer label inside a multi-market event ("Arsenal").
+  // TODO(world-live): verify — that yesSubTitle is the answer label inside a multi-market event ("Arsenal").
   const title = ev.single ? m.title || ev.title || m.ticker : m.yesSubTitle || m.subtitle || m.title || m.ticker;
   const out: NormalizedMarket = {
     venueMarketId: m.ticker,
@@ -118,13 +129,16 @@ export function normalizeWorldMarket(m: WorldMarket, ev: { ticker?: string; titl
       fractionalTradingEnabled: m.fractionalTradingEnabled ?? null,
       disputeWindowSeconds: m.disputeWindowSeconds ?? null,
       openTime: m.openTime ?? null,
-      // UNVERIFIED: unit of the *Fp volume fields (fixed-point strings; contracts or USD?) — kept raw, not mapped to `volume`.
+      // TODO(world-live): verify — unit of the *Fp volume fields (fixed-point strings; contracts or USD?) — kept raw.
       rawVolumeFp: m.volumeFp ?? null,
       rawVolume24hFp: m.volume24hFp ?? null,
+      uniqueTraders: m.uniqueTraders ?? null,
       chainlink: m.metadata ?? null,
     },
   };
   if (m.result === "yes" || m.result === "no") out.result = m.result;
+  const vol = wholeUsd(m.volume);
+  if (vol !== undefined) out.volume = vol;
   // closeTime is a conservative outer bound for sports [docs]; status is authoritative.
   const close = unixToIso(m.closeTime);
   if (close) out.closeTime = close;
@@ -166,7 +180,7 @@ export function normalizeWorldEvent(e: WorldEvent): NormalizedEvent | null {
     venue: "world",
     venueEventId: e.ticker,
     title,
-    // UNVERIFIED: World category slugs; unknown ones fall back to "other".
+    // TODO(world-live): verify — World category slugs; unknown ones fall back to "other".
     category: mapCategory(e.category),
     status,
     isMulti: !single,
@@ -182,15 +196,29 @@ export function normalizeWorldEvent(e: WorldEvent): NormalizedEvent | null {
       rawVolumeFp: e.volumeFp ?? null,
       rawVolume24hFp: e.volume24hFp ?? null,
       rawLiquidityFp: e.liquidityFp ?? null,
+      uniqueTraders: e.uniqueTraders ?? null,
       settlementMint: CASH_MINT,
+      // Explicit false so a stale `true` from a demo run is overwritten when the indexer merges meta.
+      // Only the registry's demo wrapper (index.ts, WORLD_MODE=mock) sets it to true.
+      demo: false,
     },
   };
+  const volume = wholeUsd(e.volume);
+  const volume24h = wholeUsd(e.volume24h);
+  if (volume !== undefined) out.volume = volume;
+  if (volume24h !== undefined) out.volume24h = volume24h;
   if (e.imageUrl) out.imageUrl = e.imageUrl;
   const close = unixToIso(e.strikeDate);
   if (close) out.closeTime = close;
   if (single && markets[0]?.resolutionRules) out.rules = markets[0].resolutionRules;
   if (source) out.resolutionSource = source;
   return out;
+}
+
+/** `world_prices` WebSocket message → price update; null for other channels/messages. */
+export function worldPriceMessage(msg: WorldPriceMessage, ts: number): PriceUpdate | null {
+  if (msg?.channel !== "world_prices" || typeof msg.market_ticker !== "string" || !msg.market_ticker) return null;
+  return worldPriceUpdate({ ticker: msg.market_ticker, yesAsk: msg.yes_ask, noAsk: msg.no_ask, yesBid: msg.yes_bid, noBid: msg.no_bid }, ts);
 }
 
 export function worldPriceUpdate(m: WorldMarket, ts: number): PriceUpdate {
@@ -214,7 +242,7 @@ export function worldLiquidity(book: WorldOrderbook, outcome: Outcome, side: Sid
   if (price === undefined || qty === null || qty === undefined || qty === "") return { kind: "rfq" };
   let shares: bigint;
   try {
-    // UNVERIFIED: unit of bidQty/askQty. Assumed whole contracts (possibly fractional), i.e. 1.0 = 1 share.
+    // TODO(world-live): verify — unit of bidQty/askQty. Assumed whole contracts (possibly fractional), i.e. 1.0 = 1 share.
     shares = typeof qty === "number" ? numberToMicros(qty) : decimalToMicros(qty);
   } catch {
     return { kind: "rfq" };
@@ -223,23 +251,23 @@ export function worldLiquidity(book: WorldOrderbook, outcome: Outcome, side: Sid
 }
 
 /**
- * `percentage-history` rows → points (`ts` epoch ms).
- * UNVERIFIED: documented as `[{ts, percentage}]`; assumed `ts` in unix
- * seconds and `percentage` on a 0–100 scale. A wrapper object holding the
- * array under any single key is also accepted.
+ * `percentage-history` → points (`ts` epoch ms). Documented response [docs]:
+ * `{ yesMint, noMint, points: [{ ts, percentage }] }` with `ts` in unix
+ * seconds and `percentage` the YES probability in [0, 1] (a JSON double; it is
+ * a chance, not money, and is turned into integer micros right here).
+ * A bare array of points is accepted too.
  */
 export function percentageHistoryToPoints(body: unknown): PricePoint[] {
   let rows: unknown = body;
-  if (rows && !Array.isArray(rows) && typeof rows === "object") rows = Object.values(rows).find(Array.isArray);
+  if (rows && !Array.isArray(rows) && typeof rows === "object") rows = (rows as WorldPercentageHistory).points;
   if (!Array.isArray(rows)) return [];
   const out: PricePoint[] = [];
   for (const r of rows as { ts?: unknown; percentage?: unknown }[]) {
     if (typeof r?.ts !== "number") continue;
     let yes: bigint;
     try {
-      // percent × 10^4 = micros per share → parse with 4 decimals.
-      if (typeof r.percentage === "number") yes = numberToMicros(r.percentage, 4);
-      else if (typeof r.percentage === "string") yes = decimalToMicros(r.percentage, 4);
+      if (typeof r.percentage === "number") yes = numberToMicros(r.percentage);
+      else if (typeof r.percentage === "string") yes = decimalToMicros(r.percentage);
       else continue;
     } catch {
       continue;
@@ -263,7 +291,9 @@ export function outcomeMint(meta: Record<string, unknown> | undefined, outcome: 
  *   buy:  inAmount = money spent, outAmount = shares, minOutAmount = min shares.
  *   sell: inAmount = shares sold, outAmount = money received, minOutAmount = min money.
  * `outAmount` is "expected out after all fees" [docs], so `usd` is already all-in.
- * UNVERIFIED: that the trade mint (USDC by default) is accepted as input/output — needs a keyed `/tokens` call.
+ * Any SPL token is accepted as input and routed through CASH in one transaction [docs: quickstart tip, FAQ].
+ * TODO(world-live): verify — that USDC is in `/tokens` and is accepted as the OUTPUT of a sell.
+ * Builder fee: `platformFee.amount` is in CASH base units (6 dp) → counted 1:1 as dollars, like CASH itself.
  */
 export function quoteFromOrder(req: QuoteRequest, r: WorldOrderResponse, nowMs: number, ttlMs: number): VenueQuote {
   // `async` exists in the schema but its World flow is undocumented: refuse rather than guess.
@@ -287,6 +317,8 @@ export function quoteFromOrder(req: QuoteRequest, r: WorldOrderResponse, nowMs: 
     avgPrice: buy ? mulDivCeil(usd, ONE, shares) : mulDivFloor(usd, ONE, shares),
     // Only the builder ("platform") fee is itemised, in CASH; the LP spread is inside the price. No protocol fee schedule is published.
     fee: intOrZero(r.platformFee?.amount),
+    // That itemised fee is Forefi's own builder fee (platformFeeScale), so it is also the app fee line.
+    appFee: intOrZero(r.platformFee?.amount),
     limit: minOut,
     expiresAt: nowMs + ttlMs,
     payload: {
@@ -298,6 +330,7 @@ export function quoteFromOrder(req: QuoteRequest, r: WorldOrderResponse, nowMs: 
       minOutAmount: minOut.toString(),
       slippageBps: req.slippageBps,
       priceImpactPct: r.priceImpactPct ?? null,
+      platformFeeBps: r.platformFee?.feeBps ?? null,
       settlementMint: CASH_MINT,
     },
   };
@@ -359,7 +392,7 @@ const MONEY_MINTS = new Set([CASH_MINT, USDC_MINT]);
 /**
  * `/trades` row → public trade. Direction and price are derived from the two
  * legs (money mint in = buy, money mint out = sell).
- * UNVERIFIED: that `side` is "yes" | "no" (the outcome). Rows where it is not are skipped.
+ * TODO(world-live): verify — that `side` is "yes" | "no" (the outcome). Rows where it is not are skipped.
  */
 export function worldTrade(t: WorldTrade, wallet?: string): PublicTrade | null {
   if ((t.kind ?? "swap") !== "swap" || t.isAutoRedeem) return null;
@@ -408,7 +441,7 @@ export function mapWorldError(e: unknown): unknown {
     case "request_timed_out":
       return mk("unavailable", code);
   }
-  // Docs: 401 = missing key, 403 = invalid/revoked; observed 403 for both. UNVERIFIED: whether 403 can also mean an IP geo-block.
+  // Docs: 401 = missing key, 403 = invalid/revoked; observed 403 for both. TODO(world-live): verify — whether 403 can also mean an IP geo-block.
   if (e.status === 401 || e.status === 403) return mk("unavailable", "auth");
   if (e.status === 429) return mk("unavailable", "rate_limited");
   if (e.status === 0 || e.status >= 500) return mk("unavailable", e.status === 0 ? "network" : "venue_5xx");

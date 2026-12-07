@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type { EventCard, MarketLite, Outcome } from "@forefi/shared-types";
 import { C } from "@/ui/theme";
-import { AvatarStack, Btn, Txt, hair } from "@/ui/kit";
+import { AvatarStack, Btn, DemoTag, Txt, hair } from "@/ui/kit";
 import { MarketIcon } from "@/ui/market";
 import { delta } from "@/lib/format";
 
@@ -61,10 +61,17 @@ export function EventRow({ event, sub, showDelta, last, iconR }: { event: EventC
       style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 }, last ? null : hair]}
     >
       <MarketIcon imageUrl={event.imageUrl} category={event.category} size={44} r={iconR} />
-      {sub === undefined ? (
+      {sub === undefined && !event.demo ? (
         <Txt s={15} w="semi" lh={1.35} style={{ flex: 1 }}>
           {event.title}
         </Txt>
+      ) : sub === undefined ? (
+        <View style={{ flex: 1, gap: 4 }}>
+          <Txt s={15} w="semi" lh={1.35}>
+            {event.title}
+          </Txt>
+          <DemoTag />
+        </View>
       ) : (
         <View style={{ flex: 1, gap: 3 }}>
           <Txt s={15} w="semi" lh={1.35}>
@@ -75,6 +82,7 @@ export function EventRow({ event, sub, showDelta, last, iconR }: { event: EventC
               {sub}
             </Txt>
           ) : null}
+          {event.demo ? <DemoTag /> : null}
         </View>
       )}
       {showDelta ? (

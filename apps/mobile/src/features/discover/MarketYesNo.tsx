@@ -3,7 +3,7 @@ import React from "react";
 import { Platform, Pressable, ScrollView, Share, View, useWindowDimensions } from "react-native";
 import type { ChartRange, EventDetail } from "@forefi/shared-types";
 import { C, sideText } from "@/ui/theme";
-import { Avatar, Btn, RoundBtn, Tag, Txt, goBack, useBottomPad, useTopPad } from "@/ui/kit";
+import { Avatar, Btn, DemoTag, RoundBtn, Tag, Txt, goBack, useBottomPad, useTopPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { LineChart, MarketIcon, SolidSide } from "@/ui/market";
 import { api } from "@/lib/api";
@@ -146,6 +146,7 @@ export function MarketYesNo({ event }: { event: EventDetail }) {
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Tag label={capital(event.category)} />
           {event.closeTime ? <Tag label={`Ends ${day(event.closeTime)}`} /> : null}
+          {event.demo ? <DemoTag /> : null}
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>

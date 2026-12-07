@@ -66,6 +66,9 @@ export function dropForbidden(venue: VenueId, e: NormalizedEvent): NormalizedEve
   return markets.length === e.markets.length ? e : { ...e, markets };
 }
 
+/** SQL on `events e`: not demo data (a code constant). */
+const NOT_DEMO = "coalesce(e.meta->>'demo', '') <> 'true'";
+
 /** `coverage_snapshots.by_source` keys: the app's MarketSource names (bisonfi = Jupiter Forecast). */
 const SOURCE_KEY: Record<string, string> = { polymarket: "polymarket", bisonfi: "forecast", crew: "crew", world: "world" };
 
@@ -131,6 +134,8 @@ export async function countBySource(db: Queryable, venue: VenueId): Promise<Reco
     `select e.provider, count(m.id) as markets, max(m.updated_at) as updated_at
        from markets m join events e on e.id = m.event_id
       where m.venue_id = $1 and m.status = 'open'
+        -- demo events (World mock, WORLD_MODE=mock) are never coverage
+        and coalesce(e.meta->>'demo', '') <> 'true'
       group by e.provider`,
     [venue],
   );
@@ -378,9 +383,12 @@ export async function refreshPrevPrices(q: Queryable, venue: VenueId, now: Date)
 /** Coverage (SPEC §9): what the venue says is active vs. what we hold as open. */
 export async function snapshotCoverage(db: Queryable, adapter: VenueAdapter, now: Date, log: Logger = silentLogger): Promise<CoverageRow> {
   const r = await db.query<{ indexed: bigint; vol_markets: bigint | null; vol_events: bigint | null }>(
-    `select (select count(*) from markets where venue_id = $1 and status = 'open') as indexed,
-            (select sum(volume_micros)::bigint from markets where venue_id = $1 and status = 'open') as vol_markets,
-            (select sum(volume_micros)::bigint from events where venue_id = $1 and status = 'open') as vol_events`,
+    // Demo events (World mock) never count as coverage or volume.
+    `select (select count(*) from markets m join events e on e.id = m.event_id
+              where m.venue_id = $1 and m.status = 'open' and ${NOT_DEMO}) as indexed,
+            (select sum(m.volume_micros)::bigint from markets m join events e on e.id = m.event_id
+              where m.venue_id = $1 and m.status = 'open' and ${NOT_DEMO}) as vol_markets,
+            (select sum(e.volume_micros)::bigint from events e where e.venue_id = $1 and e.status = 'open' and ${NOT_DEMO}) as vol_events`,
     [adapter.id],
   );
   const row = r.rows[0];

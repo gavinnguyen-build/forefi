@@ -141,6 +141,11 @@ export interface VenueQuote {
   avgPrice: PriceMicros;
   /** Venue + swap fees already contained in `usd`. */
   fee: Micros;
+  /**
+   * Part of `fee` that is Forefi's own builder fee, collected on chain by the
+   * venue for us (World `platformFeeScale`). Shown as its own breakdown line.
+   */
+  appFee?: Micros;
   /** Worst acceptable: min shares (buy) / min USDC (sell). */
   limit: bigint;
   expiresAt: number;
@@ -153,8 +158,14 @@ export interface UnsignedTx {
   base64: string;
   /** Programs this tx invokes — checked against the session-signer allowlist before signing. */
   programs?: string[];
-  /** true when the venue (not us) broadcasts after signing. */
-  submitVia?: "rpc" | "venue";
+  /**
+   * rpc       — we broadcast the signed tx to a Solana RPC (default).
+   * venue     — the venue broadcasts after we sign (submit()).
+   * simulated — NOT a Solana transaction: a demo venue (WORLD_MODE=mock) fills it
+   *             itself. Never signed, never broadcast; the executor only accepts it
+   *             for venues it runs in demo mode, and never stores its ids as signatures.
+   */
+  submitVia?: "rpc" | "venue" | "simulated";
   label: string;
 }
 

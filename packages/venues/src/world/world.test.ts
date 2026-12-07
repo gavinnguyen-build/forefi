@@ -123,12 +123,19 @@ describe("world normalisation (documented shapes)", () => {
     expect(worldLiquidity(book, "no", "buy")).toEqual({ kind: "rfq" });
   });
 
-  it("converts percentage history", () => {
-    expect(percentageHistoryToPoints([{ ts: 1796600000, percentage: 52.5 }, { ts: 1796590000, percentage: "48.25" }, { ts: 1, percentage: 150 }, { percentage: 1 }])).toEqual([
+  it("converts percentage history (documented: {points: [{ts, percentage in [0,1]}]})", () => {
+    expect(
+      percentageHistoryToPoints({
+        yesMint: "Y",
+        noMint: "N",
+        points: [{ ts: 1796600000, percentage: 0.525 }, { ts: 1796590000, percentage: "0.4825" }, { ts: 1, percentage: 1.5 }, { percentage: 0.1 }],
+      }),
+    ).toEqual([
       { ts: 1796590000000, yesPrice: 482_500n },
       { ts: 1796600000000, yesPrice: 525_000n },
     ]);
-    expect(percentageHistoryToPoints({ history: [{ ts: 10, percentage: 1 }] })).toEqual([{ ts: 10_000, yesPrice: 10_000n }]);
+    // a bare array of points is accepted too
+    expect(percentageHistoryToPoints([{ ts: 10, percentage: 0.01 }])).toEqual([{ ts: 10_000, yesPrice: 10_000n }]);
     expect(percentageHistoryToPoints(null)).toEqual([]);
   });
 
@@ -383,7 +390,7 @@ describe("world adapter (mocked HTTP)", () => {
   it("reads liquidity, history, positions and wallet trades", async () => {
     const { calls, adapter } = mock({
       "GET api.world.xyz/api/v1/market/T/orderbook": () => ({ body: { yes: { bid: 0.5, ask: 0.52, bidQty: 10, askQty: 20 }, no: null } }),
-      "GET api.world.xyz/api/v1/market/T/percentage-history": () => ({ body: [{ ts: 1796580000, percentage: 51 }] }),
+      "GET api.world.xyz/api/v1/market/T/percentage-history": () => ({ body: { yesMint: "Y", noMint: "N", points: [{ ts: 1796580000, percentage: 0.51 }] } }),
       "GET api.world.xyz/api/v1/positions": () => ({ body: { positions: [{ marketTicker: "T", outcome: "yes", size: "31706223", avgEntryPrice: "0.7888" }] } }),
       "GET api.world.xyz/api/v1/trades": () => ({
         body: { trades: [{ kind: "swap", signature: "s", eventIndex: 0, blockTimestamp: 1796584063, marketTicker: "T", side: "yes", inputMint: CASH_MINT, inputAmount: "25010359", outputMint: YES_MINT, outputAmount: "31706223" }], cursor: null },

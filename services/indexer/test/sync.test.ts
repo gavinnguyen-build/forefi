@@ -189,6 +189,20 @@ describe("coverage", () => {
     expect(r2.coverage).toMatchObject({ totalActive: 2, indexed: 2, volumeTotal: 10_000_000n });
     expect(await count("coverage_snapshots")).toBe(2);
   });
+
+  it("never counts demo events (World mock, meta.demo) as coverage, but still indexes them", async () => {
+    const a = new MockAdapter();
+    a.events = [
+      event("real", [market("r1", { volume: 5_000_000n })]),
+      event("demo", [market("d1", { volume: 9_000_000n }), market("d2")], { meta: { demo: true } }),
+    ];
+    const r = await syncVenue(t.db, a);
+    expect(r.coverage).toMatchObject({ totalActive: 1, indexed: 1, volumeIndexed: 5_000_000n });
+    const row = (await t.db.query("select by_source from coverage_snapshots order by ts desc limit 1")).rows[0] as { by_source: Record<string, { markets: number }> };
+    expect(Object.values(row.by_source).reduce((n, x) => n + x.markets, 0)).toBe(1);
+    const demo = (await t.db.query("select meta->>'demo' as demo from events where venue_event_id = 'demo'")).rows[0] as { demo: string };
+    expect(demo.demo).toBe("true");
+  });
 });
 
 describe("fast price refresh", () => {

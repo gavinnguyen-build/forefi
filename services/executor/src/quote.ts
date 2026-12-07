@@ -1,5 +1,6 @@
 import { bps, type Outcome, type Side, type VenueAdapter, type VenueId, type VenueQuote } from "@forefi/shared-types";
 import { type Adapters, regionBlocked } from "./adapters.js";
+import type { DemoBook } from "./demo.js";
 import { getMarket, getPosition, getUser, getVerifiedSiblings, getWallet, insertQuote, type MarketRow, marketRef, type Queryable, type QuoteRow } from "./db.js";
 import { ApiError, invalid, notFound } from "./errors.js";
 import { rowToWire } from "./json.js";
@@ -37,6 +38,8 @@ export interface QuoteDeps {
   defaultSlippageBps: number;
   forefiFeeBps: number;
   quoteTimeoutMs: number;
+  /** Demo mode only (demo.ts): demo markets are priced from the DB, never by a venue. */
+  demo?: DemoBook | null;
 }
 
 /** Typical time until the shares show up, per venue (keeper-filled venues are slower). */
@@ -46,6 +49,19 @@ const ETA_SECONDS: Record<VenueId, number> = { jupiter: 15, world: 5, pm_amm: 3 
 function feeEstimated(row: QuoteRow): boolean {
   const vq = row.payload.venueQuote as { payload?: { feeEstimated?: unknown } } | undefined;
   return vq?.payload?.feeEstimated === true;
+}
+
+/**
+ * Forefi's own builder fee inside the venue fee (VenueQuote.appFee, e.g. World `platformFeeScale`),
+ * read back from the stored quote; 0 when the venue collects none for us.
+ */
+export function appFeeOf(row: Pick<QuoteRow, "payload" | "fee_micros">): bigint {
+  const raw = (row.payload.venueQuote as { appFee?: unknown } | undefined)?.appFee;
+  let v = 0n;
+  if (typeof raw === "bigint") v = raw;
+  else if (typeof raw === "string" && /^\d+$/.test(raw)) v = BigInt(raw);
+  else if (typeof raw === "number" && Number.isSafeInteger(raw) && raw > 0) v = BigInt(raw);
+  return v > row.fee_micros ? row.fee_micros : v;
 }
 
 function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -90,6 +106,14 @@ export class QuoteService {
     if (input.side === "buy") {
       const problem = orderSizeProblem(input.usd!, market.meta);
       if (problem) throw invalid(problem);
+    }
+
+    // Demo mode: a market labelled demo (World mock, demo crew) never reaches a venue adapter.
+    if (this.d.demo && (await this.d.demo.isDemoMarket(market.id))) {
+      const held = await getPosition(db, input.userId, input.marketId, input.outcome);
+      if (input.side === "sell" && (!held || held.shares < input.shares!)) throw invalid(held ? "You don't have that many shares" : "Nothing to sell");
+      const row = await this.d.demo.quote({ userId: input.userId, market, outcome: input.outcome, side: input.side, usd: input.usd, shares: input.shares, slippageBps: input.slippageBps ?? this.d.defaultSlippageBps });
+      return this.describe(row, held && held.shares > 0n ? { shares: held.shares, cost: held.cost_micros } : null);
     }
 
     // A held position pins the venue: sells always go back to it, and adding to
@@ -195,11 +219,14 @@ export class QuoteService {
       etaSeconds: ETA_SECONDS[row.venue_id] ?? 10,
       // Plain words only — never a venue, chain or token name (CLAUDE.md #10).
       // The fee is already inside `usd`/`shares` (all-in). Without a wallet the venue estimates it.
-      breakdown: [
-        { label: feeEstimated(row) ? "Trading fee (estimated)" : "Trading fee", amount: row.fee_micros },
-        { label: "Forefi fee", amount: bps(row.usd_micros, BigInt(this.d.forefiFeeBps)) },
-      ],
+      breakdown: [],
     };
+    // A builder fee the venue collects for Forefi (World) is the Forefi line; the rest of the venue fee is the trading fee.
+    const appFee = appFeeOf(row);
+    res.breakdown = [
+      { label: feeEstimated(row) ? "Trading fee (estimated)" : "Trading fee", amount: row.fee_micros - appFee },
+      { label: "Forefi fee", amount: appFee > 0n ? appFee : bps(row.usd_micros, BigInt(this.d.forefiFeeBps)) },
+    ];
     if (row.side === "sell" && position) res.profit = row.usd_micros - costBasisOf(position, row.shares);
     return res;
   }

@@ -1,7 +1,8 @@
 # World (world.xyz) — venue verification
 
 Verified 2026-12-06/07 against `docs.world.xyz` (llms.txt, llms-full.txt, both OpenAPI specs), Solana mainnet RPC, and Jupiter's public API.
-Anything not confirmed from a real source is marked **UNVERIFIED**.
+Re-read 2026-12-07 (the per-page `.md` API reference and concept pages listed under Sources) to align the adapter and build the local mock.
+Anything not confirmed from a real source is marked **`TODO(world-live): verify`**; the same tag marks the matching lines in `packages/venues/src/world/*`.
 
 Legend: **[docs]** = stated in World docs/OpenAPI · **[chain]** = read from Solana mainnet · **[live]** = observed from a live HTTP call · **[press]** = news reporting only.
 
@@ -12,7 +13,46 @@ Legend: **[docs]** = stated in World docs/OpenAPI · **[chain]** = read from Sol
 - **No World API response could be captured.** Fixtures in `packages/venues/fixtures/world/` are real on-chain and Jupiter responses plus a record of the 403 probes. World REST shapes in this document come from the OpenAPI specs, not from live payloads.
 - **Trade flow is quote-then-sign, not an order book API.** `GET /order` returns a quote plus a base64 unsigned transaction; the user partially signs; you submit it to World's **Lander** endpoint, which adds a second signature. There are no resting orders, no order ID, no cancel. [docs]
 - **There is no published TS SDK.** The docs "Tooling" page is a stub; no npm package was found. Integration is plain HTTP + `@solana/kit`. [docs][live]
-- `/order` accepts any SPL token as input and routes `input → CASH → outcome` in one atomic transaction, so a separate Jupiter USDC→CASH swap is likely unnecessary (USDC as input specifically is **UNVERIFIED** — needs a keyed `/tokens` call). [docs]
+- `/order` accepts any SPL token as input and routes `input → CASH → outcome` in one atomic transaction, so a separate Jupiter USDC→CASH swap is likely unnecessary (USDC as input specifically is **`TODO(world-live): verify`** — needs a keyed `/tokens` call). [docs]
+
+## Verified vs TODO(world-live) — status 2026-12-07
+
+**Verified from the docs (OpenAPI per page, concept pages):**
+- Hosts: Metadata `https://api.world.xyz` (`/api/v1/…`), Order `https://quote-api.world.xyz` (root paths), Lander `https://lander.world.xyz` (JSON-RPC `sendTransaction`). [docs]
+- `x-api-key` header on every REST call, the WebSocket handshake and Lander. Error table: `401` = missing key, `403` = invalid/revoked. [docs]
+- `/events` accepts `status` (`initialized|active|determined|finalized`), `category`, `tags`, `limit`, integer `cursor`, `withNestedMarkets`, `updatedSince` + `sortBy=updatedAt` (400 without `updatedSince`). [docs]
+- Market/event `volume`, `volume24h` are `int64` (nullable on events); `*Fp` fixed-point strings alongside. [docs]
+- `/market/{ticker}/percentage-history` returns `{yesMint, noMint, points: [{ts, percentage}]}` with `percentage` a YES probability in **`[0, 1]`** (earlier notes said 0–100; corrected). [docs]
+- `/order` is exact-in; `transactionVersion` defaults to **`v0`**, `v1` optional; Lander accepts either ("Submit either a v0 or a v1 transaction"). [docs]
+- Builder fee: `platformFeeScale` 0–999 (3 implied decimals) + `feeAccount` (existing CASH token account); `platform_fee_account_not_specified_for_platform_fee_scale` when the account is missing; reported in `platformFee {amount, feeBps, mode}`. [docs]
+- WebSocket channel `world_prices`, snake_case 8-decimal strings, top of book only. [docs]
+- Auto-redeem of winners on `finalized`; no claim step. [docs]
+
+**`TODO(world-live): verify` (needs a key / real payloads):**
+1. WebSocket host: Endpoints page `wss://quote-api.world.xyz/api/v1/ws` vs code samples `wss://api.world.xyz/api/v1/ws` (adapter default = samples; override with `WORLD_WS_URL`).
+2. Units of `volume` / `volume24h`: whole USD vs 6-decimal base units (adapter treats them as whole USD).
+3. Rules token shape for timestamps (`{type: "timestamp", value}`) and how multi-token templates render.
+4. Whether `category`/`tags` filters on `/events` work server-side (OpenAPI says yes, the Discover recipe says no).
+5. USDC accepted as `inputMint` (call `/tokens` with a key).
+6. When `executionMode: "async"` occurs; the adapter refuses non-`sync` quotes.
+7. Minimum order size; `fractionalTradingEnabled` behaviour.
+8. Real `platformFee.amount` vs `k·p·(1−p)·c` on a keyed quote, and the 10:1 fee-like transfers seen on chain.
+9. Privy session signer partially signing a v0/v1 tx with Lander's empty signer slot.
+10. Rate limits (unpublished) and any IP geo-blocking.
+11. A first set of recorded fixtures: `/events?withNestedMarkets=true`, `/orderbook`, `/order` (with and without `userPublicKey`), `/positions`, `/trades/by-market`, `/tokens`.
+
+## Local mock (`services/world-mock`) and modes
+
+World stays gated until the key arrives, so a local mock serves the **documented** surface with our own data. It is a demo tool: no real money, no real wallet, no real Solana transaction.
+
+- **Modes** (`resolveWorldConfig` in `packages/venues/src/world/config.ts`): `WORLD_MODE=live` (needs `WORLD_API_KEY`), `WORLD_MODE=mock`, or unset → live when `WORLD_API_KEY` is set, otherwise World is disabled. URLs come from `WORLD_METADATA_URL`, `WORLD_ORDER_URL`, `WORLD_WS_URL`, `WORLD_LANDER_URL`; in mock mode they default to `http://127.0.0.1:${WORLD_MOCK_PORT:-8797}` (or `WORLD_MOCK_URL`). The adapter is identical in both modes; the registry wraps it with `asDemoWorld` in mock mode, which sets `events.meta.demo=true`, marks built transactions `submitVia: "simulated"` and drops coverage counts.
+- **Builder fee:** `WORLD_PLATFORM_FEE_SCALE` (default 10 = 0.010) and `WORLD_FEE_ACCOUNT`; live sends no fee without an account. The executor shows it as its own breakdown line ("Forefi fee") from `VenueQuote.appFee`.
+- **Start:** `pnpm --filter @forefi/world-mock start` (port `WORLD_MOCK_PORT`, default 8797). Env: `WORLD_MOCK_SEED` (deterministic data), `WORLD_MOCK_EPOCH`, `DEMO_TIME_SCALE` (simulated seconds per real second), `WORLD_MOCK_START_BALANCE`, `WORLD_MOCK_WS_MS`. Any non-empty `x-api-key` is accepted; a missing key returns 401 like the docs.
+- **Index it:** `WORLD_MODE=mock pnpm --filter @forefi/indexer exec tsx src/main.ts --once --venue=world` (or run the indexer normally with `WORLD_MODE=mock`). Events land with `provider='world'` and `meta.demo=true`; the API returns `EventCard.demo=true`; mobile shows a "DEMO" tag on rows, feed cards and market headers; coverage shows World as "Demo" and never counts demo markets.
+- **Data:** 48 hand-written events (football, NBA, esports, politics/economics, culture, crypto incl. rolling BTC/ETH/SOL dailies), no images. Seeded logit random walk with volume, unique traders, 7-day history; lifecycle `active → determined → finalized` on the simulated clock.
+- **Trading:** `/order` simulates depth-based slippage and the `k·p·(1−p)` fee; `/lander` "lands" only the mock's own envelope (`FOREFI-MOCK-UNSIGNED-TX:` base64), returns ids like `mock-tx-000001`, and finalized markets auto-credit winners. A mock `/rpc` answers status/balance calls for mock ids only. Control routes: `/mock/health`, `/mock/clock`, `/mock/wallet/:addr`, `/mock/fees`, `POST /mock/settle`, `POST /mock/resolve/:ticker`.
+- **Safety:** the executor refuses any `submitVia: "simulated"` leg (never signs or broadcasts for demo World); demo positions are skipped by positions reconciliation; indexer coverage snapshots and API coverage exclude `meta.demo`. Mock state is in memory and resets on restart.
+- **Tests:** `packages/venues/src/world/world.contract.test.ts` runs the shared contract suite (`contract.ts`) against the mock in-process; `world.live.test.ts` runs the same suite against the real API when `WORLD_API_KEY` is set (`@live`, skipped otherwise).
 
 ## What it is
 
@@ -20,7 +60,7 @@ Legend: **[docs]** = stated in World docs/OpenAPI · **[chain]** = read from Sol
 - Launched 2026-07-01 inside Phantom wallet and at world.xyz; Phantom moved its prediction markets from Kalshi-via-DFlow to World. Team not publicly identified; no token. [press]
 - Docs refer to the operator as "the Foundation"; GitHub org is `world-protocol-foundation` (exists, zero public repos). [docs][live]
 - Pricing model: liquidity providers quote; the API exposes **top-of-book only** (best bid/ask + size per side). Trades are called "swaps (AMM fills)" in the trade schema. There is no user-facing limit order book. [docs]
-- On-chain, sampled trades are executed by program `DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH` (instructions `Swap` / `SwapWithDestination`), which CPIs into the World program. [chain] The `/order` parameter set (`executionMode` sync/async, `platformFeeScale`, `predictionMarketInitPayer`, …) closely matches DFlow's Trade API. That World's router *is* DFlow infrastructure is an inference, **UNVERIFIED** by any World statement.
+- On-chain, sampled trades are executed by program `DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH` (instructions `Swap` / `SwapWithDestination`), which CPIs into the World program. [chain] The `/order` parameter set (`executionMode` sync/async, `platformFeeScale`, `predictionMarketInitPayer`, …) closely matches DFlow's Trade API. That World's router *is* DFlow infrastructure is an inference, **`TODO(world-live): verify`** by any World statement.
 
 ## Program & CASH
 
@@ -59,11 +99,11 @@ Market account layout (320 bytes, C-repr, fixed offsets) and PDA seeds `["market
 | Order API | `https://quote-api.world.xyz` (paths at root: `/order`, `/tokens`, …) |
 | Lander (tx submission, JSON-RPC `sendTransaction` only) | `https://lander.world.xyz` |
 | Lander Jito bundles (`sendBundle`, ≤5 txs) | `https://lander.world.xyz/jito` |
-| WebSocket | **conflict in docs**: Endpoints page says `wss://quote-api.world.xyz/api/v1/ws`; every code sample uses `wss://api.world.xyz/api/v1/ws`. Both returned 403 unauthenticated. Which is correct is **UNVERIFIED**. |
+| WebSocket | **conflict in docs**: Endpoints page says `wss://quote-api.world.xyz/api/v1/ws`; every code sample uses `wss://api.world.xyz/api/v1/ws`. Both returned 403 unauthenticated. Which is correct is **`TODO(world-live): verify`**. |
 
 - **Auth:** header `x-api-key: <key>` on every REST call, on the WebSocket handshake (header, not query param), and on Lander. "All production deployments must send an API key." [docs]
 - **Getting a key:** Google Form linked from `docs.world.xyz/api-access/api-keys` — `https://docs.google.com/forms/d/e/1FAIpQLScbTopqLorvm34ckq83MNtMA2w5BUNyK9OhppcOpIi7-eCocQ/viewform`. "We will get back to you within 2-5 days." [docs] No self-serve signup, no separate builder registration or whitelist is documented.
-- **No dev/sandbox/devnet environment documented.** The WS page mentions "dev and production" URLs but lists only production. `dev-api.world.xyz` resolves and returns 403; its purpose is **UNVERIFIED**.
+- **No dev/sandbox/devnet environment documented.** The WS page mentions "dev and production" URLs but lists only production. `dev-api.world.xyz` resolves and returns 403; its purpose is **`TODO(world-live): verify`**.
 - **Rate limits:** numbers are **not published**. Docs only say `429` = "Too many requests in a short window… retry with backoff" and mention "production rate limits" for keyed access.
 - **Observed status codes without a key:** `403`, empty body, on all hosts — including with a deliberately invalid key. Docs say `401` = missing key, `403` = invalid/revoked. Treat both as auth failure. [live]
 - **Keep the key server-side.** Docs require proxying through a backend for browser/mobile clients. [docs]
@@ -115,7 +155,7 @@ All require `x-api-key`. Shapes from OpenAPI (`/api/metadata-openapi.json`, `/ap
 | GET `/api/v1/market/{ticker}/orderbook` and `/market/by-mint/{mint}/orderbook` | | `{yesMint, noMint, status, yes, no}`; each side `{ts, slotId, bid, ask, bidQty, askQty}` or null — **top of book only** |
 | GET `/api/v1/market/{ticker}/candlesticks` (+ `by-mint`) | `startTs`, `endTs`, `periodInterval` minutes: 1, 5, 15, 60, 1440 | `{candlesticks: [{ts, open, high, low, close}]}`; YES-side mid; max 5,000 candles/request |
 | GET `/api/v1/market/{ticker}/price-history` (+ `by-mint`) | `startTs`, `endTs`, `resolution` seconds: 1, 5, 15, 60, 300, 900, 3600 | `{yesMint, noMint, yes[], no[]}` |
-| GET `/api/v1/market/{ticker}/percentage-history` (+ `by-mint`) | same | `[{ts, percentage}]`, gap-resistant |
+| GET `/api/v1/market/{ticker}/percentage-history` (+ `by-mint`) | same | `{yesMint, noMint, points: [{ts, percentage}]}`, percentage in `[0,1]`, gap-resistant |
 | POST `/api/v1/filter_outcome_mints` | body `{addresses: string[]}` (max 200) | `{markets}` for matching mints |
 | GET `/api/v1/trades` | `wallet` or `mint` (one required), `limit` 1–250 (default 100), `cursor`, `sortBy`, `sortOrder` | `{trades, cursor}` |
 | GET `/api/v1/trades/by-event/{event_ticker}` | + `includeRelated` | same |
@@ -213,8 +253,8 @@ Errors: JSON `{ code, msg }`. Notable 400 codes: `route_not_found` (also returne
 
 - **Order status:** there is none. A trade is a single atomic transaction; status = Solana signature status. Fills can also be read from program events (`OutcomeRedeemed`, etc.) or `/trades`.
 - **Cancel:** not applicable; unsent transactions expire at `lastValidBlockHeight`.
-- **`executionMode: "async"`** exists in the schema (with `revertMint`), but the World docs describe only the single-transaction flow. When async occurs for World markets is **UNVERIFIED**; an adapter should reject or explicitly handle non-`sync` responses.
-- **Min order size:** not documented. **UNVERIFIED.** Docs examples use 0.1 CASH. `fractionalTradingEnabled` is per market.
+- **`executionMode: "async"`** exists in the schema (with `revertMint`), but the World docs describe only the single-transaction flow. When async occurs for World markets is **`TODO(world-live): verify`**; an adapter should reject or explicitly handle non-`sync` responses.
+- **Min order size:** not documented. **`TODO(world-live): verify`.** Docs examples use 0.1 CASH. `fractionalTradingEnabled` is per market.
 - **Redeem:** automatic by default. A crank redeems winners into the holder's CASH ATA (creating it if needed), burns losers, closes the outcome account and refunds rent. Manual redeem (via `/order`) is only needed if the wallet set `auto_redeem_disabled`. Redemption opens when `status` is `finalized` and `accounts[CASH].redemptionStatus == "open"`. Scalar (voided) outcomes pay both sides by `scalarOutcomePct` bps.
 
 Observed on-chain buy (fixture `solana-rpc.getTransaction.buy-outcome-v1.json`): version-1 transaction, signers = user + `LanderCPY8…`, user paid 25.010359 CASH, received 31.706223 outcome tokens, network fee 85,001 lamports, 185,860 CU. [chain]
@@ -247,7 +287,7 @@ Fallback without the API: wallet Token-2022 balances via RPC + `POST /filter_out
   - The response's `platformFee { amount, feeBps, mode }` reports the computed fee. Fee is paid inside the trade transaction.
   - `platformFeeBps` / `platformFeeMode` also exist in the schema; for prediction-market legs the docs direct you to `platformFeeScale`.
 - **Protocol fee:** the docs publish **no** protocol/venue fee schedule. The market account has an `authority_fee_scale` field ("authority-collected fee scale"); it was `0` on all 1,975 sampled accounts. [chain]
-- **Observation, interpretation UNVERIFIED:** in two sampled third-party trades, two CASH accounts received fee-like transfers in an exact 10:1 ratio — owner `8psNvWTrdNTiVRNzAgsou9kETXNJm2SXZyaKuJraVRtf` (≈ k 0.10) and owner `CoRVRhVtRkanHVom1HhBpmN2PFrPv2pr7Q2pwj584h9j` (≈ k 0.01). On a 25.01 CASH buy that was 0.578 + 0.058 CASH. These could be the originating app's platform fee and a split of it, or a protocol take. Ask World, and compare `outAmount` with and without `platformFeeScale` once keyed.
+- **Observation, interpretation `TODO(world-live): verify`:** in two sampled third-party trades, two CASH accounts received fee-like transfers in an exact 10:1 ratio — owner `8psNvWTrdNTiVRNzAgsou9kETXNJm2SXZyaKuJraVRtf` (≈ k 0.10) and owner `CoRVRhVtRkanHVom1HhBpmN2PFrPv2pr7Q2pwj584h9j` (≈ k 0.01). On a 25.01 CASH buy that was 0.578 + 0.058 CASH. These could be the originating app's platform fee and a split of it, or a protocol take. Ask World, and compare `outAmount` with and without `platformFeeScale` once keyed.
 - **LP spread** is embedded in the quote. [docs]
 - **Network costs:** priority fee is chosen by the server (`prioritizationFeeLamports=auto` default; cap with `prioritizationFeeMaxLamports`). First buy in a market creates an outcome token account (rent refunded on auto-close). `sponsor` lets your backend pay these.
 
@@ -257,7 +297,7 @@ Builders are contractually responsible for geo-blocking; failure "may result in�
 
 Restricted list (docs page `/countries`): Australia, Belarus, Belgium, Burundi, Central African Republic, Cuba, Democratic Republic of the Congo, Ethiopia, France, Germany, Iran, Iraq, Italy, Japan, Lebanon, Libya, Myanmar, Netherlands, Nicaragua, North Korea, Poland, Russia, **Singapore**, Somalia, South Sudan, Sudan, Syria, **Taiwan**, **Thailand**, United Kingdom, **United States**, US Minor Outlying Islands, Venezuela, Yemen, Zimbabwe — plus any jurisdiction under comprehensive US sanctions. VPN circumvention is prohibited by the ToS.
 
-Vietnam is not on the list as of this check. Whether the API itself geo-blocks by IP is **UNVERIFIED**.
+Vietnam is not on the list as of this check. Whether the API itself geo-blocks by IP is **`TODO(world-live): verify`**.
 
 ## SDK
 
@@ -275,7 +315,7 @@ Vietnam is not on the list as of this check. Whether the API itself geo-blocks b
 ## Gotchas
 
 1. **Lander is mandatory.** The returned transaction names a signer you do not hold. Sending to a normal RPC will never land. Use sign-only (partial) signing — a "sign and send" wallet/session-signer method will not work.
-2. **v1 transactions.** Reading World trades from RPC requires `maxSupportedTransactionVersion: 1`; with `0` the RPC returns error `-32015` (fixture included). `@solana/web3.js` 1.x and `@solana/wallet-adapter` cannot serialize v1. You may request `transactionVersion=v0` instead; whether the signing stack handles either is to be tested.
+2. **v1 transactions.** Reading World trades from RPC requires `maxSupportedTransactionVersion: 1`; with `0` the RPC returns error `-32015` (fixture included). `@solana/web3.js` 1.x and `@solana/wallet-adapter` cannot serialize v1. `v0` is the documented default and Lander accepts both; whether the signing stack handles either is to be tested.
 3. **Everything is Token-2022** — CASH and outcome mints. Use the Token-2022 program ID for ATAs, balances and closes.
 4. **CASH has a permanent delegate and a freeze authority.** The issuer can move or freeze balances. Worth a line in risk disclosures.
 5. **Outcome accounts have a protocol close authority by default**, so a user-side `CloseAccount` fails; they auto-close at determination.
@@ -348,6 +388,6 @@ Fixtures (`packages/venues/fixtures/world/`):
 | Implied open API access | Gated by API key via Google Form, 2–5 day turnaround. This is the critical-path item — request it now via the form and the hackathon channel. |
 | "Resolve bằng Chainlink" | Confirmed for all five market variants. Sports/Chainlink-market types are two-phase with a dispute window; Up/Down is single-step. |
 | CASH treated as a plain SPL stablecoin | Token-2022 with permanent delegate, freeze authority and a transfer-hook extension slot. Issued via Bridge (Stripe) for Phantom per reporting. Allowlist logic (SPEC.md line 77) must cover Token-2022 and the router program `DF1ow4tsp…`, not only the World program. |
-| Backend signs via Privy session signer and sends | Must be **sign-only**, then your backend posts to Lander with the API key. Verify Privy's Solana signer can partially sign a v1 (or v0) transaction with a foreign empty signer slot. **UNVERIFIED.** |
+| Backend signs via Privy session signer and sends | Must be **sign-only**, then your backend posts to Lander with the API key. Verify Privy's Solana signer can partially sign a v1 (or v0) transaction with a foreign empty signer slot. **`TODO(world-live): verify`.** |
 | Builder programme "TODO-verify" (SPEC.md lines 248, 274) | Per-order `platformFeeScale` + `feeAccount` (CASH ATA). No registration step documented beyond the API key. |
 | Region rules unstated | World requires builders to geo-block the US and ~34 other jurisdictions (incl. Singapore, Thailand, Taiwan, UK, Germany, France, Japan, Australia). |

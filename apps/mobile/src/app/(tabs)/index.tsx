@@ -3,7 +3,7 @@ import React from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import type { FeedItem, FeedTab, UserLite } from "@forefi/shared-types";
 import { C } from "@/ui/theme";
-import { Avatar, AvatarStack, Btn, EmptyCard, Fi, Logo, RoundBtn, Screen, SkeletonCard, Tabs, Tag, Txt, useTopPad } from "@/ui/kit";
+import { Avatar, AvatarStack, Btn, DemoTag, EmptyCard, Fi, Logo, RoundBtn, Screen, SkeletonCard, Tabs, Tag, Txt, useTopPad } from "@/ui/kit";
 import { Icon } from "@/ui/icons";
 import { Cover, MarketIcon, Sparkline, TintSide } from "@/ui/market";
 import { sideText } from "@/ui/theme";
@@ -67,6 +67,7 @@ function TradeCard({ item }: { item: TradeItem }) {
           <Txt s={15} w="semi" lh={1.35} style={{ flex: 1 }}>
             {title}
           </Txt>
+          {event.demo ? <DemoTag /> : null}
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Txt w="display" s={26}>
@@ -97,7 +98,7 @@ function CreatedCard({ item }: { item: CreatedItem }) {
   const f = event.friendsIn;
   return (
     <View style={{ backgroundColor: C.card, borderRadius: 22, padding: 16, gap: 12 }}>
-      <Who user={user} at={item.at} right={event.crew ? <Tag label="CREW" tone="purple" /> : null}>
+      <Who user={user} at={item.at} right={event.crew ? <Tag label="CREW" tone="purple" /> : event.demo ? <DemoTag /> : null}>
         <Txt s={14} w="semi">
           {user.handle}
         </Txt>

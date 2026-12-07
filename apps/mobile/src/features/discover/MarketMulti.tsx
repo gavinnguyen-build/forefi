@@ -3,7 +3,7 @@ import React from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import type { EventDetail, MarketLite, Outcome } from "@forefi/shared-types";
 import { C, SERIES_COLORS, sideText, sideTint } from "@/ui/theme";
-import { RoundBtn, Txt, goBack, useBottomPad, useTopPad } from "@/ui/kit";
+import { DemoTag, RoundBtn, Txt, goBack, useBottomPad, useTopPad } from "@/ui/kit";
 import { LineChart, MarketIcon } from "@/ui/market";
 import { useChart } from "@/lib/queries";
 import { cents, day } from "@/lib/format";
@@ -55,13 +55,16 @@ export function MarketMulti({ event }: { event: EventDetail }) {
     <>
       <View style={{ paddingTop: top, paddingHorizontal: 16, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <RoundBtn icon="back" label="Back" onPress={() => goBack("/explore")} />
-        {event.closeTime ? (
-          <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.card }}>
-            <Txt s={13} w="semi" c={C.text2}>
-              Ends {day(event.closeTime)}
-            </Txt>
-          </View>
-        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {event.demo ? <DemoTag /> : null}
+          {event.closeTime ? (
+            <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.card }}>
+              <Txt s={13} w="semi" c={C.text2}>
+                Ends {day(event.closeTime)}
+              </Txt>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: 16, gap: 16 }} showsVerticalScrollIndicator={false}>

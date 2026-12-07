@@ -133,6 +133,20 @@ describe("positions reconciliation", () => {
     ]);
   });
 
+  it("never repairs demo positions, and skips a demo venue", async () => {
+    const u = await addUser(t.db, "demo");
+    const m = await addMarket(t.db);
+    await t.db.query(`update events set meta = meta || '{"demo": true}'::jsonb where id = $1`, [m.eventId]);
+    await addPosition(t.db, u, m.marketId, "yes", 5_000_000n, 2_000_000n);
+    await age();
+    expect(await reconcileWalletOnVenue(t.db, venue("jupiter", []), { userId: u, address: WALLET }, { now })).toEqual([]);
+    const calls: string[] = [];
+    const demo = { ...venue("pm_amm", [], calls), demo: true } as VenueAdapter;
+    expect(await reconcileWallet(t.db, { pm_amm: demo }, { userId: u, address: WALLET }, { now })).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(await rows("select shares from positions")).toEqual([{ shares: 5_000_000n }]);
+  });
+
   it("picks embedded wallets with recent orders or open positions", async () => {
     const trader = await addUser(t.db, "trader");
     const holder = await addUser(t.db, "holder");

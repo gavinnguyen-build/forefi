@@ -67,8 +67,10 @@ export async function reconcileWalletOnVenue(db: Db, adapter: VenueAdapter, w: W
               exists (select 1 from orders o
                        where o.user_id = p.user_id and o.market_id = p.market_id
                          and (o.state <> all($4::text[]) or o.updated_at > $3)) as busy
-         from positions p join markets m on m.id = p.market_id
+         from positions p join markets m on m.id = p.market_id join events e on e.id = m.event_id
         where p.user_id = $1 and p.venue_id = $2
+          -- demo positions (World mock, filled in the DB) have no on-chain truth to compare with
+          and coalesce(e.meta->>'demo', '') <> 'true'
         for update of p`,
       [w.userId, adapter.id, cutoff, TERMINAL],
     );
@@ -142,6 +144,8 @@ export async function reconcileWallet(db: Db, adapters: Adapters, w: WalletRef, 
   const out: Repair[] = [];
   for (const adapter of Object.values(adapters)) {
     if (!adapter) continue;
+    // A demo venue (WORLD_MODE=mock) is not a chain: its answers must never repair real rows.
+    if ((adapter as { demo?: unknown }).demo === true) continue;
     try {
       const r = await reconcileWalletOnVenue(db, adapter, w, opts);
       out.push(...r);
