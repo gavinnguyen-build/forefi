@@ -26,7 +26,6 @@ function Line({ label, value, color = C.text, last }: { label: string; value: st
 
 export function BestPriceSheet({ visible, market, sources, onClose }: { visible: boolean; market: MarketLite | undefined; sources: number; onClose: () => void }) {
   if (!market) return null;
-  const many = sources > 1;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -39,14 +38,6 @@ export function BestPriceSheet({ visible, market, sources, onClose }: { visible:
             <Line label="Buy NO" value={cents(market.noPrice)} color={C.noText} />
             <Line label="Places compared" value={String(Math.max(1, sources))} last />
           </View>
-          <Txt s={15} c={C.text2} lh={1.45}>
-            {many
-              ? `We compare the ${sources} places this market trades and send your order to the one with the best price. Each order goes to one place.`
-              : "One place trades this market right now. Your order goes there at the live price."}
-          </Txt>
-          <Txt s={14} c={C.muted} lh={1.4}>
-            Your exact shares and payout show before you confirm.
-          </Txt>
           <Btn label="Got it" kind="muted" h={54} fs={16} onPress={onClose} />
         </Sheet>
       </GestureHandlerRootView>
