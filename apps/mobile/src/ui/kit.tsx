@@ -18,6 +18,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { router } from "expo-router";
+import { Platform as RNPlatform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C, F } from "./theme";
 import { Icon, type IconName } from "./icons";
@@ -56,12 +57,25 @@ export function Txt({ s = 15, w = "body", c = C.text, lh, center, style, ...rest
 
 // ───────────── layout ─────────────
 /** Top padding that matches the canvas (52px on a 47px-status-bar phone). */
-export function useTopPad(extra = 5): number {
+/**
+ * Safe-area insets. Native gets the device's real insets (notch / Dynamic Island, home indicator).
+ * The web build is shown in a 390×844 iPhone frame without real insets, so it reserves the same space
+ * an iPhone with a Dynamic Island needs (59 top, 34 bottom) — content never sits under the camera.
+ */
+export const PHONE_TOP_INSET = 59;
+export const PHONE_BOTTOM_INSET = 34;
+export function useInsets(): { top: number; bottom: number } {
   const i = useSafeAreaInsets();
+  if (RNPlatform.OS === "web") return { top: Math.max(i.top, PHONE_TOP_INSET), bottom: Math.max(i.bottom, PHONE_BOTTOM_INSET) };
+  return { top: i.top, bottom: i.bottom };
+}
+/** Top padding below the status bar / camera area. */
+export function useTopPad(extra = 5): number {
+  const i = useInsets();
   return Math.max(i.top, 20) + extra;
 }
 export function useBottomPad(min = 30): number {
-  const i = useSafeAreaInsets();
+  const i = useInsets();
   return Math.max(i.bottom + 8, min);
 }
 

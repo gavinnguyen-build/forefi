@@ -6,15 +6,14 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C } from "./theme";
 import { Icon } from "./icons";
-import { AvatarFace } from "./kit";
+import { AvatarFace, useInsets } from "./kit";
 
 export type NavKey = "home" | "explore" | "portfolio" | "me";
 
 export function NavBar({ active, me, onNavigate }: { active: NavKey; me?: { id?: string; handle: string; avatarColor: string; avatarUrl?: string | null } | null; onNavigate: (k: NavKey) => void }) {
-  const insets = useSafeAreaInsets();
+  const insets = useInsets();
   const padBottom = Math.max(insets.bottom, 24);
   const item = (k: NavKey, label: string, child: React.ReactNode) => (
     <Pressable key={k} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active === k }} onPress={() => onNavigate(k)} hitSlop={4} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
