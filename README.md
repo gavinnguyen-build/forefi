@@ -77,6 +77,29 @@ At the same reserves, the pm-AMM moves the price less around 50%, which is where
 
 </details>
 
+## On-chain proof (Solana devnet)
+
+Crew markets run on PREDICT's pm-AMM program on Solana devnet, with devnet mUSDC as collateral. Every trade, settlement and payout below is a real transaction you can open on Solana Explorer.
+
+| What | Link |
+|---|---|
+| pm-AMM program | [`GV1FMG…N16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
+| Forefi market authority (creates and settles crew markets) | [`2PUhF1…9Zz7`](https://explorer.solana.com/address/2PUhF195VLx9DzCeqEx2BwBRA6Qs9xZwjA7YLKKg9Zz7?cluster=devnet) |
+| Player wallet used in the demo | [`CqdVs4…mJ9a`](https://explorer.solana.com/address/CqdVs4RCieR9NBRxsodNigUqT9waqeMGyReEbm8EmJ9a?cluster=devnet) |
+
+One full loop, market "Solana above $60.5 on Dec 7?" (opened in the app, settled by the keeper from the on-chain Pyth SOL/USD price):
+
+| Step | Transaction |
+|---|---|
+| Open market + $25 seed | [`AaAtdvgn…hryhBR`](https://explorer.solana.com/tx/AaAtdvgnUy6BfPr32chibMeRCbKCBhFZRMKYidKsKxpMMtrqqztYuwkLtuf5poWJpRRyRUJHZbVcCpKiYhryhBR?cluster=devnet) |
+| Buy YES $10 | [`4abfGzek…N95R2r`](https://explorer.solana.com/tx/4abfGzek8UfALSqQqjpAC3sSa8C5Ck6N3EjRpvmSCtouDQGjn3ZjJ2pGM38NdeMgb1BGfhdicFGMP36FV5N95R2r?cluster=devnet) |
+| Buy NO $10 | [`2UAWFyt5…Jy4irF`](https://explorer.solana.com/tx/2UAWFyt5fqFbsDTDnJKuJ1JqLC63fwDYajCrzBYcwV6JmdAN8o2SR19FD6FUn767ui1e8dvyFxhBVUAWcRJy4irF?cluster=devnet) |
+| Sell half the YES | [`23CnbuXV…ixqEhU`](https://explorer.solana.com/tx/23CnbuXVdiXEaP2bd5aCtdDSRxzopKzsTTdH8zst5sRMnft89MNaZqB2AFJmyZx3TBzhhJyyUSChtV2wyBixqEhU?cluster=devnet) |
+| Keeper settles NO (Pyth $59.94 < $60.50) | [`2wgJHi9M…4hVY57`](https://explorer.solana.com/tx/2wgJHi9MfvXeACUhDPvNmjDMPmVTJLtyJN6hreoL7DUenpgjMLrv9Rn9eezf1bpUerVFD4YEMoaPBNmNwD4hVY57?cluster=devnet) |
+| Winnings paid to the player automatically (+$21.45) | [`3VXhtPiX…qHHAHj`](https://explorer.solana.com/tx/3VXhtPiXWChq6WAknN6H24K3gb1K77GYJvGsqYgV9Mr1oBBs5sj5JqwzigPvV2tU3XcYW1G2SzrA2ppCKbqHHAHj?cluster=devnet) |
+
+The two wallets above hold the full history (76 transactions, none failed, as of Dec 9). In the app, Settings › Advanced › Transactions lists each one with its Explorer link.
+
 ## Architecture
 
 ```mermaid
