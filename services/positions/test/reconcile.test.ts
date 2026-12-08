@@ -214,7 +214,7 @@ describe("POST /webhook/helius", () => {
     await age();
     const calls: string[] = [];
     const adapters = { jupiter: venue("jupiter", [{ venueMarketId: await vm(m.marketId), outcome: "yes", shares: 4_000_000n }], calls) };
-    const queue = new ReconcileQueue(t.db, adapters, { delayMs: 10, now });
+    const queue = new ReconcileQueue(t.db, adapters, { delayMs: 300, now }); // wide enough that both webhooks land in one batch on a slow CI runner
     const server = createPositionsServer({ db: t.db, queue, secret: "s3cret" });
     await new Promise<void>((r) => server.listen(0, r));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
