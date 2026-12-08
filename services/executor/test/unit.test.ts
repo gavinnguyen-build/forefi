@@ -154,7 +154,7 @@ describe("helpers", () => {
     expect(downsample([1, 2, 3], 10)).toEqual([1, 2, 3]);
   });
   it("on-chain names fit 64 bytes without cutting a character", () => {
-    const name = onchainName("Sẽ có mưa ở Hà Nội vào ngày mai không? ".repeat(4));
+    const name = onchainName("Will it rain in Zürich tomorrow? ☔🌧️ ".repeat(4));
     expect(Buffer.byteLength(name, "utf8")).toBeLessThanOrEqual(64);
     expect(name).not.toContain("�");
   });

@@ -1,74 +1,74 @@
 # SPEC — Chain-abstracted Social Prediction Market (mobile)
 
 > Working name: **Forefi**
-> Ngày: 2026-12-06 · Hackathon: Solana Perps & Prediction Markets (Main track + bounty "Best use of the pm-AMM by PREDICT")
-> Trạng thái: sản phẩm hoàn chỉnh — không chia phase. Mục "Thứ tự thi công" (§14) chỉ là thứ tự phụ thuộc kỹ thuật, không phải cắt scope.
+> Date: 2026-12-06 · Hackathon: Solana Perps & Prediction Markets (Main track + bounty "Best use of the pm-AMM by PREDICT")
+> Status: complete product — not split into phases. The "Build order" section (§14) is only the order of technical dependencies, not a scope cut.
 
 ---
 
-## 0. Quyết định đã chốt (2026-12-07) — ghi đè mọi mục bên dưới nếu mâu thuẫn
-1. **Tên: Forefi.** Mascot: cáo **Fi** (một mắt mở, một mắt nháy). Màu Solana: tím `#9945FF`, xanh `#14F195` (YES), hồng `#FF4D8D` (NO), nền `#0C0A14`. Font Fredoka + Inter. UI theo canvas "Forefi — Mascot & UI/UX" (36 màn): ít chữ, không lộ chain/bridge/gas, tiếng Anh.
-2. **Hackathon:** Solana Perps & Prediction Markets, hạn nộp **Thứ Ba 8/12/2026 16:00 ET** (= 04:00 Thứ Tư 9/12 giờ VN). Main track chấm 4 điểm: user/vấn đề thật · demo chạy trọn vòng · lý do ở Solana · chất lượng thực thi. Bounty pm-AMM chấm nặng traction on-chain, cần repo công khai + demo ngắn.
-3. **pm-AMM bắt buộc có** (tạo kèo, trade, resolve). Phần dispute/oracle/LP nâng cao làm sau.
-4. **Chỉ Solana.** Bỏ toàn bộ EVM: không predict.fun, Opinion, Limitless, Polymarket-direct; không ví EVM, không bridge, không Sweeper cross-chain, không `BridgeProvider`. Venue: **World (ưu tiên tích hợp sớm)** · **Jupiter Prediction API** (Polymarket + Jupiter Forecast) · **pm-AMM** (mainnet). Mọi mục bên dưới nhắc tới EVM/bridge (§3 các dòng BNB/Base/Polygon, §6, phần cross-chain của §5, §7, §8, §13, §14, §17, §18) coi như **ngoài phạm vi**, để dành cho bản sau.
-   - **World:** settle bằng CASH → app tự swap USDC↔CASH (Jupiter) trong cùng giao dịch mua/bán; user chỉ thấy `$`. Việc đầu tiên: đọc `docs.world.xyz`, xác nhận program ID, quyền truy cập API/SDK, phí builder; nếu cần xin quyền thì liên hệ World qua kênh hackathon ngay.
-   - Ví: chỉ một ví Solana embedded + quyền ký một lần có hạn mức.
-   - **Nạp tiền vẫn đa chain:** user nạp bất kỳ token nào từ bất kỳ chain nào (cùng với thẻ/Apple Pay). Một deposit provider (ứng viên: Unifold, Relay, deBridge) tự đổi và chuyển về **USDC trên Solana**. Đây là luồng một chiều chỉ để nạp; kèo và lệnh vẫn chỉ ở Solana. Rút tiền: USDC trên Solana.
-5. **Phát hành (App Store/Play) để sau.** Trước mắt chỉ cần app chạy được, không lỗi.
-6. **Loại kèo:** Yes/No **và** nhiều đáp án (event gồm nhiều outcome, mỗi outcome có Yes/No) — theo chuẩn Polymarket. Data model: `events` 1—n `markets`.
-7. **Tiền của user (thân thiện với người không biết crypto):**
-   - Một số dư `$`. Bán hoặc thắng kèo → tiền **tự cộng vào số dư**, không có bước "claim", không chọn sàn.
-   - **Mỗi lệnh chỉ đi một venue** có giá all-in tốt nhất (không chia lệnh). Vị thế ghi nhớ venue; bán luôn về đúng venue đó, user không thấy.
-8. **Feed ngày đầu:** indexer **track các ví lớn công khai** trên các venue và hiển thị như "sharp" (nhãn "Tracked wallet") để follow/copy được ngay; user thật thêm dần.
-9. **Copy-trade đơn giản:** copy = mua cùng chiều với ví gốc, số tiền do user đặt, theo giá hiện tại. Rủi ro user tự quyết; UI chỉ một dòng: "You copy at the live price. It can differ from <name>'s."
-10. **Thị trường: global.** Không thiết kế riêng cho Việt Nam. Vẫn giữ `regionPolicy()` ở adapter để chặn theo luật của từng venue.
-11. **Chất lượng:** MVP dùng được, không lỗi. Bảo vệ người chơi (hạn mức nạp, tự khoá) tính sau; chỉ cần 18+ ở màn đăng nhập.
-12. **Cập nhật 2026-12-07 (Prompt 1):**
-   - **Kalshi đã đóng trên Solana**, DFlow không còn sản phẩm prediction market. **Không dùng dữ liệu Kalshi dưới bất kỳ hình thức nào** (index, hiển thị, chốt kèo) — điều khoản dữ liệu của Kalshi cấm. Không có adapter DFlow; code/fixture Kalshi đã xoá.
-   - **Jupiter Prediction API** (`https://api.jup.ag/prediction/v1`, header `x-api-key`): provider `polymarket` (mặc định) và `bisonfi` = **Jupiter Forecast** (vòng lên/xuống 5 và 15 phút, BTC 24/7, SPCX theo giờ sàn Mỹ; 5–1.000 USDC; tự trả thưởng). `depositMint` luôn gửi **USDC**. Báo giá trừ `estimatedTotalFeeUsd`. Lệnh tối thiểu $5. Một số khu vực bị từ chối → "Not open in your region". Free 1 RPS, keyless 0.5 RPS.
-   - **pm-AMM chạy mainnet** (bounty chấm traction on-chain thật), loại kèo có đường huỷ/hoàn tiền (xem `docs/DECISIONS.md`); keeper giữ khoá resolver chốt theo Pyth hoặc nguồn công khai + dispute 24h; quá hạn không ai chốt → huỷ/hoàn tiền. Mục Crew chỉ hiện kèo tạo qua Forefi.
-   - **1 chạm với tiền thật tắt mặc định** (`ONE_TAP_REAL_MONEY`) cho tới khi smoke test tiền thật (`scripts/smoke/`) qua hết.
+## 0. Locked decisions (2026-12-07) — override every section below in case of conflict
+1. **Name: Forefi.** Mascot: the fox **Fi** (one eye open, one eye winking). Solana colors: purple `#9945FF`, green `#14F195` (YES), pink `#FF4D8D` (NO), background `#0C0A14`. Fonts Fredoka + Inter. UI follows the canvas "Forefi — Mascot & UI/UX" (36 screens): little text, no exposed chain/bridge/gas, English.
+2. **Hackathon:** Solana Perps & Prediction Markets, submission deadline **Tuesday 8/12/2026 16:00 ET** (= 04:00 Wednesday 9/12 Vietnam time). Main track is scored on 4 points: real user/problem · demo runs the full loop · reason for being on Solana · execution quality. The pm-AMM bounty weighs on-chain traction heavily, requires a public repo + a short demo.
+3. **pm-AMM is mandatory** (create markets, trade, resolve). Dispute/oracle/advanced LP parts come later.
+4. **Solana only.** Drop all EVM: no predict.fun, Opinion, Limitless, Polymarket-direct; no EVM wallet, no bridge, no cross-chain Sweeper, no `BridgeProvider`. Venues: **World (integrate early, priority)** · **Jupiter Prediction API** (Polymarket + Jupiter Forecast) · **pm-AMM** (mainnet). Every section below that mentions EVM/bridge (§3 the BNB/Base/Polygon rows, §6, the cross-chain part of §5, §7, §8, §13, §14, §17, §18) is considered **out of scope**, saved for a later version.
+   - **World:** settles in CASH → the app automatically swaps USDC↔CASH (Jupiter) in the same buy/sell transaction; the user only sees `$`. First task: read `docs.world.xyz`, confirm the program ID, API/SDK access rights, builder fee; if access must be requested, contact World via the hackathon channel immediately.
+   - Wallet: only one embedded Solana wallet + a one-time signing permission with limits.
+   - **Deposits are still multi-chain:** the user deposits any token from any chain (along with card/Apple Pay). A deposit provider (candidates: Unifold, Relay, deBridge) automatically converts and transfers to **USDC on Solana**. This is a one-way flow for deposits only; markets and orders are still only on Solana. Withdrawals: USDC on Solana.
+5. **Publishing (App Store/Play) comes later.** For now the app just needs to run, without bugs.
+6. **Market types:** Yes/No **and** multiple-choice (an event with multiple outcomes, each outcome has Yes/No) — following the Polymarket standard. Data model: `events` 1—n `markets`.
+7. **User money (friendly to people who don't know crypto):**
+   - One `$` balance. Selling or winning a market → money is **automatically added to the balance**, no "claim" step, no choosing an exchange.
+   - **Each order goes to only one venue** with the best all-in price (no order splitting). The position remembers its venue; selling always goes back to that same venue, invisible to the user.
+8. **Day-one feed:** the indexer **tracks large public wallets** on the venues and shows them as "sharp" (label "Tracked wallet") so they can be followed/copied right away; real users are added over time.
+9. **Simple copy-trade:** copy = buy the same side as the source wallet, amount set by the user, at the current price. Risk is the user's own decision; UI shows only one line: "You copy at the live price. It can differ from <name>'s."
+10. **Market: global.** Not designed specifically for Vietnam. Still keep `regionPolicy()` in the adapter to block per each venue's rules.
+11. **Quality:** usable MVP, no bugs. Player protection (deposit limits, self-exclusion) comes later; only 18+ at the login screen is needed.
+12. **Update 2026-12-07 (Prompt 1):**
+   - **Kalshi has closed on Solana**, DFlow no longer has a prediction market product. **Do not use Kalshi data in any form** (index, display, settling markets) — Kalshi's data terms prohibit it. No DFlow adapter; Kalshi code/fixtures have been deleted.
+   - **Jupiter Prediction API** (`https://api.jup.ag/prediction/v1`, header `x-api-key`): provider `polymarket` (default) and `bisonfi` = **Jupiter Forecast** (5- and 15-minute up/down rounds, BTC 24/7, SPCX during US exchange hours; 5–1,000 USDC; pays out automatically). `depositMint` always sends **USDC**. Quotes subtract `estimatedTotalFeeUsd`. Minimum order $5. Some regions are rejected → "Not open in your region". Free 1 RPS, keyless 0.5 RPS.
+   - **pm-AMM runs on mainnet** (the bounty scores real on-chain traction), market types with a cancel/refund path (see `docs/DECISIONS.md`); the keeper holds the resolver key and settles per Pyth or a public source + 24h dispute; if overdue and nobody settles → cancel/refund. The Crew section only shows markets created via Forefi.
+   - **1-tap with real money is off by default** (`ONE_TAP_REAL_MONEY`) until the real-money smoke tests (`scripts/smoke/`) all pass.
 
 ---
 
-## 1. Tầm nhìn
-**Xoá ranh giới giữa mọi kèo prediction market trên mọi chain.**
-User nạp tiền một lần, thấy **một số dư bằng $**, gõ số tiền, thấy mình nhận được bao nhiêu cổ phần, vuốt một cái là xong. User không bao giờ thấy chữ "chain", "bridge", "gas", "ký giao dịch". App tự tìm giá tốt nhất giữa mọi venue — giống cách FOMO làm với token.
+## 1. Vision
+**Erase the boundaries between every prediction market on every chain.**
+The user deposits once, sees **one balance in $**, types an amount, sees how many shares they get, swipes once and it's done. The user never sees the words "chain", "bridge", "gas", "sign transaction". The app automatically finds the best price across all venues — like FOMO does with tokens.
 
-Trên nền đó là một **mạng xã hội kiểu FOMO**: thấy bạn bè/sharp đang vào kèo gì, copy một chạm, tự tạo kèo (trên pm-AMM của PREDICT) và kiếm phí creator.
+On top of that is a **FOMO-style social network**: see which markets friends/sharps are entering, copy with one tap, create your own markets (on PREDICT's pm-AMM) and earn creator fees.
 
-## 2. Nguyên tắc sản phẩm (không thương lượng)
-1. **Một số dư.** Hiển thị bằng USD. Không hiển thị token, chain, collateral.
-2. **Ký tối đa một lần** — khi bật "Giao dịch 1 chạm" lúc onboarding. Sau đó mọi trade/bán/redeem/bridge chạy ngầm.
-3. **Nhập $ → thấy số cổ phần → vuốt.** Báo giá là giá *all-in* (phí venue + bridge + swap + gas + phí app).
-4. **App tự tối ưu giá**: route mỗi lệnh về một venue có giá tốt nhất.
-5. **Non-custodial**: tiền nằm trong ví của chính user; app chỉ ký trong phạm vi policy user đã cấp; user thu hồi được bất cứ lúc nào.
-6. **Phủ ≥ 80% kèo đang có ngoài thị trường**, đo công khai.
-7. **pm-AMM là lõi của lớp social**: mọi kèo do user tạo đều là market pm-AMM.
+## 2. Product principles (non-negotiable)
+1. **One balance.** Shown in USD. Do not show token, chain, collateral.
+2. **Sign at most once** — when enabling "1-tap trading" during onboarding. After that every trade/sell/redeem/bridge runs in the background.
+3. **Enter $ → see the number of shares → swipe.** The quote is the *all-in* price (venue fee + bridge + swap + gas + app fee).
+4. **The app optimizes price automatically**: routes each order to the one venue with the best price.
+5. **Non-custodial**: money sits in the user's own wallet; the app only signs within the policy the user granted; the user can revoke at any time.
+6. **Cover ≥ 80% of markets available in the wider market**, measured publicly.
+7. **pm-AMM is the core of the social layer**: every user-created market is a pm-AMM market.
 
 ## 3. Venues
-Mọi venue đều **trade được** (mua, bán, redeem) — không có venue chỉ hiển thị.
+Every venue is **tradable** (buy, sell, redeem) — there are no display-only venues.
 
-| Venue | Chain | Collateral | Đường vào | Ghi chú |
+| Venue | Chain | Collateral | Entry path | Notes |
 |---|---|---|---|---|
-| **Polymarket** | Solana (qua Jupiter) + Polygon (direct) | USDC / collateral Polygon của Polymarket | Jupiter Prediction API; CLOB V2 + builder code + relayer gasless | Direct để phủ phần Jupiter thiếu + lấy builder fee |
-| **Jupiter Forecast** | Solana | USDC | Jupiter Prediction API, `provider=bisonfi` | Vòng lên/xuống 5/15 phút (BTC, SPCX). Khớp ngay trong `/execute`, tự trả thưởng |
-| **World (world.xyz)** | Solana | **CASH** | Order/Metadata API + TS SDK (`docs.world.xyz`) | Resolve bằng Chainlink. **Giám khảo main track** |
-| **predict.fun** | BNB | **USDT BSC (18 decimals)** — TODO-verify (nguồn khác ghi USDC) | REST + WS + TS/Python SDK, API key tự tạo ở `developers.predict.fun`, EIP-712, Predict Account (Kernel smart wallet) | Cùng thiết kế CTF với Polymarket v1 → tái dùng adapter CTF. Collateral có yield Venus |
+| **Polymarket** | Solana (via Jupiter) + Polygon (direct) | USDC / Polymarket's Polygon collateral | Jupiter Prediction API; CLOB V2 + builder code + gasless relayer | Direct to cover what Jupiter lacks + earn the builder fee |
+| **Jupiter Forecast** | Solana | USDC | Jupiter Prediction API, `provider=bisonfi` | 5/15-minute up/down rounds (BTC, SPCX). Fills immediately in `/execute`, pays out automatically |
+| **World (world.xyz)** | Solana | **CASH** | Order/Metadata API + TS SDK (`docs.world.xyz`) | Resolves via Chainlink. **Main track judge** |
+| **predict.fun** | BNB | **USDT BSC (18 decimals)** — TODO-verify (another source says USDC) | REST + WS + TS/Python SDK, self-generated API key at `developers.predict.fun`, EIP-712, Predict Account (Kernel smart wallet) | Same CTF design as Polymarket v1 → reuse the CTF adapter. Collateral earns Venus yield |
 | **Opinion** | BNB | TODO-verify | Open API + CLOB SDK | |
 | **Limitless** | Base | USDC | `limitless-sdk` / API | |
-| **pm-AMM (PREDICT)** | Solana | USDC | `@pm-amm/sdk` (34 instruction), program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` (cùng ID devnet/mainnet), repo `sparkfun-labs/pm-amm`, builder kit `predict-pm-amm.dev/hackathon.md`, `predict-pm-amm.dev/llms.txt` | Kèo social. Phí 2% phía USDC (50% protocol / 50% creator), YES↔NO swap free. Resolve bằng authority. Chưa audit, upgrade authority 1 key |
+| **pm-AMM (PREDICT)** | Solana | USDC | `@pm-amm/sdk` (34 instruction), program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` (same ID devnet/mainnet), repo `sparkfun-labs/pm-amm`, builder kit `predict-pm-amm.dev/hackathon.md`, `predict-pm-amm.dev/llms.txt` | Social markets. 2% fee on the USDC side (50% protocol / 50% creator), YES↔NO swap free. Resolved by authority. Not audited, upgrade authority is 1 key |
 
-> ⚠️ Đặt tên rõ trong code: `predictfun` (BNB) ≠ `pm_amm` (PREDICT, Solana).
+> ⚠️ Name clearly in code: `predictfun` (BNB) ≠ `pm_amm` (PREDICT, Solana).
 
-**Adapter interface** (mọi venue implement giống nhau):
+**Adapter interface** (every venue implements the same):
 ```ts
 interface VenueAdapter {
   id: VenueId; chain: ChainId; collateral: TokenRef;
   listMarkets(cursor?): AsyncIterable<NormalizedMarket>;
   streamPrices(marketIds): AsyncIterable<PriceUpdate>;
   getLiquidity(marketId, outcome, side): Liquidity;      // orderbook depth | AMM curve | RFQ
-  quote(req: QuoteRequest): VenueQuote;                   // all-in, ở collateral của venue
+  quote(req: QuoteRequest): VenueQuote;                   // all-in, in the venue's collateral
   buildBuy(q: VenueQuote, wallet): UnsignedTx[] | SignedOrderIntent;
   buildSell(...); buildRedeem(...);
   getPositions(wallet): Position[];
@@ -76,115 +76,115 @@ interface VenueAdapter {
 }
 ```
 
-## 4. Ví và ủy quyền — "ký một lần"
-- **Privy** embedded wallets: mỗi user có **ví Solana + ví EVM** tạo khi đăng nhập (Apple/Google/email). User không thấy địa chỉ trừ khi mở "Nâng cao".
-- **Session signer có policy** (TODO-verify tên tính năng & khả năng policy hiện tại của Privy cho cả Solana và EVM): lúc onboarding user bấm **"Bật giao dịch 1 chạm"** = ký **một lần** để cấp cho backend quyền ký trong phạm vi:
-  - Chỉ gọi **allowlist**: program/contract của các venue, bridge/intent, swap, USDC/CASH/USDT approve tới đúng spender.
-  - **Hạn mức**: mỗi lệnh ≤ X$, mỗi ngày ≤ Y$ (user chỉnh được).
-  - **Thời hạn** (ví dụ 30 ngày, tự gia hạn bằng 1 lần ký).
-  - **Không bao giờ** cho phép chuyển tiền ra địa chỉ ngoài. Rút tiền luôn cần user ký trên thiết bị.
-  - Thu hồi một chạm trong Settings.
-- Lệnh vượt policy → app tự bật màn hình ký trên thiết bị (fallback), không lỗi.
-- Gas: sponsor trên mọi chain (Solana fee payer của app; EVM paymaster / relayer gasless của venue). Chi phí gas gộp vào giá all-in.
+## 4. Wallets and authorization — "sign once"
+- **Privy** embedded wallets: each user has a **Solana wallet + EVM wallet** created at login (Apple/Google/email). The user does not see addresses unless they open "Advanced".
+- **Session signer with policy** (TODO-verify the feature name & Privy's current policy capabilities for both Solana and EVM): during onboarding the user taps **"Enable 1-tap trading"** = signs **once** to grant the backend permission to sign within the scope:
+  - Only calls the **allowlist**: venue programs/contracts, bridge/intent, swap, USDC/CASH/USDT approve to the correct spender.
+  - **Limits**: each order ≤ X$, each day ≤ Y$ (user-adjustable).
+  - **Duration** (e.g. 30 days, auto-renewed with 1 signature).
+  - **Never** allows transferring money to an external address. Withdrawals always require the user to sign on the device.
+  - One-tap revoke in Settings.
+- Orders exceeding the policy → the app automatically opens an on-device signing screen (fallback), no error.
+- Gas: sponsored on every chain (the app's Solana fee payer; EVM paymaster / the venue's gasless relayer). Gas cost is folded into the all-in price.
 
-## 5. Số dư hợp nhất (Unified Balance)
-- **Nhà = USDC trên Solana** trong ví Solana của user. Đây là "Số dư" hiển thị.
-- Tiền nằm trên chain khác (đang chờ trade, tiền bán kèo, tiền thắng) được **tự gom về nhà** bởi Sweeper.
-- Số dư hiển thị = USDC Solana + tiền đang trên đường về (đánh dấu "đang xử lý") + giá trị vị thế mở (tab riêng).
-- **Nạp tiền**: thẻ/Apple Pay (onramp) · bất kỳ token/chain nào (deposit infra — ứng viên: Unifold; hoặc intent bridge) → luôn về USDC Solana.
-- **Rút tiền**: về ví ngoài (cần user ký) hoặc offramp.
+## 5. Unified Balance
+- **Home = USDC on Solana** in the user's Solana wallet. This is the displayed "Balance".
+- Money sitting on other chains (pending trades, sale proceeds, winnings) is **automatically swept home** by the Sweeper.
+- Displayed balance = Solana USDC + money in transit home (marked "processing") + value of open positions (separate tab).
+- **Deposits**: card/Apple Pay (onramp) · any token/chain (deposit infra — candidate: Unifold; or intent bridge) → always to Solana USDC.
+- **Withdrawals**: to an external wallet (requires user signature) or offramp.
 
 ## 6. Chain abstraction — Bridge & Swap
-- **Intent bridge** đứng sau một interface `BridgeProvider` (thay được nhà cung cấp — bài học OneBalance đã ngừng API tháng 5/2026). Ứng viên: Relay, deBridge, Across, Mayan, LI.FI. Router chọn provider theo phí + thời gian + độ tin cậy, có fallback.
-- **Collateral swap** nằm trong cùng intent khi có thể: USDC(Sol) → USDT(BSC) cho predict.fun; USDC → CASH cho World (Jupiter swap); v.v.
-- **Universal accounts** (Particle) là phương án thay thế để đánh giá — không phải phụ thuộc bắt buộc.
-- **Inventory buffer (tuỳ chọn, cấu hình được)**: giữ sẵn một ít collateral trên ví EVM của user sau lần trade đầu để lệnh tiếp theo khỏi chờ bridge; Sweeper thu về khi nhàn rỗi quá N giờ.
+- **Intent bridge** sits behind a `BridgeProvider` interface (provider is replaceable — lesson from OneBalance shutting down its API in 5/2026). Candidates: Relay, deBridge, Across, Mayan, LI.FI. The router picks a provider by fee + time + reliability, with fallback.
+- **Collateral swap** is inside the same intent when possible: USDC(Sol) → USDT(BSC) for predict.fun; USDC → CASH for World (Jupiter swap); etc.
+- **Universal accounts** (Particle) are an alternative to evaluate — not a mandatory dependency.
+- **Inventory buffer (optional, configurable)**: keep a little collateral on the user's EVM wallet after the first trade so the next order doesn't wait for a bridge; the Sweeper reclaims it when idle for more than N hours.
 
 ## 7. Smart Order Router (SOR)
-Đầu vào: `market_group`, outcome, side (buy/sell), số tiền USD (hoặc số cổ phần).
-1. **Ứng viên**: mọi venue có market thuộc group đó, đã qua gate khu vực.
-2. **Mô hình khớp lệnh từng venue**:
-   - CLOB (Polymarket, predict.fun, Opinion, Limitless): đi qua độ sâu orderbook.
-   - AMM (pm-AMM): tính theo invariant pm-AMM (L_eff theo √(1−t/T)) — dùng math từ SDK.
-   - RFQ/API (Jupiter, DFlow, World): lấy quote trực tiếp.
-3. **Chi phí cross-chain**: phí bridge + swap + gas + **phạt độ trễ** (biến động giá kỳ vọng trong thời gian bridge; kèo live phạt nặng hơn).
-4. **Tối ưu**: chọn **một venue** cho số cổ phần nhiều nhất (buy). Sell luôn về venue đang giữ vị thế. Không chia lệnh (xem §0.7).
-5. **Ràng buộc**: chỉ gộp venue trong cùng `market_group` đã xác minh luật resolve tương đương (§9). Slippage tối đa user đặt (mặc định 2%).
-6. Trả về: tổng cổ phần, giá trung bình, payout nếu thắng, breakdown (ẩn mặc định), thời gian dự kiến, quote TTL.
+Input: `market_group`, outcome, side (buy/sell), USD amount (or number of shares).
+1. **Candidates**: every venue with a market in that group that has passed the region gate.
+2. **Per-venue matching model**:
+   - CLOB (Polymarket, predict.fun, Opinion, Limitless): walk the orderbook depth.
+   - AMM (pm-AMM): compute from the pm-AMM invariant (L_eff by √(1−t/T)) — use math from the SDK.
+   - RFQ/API (Jupiter, DFlow, World): get quotes directly.
+3. **Cross-chain cost**: bridge fee + swap + gas + **latency penalty** (expected price movement during the bridge time; live markets are penalized more heavily).
+4. **Optimization**: choose **one venue** for the most shares (buy). Sell always goes to the venue holding the position. No order splitting (see §0.7).
+5. **Constraints**: only combine venues within the same `market_group` whose resolution rules are verified equivalent (§9). Maximum slippage set by the user (default 2%).
+6. Returns: total shares, average price, payout if winning, breakdown (hidden by default), estimated time, quote TTL.
 
-Phần tính toán nặng (depth walk, split optimizer) viết bằng **Rust worker** (gRPC).
+The heavy computation (depth walk, split optimizer) is written as a **Rust worker** (gRPC).
 
 ## 8. Execution Engine
-State machine cho mỗi lệnh (lưu DB, idempotent, resume được sau crash):
+State machine for each order (stored in DB, idempotent, resumable after crash):
 ```
-QUOTED → ACCEPTED → (FUNDING: bridge/swap nếu cần) → PLACING → FILLED | PARTIAL → RECONCILED
-                                   ↘ FAILED → REFUNDING → REFUNDED (tiền về nhà)
+QUOTED → ACCEPTED → (FUNDING: bridge/swap if needed) → PLACING → FILLED | PARTIAL → RECONCILED
+                                   ↘ FAILED → REFUNDING → REFUNDED (money back home)
 ```
-- Re-quote nếu giá lệch quá slippage sau khi bridge xong; nếu vẫn tệ → huỷ và refund về nhà.
-- Partial fill → phần dư về nhà.
-- Bán: ngược lại (bán trên venue → sweep về nhà).
-- **Redeem Keeper**: theo dõi resolution mọi venue → tự redeem → sweep về nhà → push notification "Bạn thắng $X".
-- Mọi bước đều có tx hash lưu lại; màn "Chi tiết lệnh" (ẩn sau nút) cho user nâng cao.
+- Re-quote if the price deviates beyond slippage after the bridge completes; if still bad → cancel and refund home.
+- Partial fill → the remainder goes home.
+- Sell: the reverse (sell on the venue → sweep home).
+- **Redeem Keeper**: watches resolution on every venue → auto-redeems → sweeps home → push notification "You won $X".
+- Every step has its tx hash stored; an "Order details" screen (hidden behind a button) for advanced users.
 
 ## 9. Market Index & Matcher
-- **Indexer** cho mọi venue: poll + stream → bảng `markets` chuẩn hoá (tiêu đề, outcomes, luật resolve, nguồn resolve, close time, giá, độ sâu, volume).
-- **Matcher** gộp kèo trùng thành `market_group`:
-  1. Lọc ứng viên: category + close time (±48h) + embedding cosine (pgvector).
-  2. LLM đọc luật resolve hai bên → `same | different | unsure` + lý do + điểm.
-  3. `same` điểm cao → gộp tự động; `unsure` → hàng chờ duyệt (admin UI).
-  4. Hai kèo chỉ khác luật resolve **không bao giờ** được gộp để route.
-- **Coverage**: `coverage_snapshots` theo venue — tỉ lệ kèo active đã index, theo số kèo và theo volume. Màn công khai trong app + dashboard nội bộ. Mục tiêu ≥ 80% tổng (thực tế nhắm ~100% với venue đã tích hợp).
+- **Indexer** for every venue: poll + stream → normalized `markets` table (title, outcomes, resolution rules, resolution source, close time, price, depth, volume).
+- **Matcher** merges duplicate markets into a `market_group`:
+  1. Filter candidates: category + close time (±48h) + embedding cosine (pgvector).
+  2. An LLM reads both sides' resolution rules → `same | different | unsure` + reason + score.
+  3. `same` with a high score → merged automatically; `unsure` → review queue (admin UI).
+  4. Two markets that differ only in resolution rules are **never** merged for routing.
+- **Coverage**: `coverage_snapshots` per venue — share of active markets indexed, by market count and by volume. Public screen in the app + internal dashboard. Target ≥ 80% overall (in practice aiming for ~100% on integrated venues).
 
-## 10. Social — kiểu FOMO
-- **Feed** (Following / For you): card hoạt động — avatar · "vừa mua YES $50 @ 62¢" · kèo · giá hiện tại · PnL của họ · nút **Copy** (1 chạm, cùng hướng, số tiền mặc định của mình). Card "kèo mới" do user tạo (pm-AMM). Card "kèo nóng" (biến động giá/volume).
-- **Follow**, gợi ý sharp lúc onboarding, **leaderboard** (PnL, win rate, ROI — ngày/tuần/mùa).
-- **Copy-trade tự động** (tuỳ chọn): theo một sharp với hạn mức $/lệnh, $/ngày — chạy trong policy session signer.
-- **Comment** trên kèo và trên hoạt động; reaction.
-- **Profile**: PnL, win rate, vị thế mở (công khai/ẩn), kèo đã tạo, phí creator đã kiếm, follower.
-- **Thách đấu**: tạo kèo pm-AMM từ một câu hỏi và tag bạn bè.
-- **Push notification**: người mình follow vào kèo; kèo mình giữ biến động mạnh; sắp đóng; đã resolve/thắng; ai đó copy mình.
-- **Share**: link deep-link + ảnh card (PnL, vị thế) cho X/Telegram.
+## 10. Social — FOMO-style
+- **Feed** (Following / For you): activity cards — avatar · "just bought YES $50 @ 62¢" · market · current price · their PnL · **Copy** button (1 tap, same direction, my default amount). "New market" cards created by users (pm-AMM). "Hot market" cards (price/volume movement).
+- **Follow**, suggested sharps during onboarding, **leaderboard** (PnL, win rate, ROI — day/week/season).
+- **Automatic copy-trade** (optional): follow a sharp with $/order, $/day limits — runs within the session signer policy.
+- **Comments** on markets and on activity; reactions.
+- **Profile**: PnL, win rate, open positions (public/hidden), markets created, creator fees earned, followers.
+- **Challenges**: create a pm-AMM market from a question and tag friends.
+- **Push notifications**: someone I follow enters a market; a market I hold moves sharply; closing soon; resolved/won; someone copies me.
+- **Share**: deep link + card image (PnL, position) for X/Telegram.
 
-## 11. Kèo social trên pm-AMM
-- **Tạo kèo**: câu hỏi · loại (binary / multi-outcome 2–32) · hạn · giá khởi điểm · số USDC seed · **nguồn resolve** (chọn: oracle giá Pyth/Switchboard/Chainlink · URL/nguồn công khai · thủ công có dispute) · bond của creator.
-- Gọi `createMarket({ name, durationSecs, initialPriceBps, depositUsdc })` (và biến thể multi-outcome) → post lên feed.
-- **Creator nhận 50% phí** (2% phía USDC). Hiển thị trên profile.
-- **LP**: creator là LP đầu tiên; user khác thêm thanh khoản được. Keeper gọi `accrue` định kỳ (permissionless) để trả phần thanh khoản rút dần cho LP.
-- **Resolve** (pm-AMM hiện chỉ có authority, chưa oracle/dispute):
-  - App giữ resolution authority qua service **Resolver** có quy trình:
-    - Kèo có oracle → tự resolve theo oracle (adapter Pyth/Switchboard/Chainlink — đóng góp ngược lại cho PREDICT).
-    - Kèo thủ công → creator đề xuất kết quả + bằng chứng → **cửa sổ dispute 24h** (ai cũng report kèm bond) → nếu có tranh chấp: moderator quyết; bên sai mất bond.
-  - Hạn mức seed/vị thế mỗi kèo (chưa audit).
-- **Multi-outcome**: chuẩn hoá xác suất khi hiển thị (tổng chỉ bằng 1 lúc seed và resolve).
+## 11. Social markets on pm-AMM
+- **Create market**: question · type (binary / multi-outcome 2–32) · deadline · starting price · USDC seed amount · **resolution source** (choose: Pyth/Switchboard/Chainlink price oracle · URL/public source · manual with dispute) · creator bond.
+- Call `createMarket({ name, durationSecs, initialPriceBps, depositUsdc })` (and the multi-outcome variant) → post to the feed.
+- **Creator receives 50% of fees** (2% on the USDC side). Shown on the profile.
+- **LP**: the creator is the first LP; other users can add liquidity. The keeper calls `accrue` periodically (permissionless) to pay LPs the gradually withdrawn liquidity.
+- **Resolve** (pm-AMM currently only has authority, no oracle/dispute yet):
+  - The app holds resolution authority via a **Resolver** service with a process:
+    - Markets with an oracle → auto-resolve per the oracle (Pyth/Switchboard/Chainlink adapter — contributed back to PREDICT).
+    - Manual markets → creator proposes the outcome + evidence → **24h dispute window** (anyone can report with a bond) → if disputed: a moderator decides; the wrong side loses its bond.
+  - Seed/position limits per market (not audited).
+- **Multi-outcome**: normalize probabilities when displaying (they only sum to 1 at seed and resolve).
 
-## 12. Màn hình
-1. **Onboarding**: đăng nhập → tạo ví (ngầm) → **Bật giao dịch 1 chạm** (ký 1 lần, giải thích hạn mức) → nạp tiền → chọn chủ đề quan tâm → follow sharp gợi ý.
-2. **Home/Feed**: Following / For you, card hoạt động, Copy.
-3. **Explore**: Trending · Thể thao · Crypto · Chính trị · Kinh tế · Văn hoá · Kèo cộng đồng. Search toàn bộ index. Bộ lọc: sắp đóng, volume, biến động.
-4. **Market detail**: câu hỏi, giá YES/NO (giá tốt nhất toàn thị trường), biểu đồ, luật resolve (theo venue thực sự khớp), ai đang giữ, comment, nút Mua YES/NO.
-5. **Trade sheet**: bàn phím số $ lớn, nút nhanh ($5/$10/$25/$100/Max) → "Bạn nhận ≈ 161 cổ phần YES · Thắng nhận $161" → vuốt để mua → animation + haptic. Không có màn chọn venue.
-6. **Bán**: từ vị thế → nhập % hoặc $ → thấy nhận về $ → vuốt.
+## 12. Screens
+1. **Onboarding**: log in → create wallet (in the background) → **Enable 1-tap trading** (sign once, explain limits) → deposit → choose topics of interest → follow suggested sharps.
+2. **Home/Feed**: Following / For you, activity cards, Copy.
+3. **Explore**: Trending · Sports · Crypto · Politics · Economy · Culture · Community markets. Search the full index. Filters: closing soon, volume, movement.
+4. **Market detail**: question, YES/NO price (best price across the whole market), chart, resolution rules (per the venue that actually fills), who is holding, comments, Buy YES/NO buttons.
+5. **Trade sheet**: large $ numeric keypad, quick buttons ($5/$10/$25/$100/Max) → "You get ≈ 161 YES shares · Win and get $161" → swipe to buy → animation + haptic. No venue selection screen.
+6. **Sell**: from a position → enter % or $ → see $ received → swipe.
 7. **Create market** (pm-AMM).
-8. **Portfolio**: vị thế mở (gộp mọi venue), PnL, lịch sử, trạng thái lệnh đang xử lý.
-9. **Profile** (mình / người khác), **Leaderboard**.
-10. **Wallet**: số dư, nạp, rút, lịch sử. "Nâng cao": địa chỉ ví từng chain, export key, thu hồi session signer, hạn mức.
-11. **Notifications**, **Settings** (hạn mức, slippage, copy-trade, quyền riêng tư vị thế, khu vực).
-12. **Coverage** công khai: % kèo theo venue.
+8. **Portfolio**: open positions (merged across all venues), PnL, history, status of orders in progress.
+9. **Profile** (mine / others), **Leaderboard**.
+10. **Wallet**: balance, deposit, withdraw, history. "Advanced": wallet address per chain, export key, revoke session signer, limits.
+11. **Notifications**, **Settings** (limits, slippage, copy-trade, position privacy, region).
+12. Public **Coverage**: % of markets per venue.
 
-## 13. Kiến trúc
+## 13. Architecture
 ```
 Mobile — Expo / React Native (TS)
   Privy SDK (login, embedded Solana + EVM, session signer grant)
   UI: feed, trade sheet, charts; deep links; push (Expo notifications)
 
 API Gateway — FastAPI (Python 3.12)
-  auth (Privy JWT) · REST + WebSocket (giá, feed realtime)
+  auth (Privy JWT) · REST + WebSocket (prices, realtime feed)
 
 Services
-  indexer      (TS workers — dùng SDK chính chủ của venue)
-  matcher      (Python — embeddings + LLM qua LiteLLM)
+  indexer      (TS workers — use the venue's official SDK)
+  matcher      (Python — embeddings + LLM via LiteLLM)
   router       (Rust gRPC — depth walk, split optimizer)
-  executor     (TS workers — build/sign tx qua Privy session signer, state machine)
+  executor     (TS workers — build/sign tx via Privy session signer, state machine)
   bridge       (TS — BridgeProvider interface, multi-provider)
   sweeper / redeem-keeper / pm-amm-keeper (accrue) / resolver
   social       (Python — feed fan-out, follow, comment, leaderboard)
@@ -192,13 +192,13 @@ Services
   notifier     (push)
   compliance   (region gating, venue rules)
 
-Data: Supabase Postgres + pgvector · Redis (queue, cache giá, rate limit)
-Infra: Hetzner + Coolify · Cloudflare Tunnel · RPC: Helius / OrbitFlare (free cho thí sinh — ghi credit) + RPC Polygon/BSC/Base
-Observability: OpenTelemetry, Sentry, dashboard trạng thái lệnh
+Data: Supabase Postgres + pgvector · Redis (queue, price cache, rate limit)
+Infra: Hetzner + Coolify · Cloudflare Tunnel · RPC: Helius / OrbitFlare (free for participants — give credit) + RPC Polygon/BSC/Base
+Observability: OpenTelemetry, Sentry, order status dashboard
 ```
-> Lý do executor/indexer/bridge viết **TypeScript**: SDK chính chủ của pm-AMM, World, Polymarket CLOB V2, predict.fun đều có bản TS. Python giữ cho API, social, matcher; Rust cho router.
+> Reason executor/indexer/bridge are written in **TypeScript**: the official SDKs of pm-AMM, World, Polymarket CLOB V2, predict.fun all have TS versions. Python is kept for API, social, matcher; Rust for router.
 
-### Data model (rút gọn)
+### Data model (condensed)
 ```sql
 users(id, privy_id, handle, avatar, region, created_at)
 wallets(user_id, chain, address, kind)                         -- solana | evm
@@ -220,90 +220,90 @@ disputes(id, market_id, reporter_id, bond, claim, status)
 coverage_snapshots(venue_id, total_active, indexed, volume_total, volume_indexed, ts)
 ```
 
-### API chính
+### Main API
 ```
 GET  /markets?q&category&sort      GET /groups/{id}
 POST /quote {group_id, outcome, side, usd|shares}   → quote_id, shares, avg_price, payout, eta
-POST /orders {quote_id}             → order_id (stream trạng thái qua WS)
+POST /orders {quote_id}             → order_id (stream status via WS)
 POST /markets/pm-amm               POST /markets/{id}/resolve-proposal  POST /disputes
 GET  /feed?tab                      POST /follow  POST /copy-rules  POST /comments
 GET  /me/balance  /me/positions  /me/orders
-POST /deposit/intent               POST /withdraw (cần user ký)
+POST /deposit/intent               POST /withdraw (requires user signature)
 GET  /coverage
 ```
 
-## 14. Thứ tự thi công (phụ thuộc, không phải cắt scope)
+## 14. Build order (dependencies, not a scope cut)
 ```
 [A] Monorepo + infra + Supabase schema
- ├─[B] Privy auth + ví Solana/EVM + session signer + policy ──┐
- ├─[C] Venue adapters (song song từng venue) ── [D] Indexer ── [E] Matcher ── [F] Router
+ ├─[B] Privy auth + Solana/EVM wallets + session signer + policy ──┐
+ ├─[C] Venue adapters (each venue in parallel) ── [D] Indexer ── [E] Matcher ── [F] Router
  ├─[G] BridgeProvider + swap ─────────────────────────────────┤
  └─[H] Social core (users, follow, posts, comments)           │
 [I] Executor state machine  ←── B, C, F, G
 [J] Positions + PnL + Sweeper + Redeem keeper  ←── I
 [K] pm-AMM create/LP/accrue keeper + Resolver/dispute/oracle adapters ←── B, C
-[L] Mobile app toàn bộ màn hình ←── API của mọi khối trên
-[M] Copy-trade tự động, leaderboard, notifications, share cards ←── H, I, J
+[L] Mobile app all screens ←── APIs of every block above
+[M] Automatic copy-trade, leaderboard, notifications, share cards ←── H, I, J
 [N] Coverage dashboard, compliance gating, observability, load test, security review
 ```
-Chạy song song tối đa: C (mỗi venue một agent/nhánh), G, H, L (UI với mock API).
+Maximum parallelism: C (one agent/branch per venue), G, H, L (UI with mock API).
 
-## 15. Thu nhập
-- Phí app nhỏ cộng vào giá all-in (hiển thị trong breakdown).
-- Polymarket builder fee (taker/maker, cấu hình được) · Kalshi builder code · chương trình builder của World/Jupiter/DFlow/predict.fun (TODO-verify).
-- pm-AMM: phần phí creator khi app là creator (kèo chính thức) — creator user giữ 50% của họ.
+## 15. Revenue
+- Small app fee added to the all-in price (shown in the breakdown).
+- Polymarket builder fee (taker/maker, configurable) · Kalshi builder code · builder programs of World/Jupiter/DFlow/predict.fun (TODO-verify).
+- pm-AMM: the creator fee share when the app is the creator (official markets) — creator users keep their 50%.
 
 ## 16. Pitch
-- **Vì sao pm-AMM** cho kèo social (câu bounty hỏi): kèo nhỏ, ngách, sống ngắn → CLOB không có market maker nên book trống; CPMM làm LP lỗ gần như toàn bộ khi gần hết hạn; LMSR cần operator trợ cấp; parimutuel không có giá liên tục nên không copy-trade được. pm-AMM dynamic giữ LVR đều và rút thanh khoản dần → creator seed nhỏ vẫn chạy được.
-- **Cho Solana**: Solana là nơi giữ số dư của user; mọi thanh khoản prediction market (kể cả BNB/Base/Polygon) được kéo về cho user Solana.
-- **Cho World**: thêm order flow và user mobile vào World.
-- **Khác Agg / Jupiter**: họ là terminal so giá. Mình là **mạng xã hội** mobile kiểu FOMO + kèo social trên pm-AMM; aggregation là nền.
-- Số liệu live: coverage %, số kèo pm-AMM do user tạo, volume mainnet, số user.
+- **Why pm-AMM** for social markets (the bounty's question): small, niche, short-lived markets → CLOBs have no market maker so the book is empty; CPMM makes LPs lose nearly everything near expiry; LMSR needs an operator subsidy; parimutuel has no continuous price so it can't be copy-traded. Dynamic pm-AMM keeps LVR uniform and withdraws liquidity gradually → a creator with a small seed can still run a market.
+- **For Solana**: Solana is where the user's balance lives; all prediction market liquidity (including BNB/Base/Polygon) is pulled in for Solana users.
+- **For World**: adds order flow and mobile users to World.
+- **Different from Agg / Jupiter**: they are price-comparison terminals. We are a FOMO-style mobile **social network** + social markets on pm-AMM; aggregation is the foundation.
+- Live metrics: coverage %, number of user-created pm-AMM markets, mainnet volume, number of users.
 
-## 17. Rủi ro
-| Rủi ro | Giảm thiểu |
+## 17. Risks
+| Risk | Mitigation |
 |---|---|
-| Độ trễ bridge làm lệch giá | Phạt độ trễ trong router, re-quote, inventory buffer, refund tự động |
-| API beta đổi (Jupiter, predict.fun REST) | Adapter + contract test chạy hằng ngày, có nguồn dự phòng (DFlow) |
-| Nhà cung cấp bridge ngừng dịch vụ | `BridgeProvider` đa nguồn |
-| Session signer bị lạm dụng | Allowlist + hạn mức + thời hạn + không bao giờ cho chuyển ra ngoài + audit log |
-| Gộp nhầm kèo khác luật | Matcher bảo thủ + duyệt tay + hiển thị luật gốc |
-| Resolve kèo social bị thao túng | Oracle khi được, bond + dispute, giới hạn size |
-| Pháp lý theo khu vực (Kalshi, Polymarket…) | Gate theo khu vực ở adapter, điều khoản rõ |
-| pm-AMM chưa audit | Giới hạn seed/vị thế, theo dõi upgrade authority |
+| Bridge latency moves the price | Latency penalty in the router, re-quote, inventory buffer, automatic refund |
+| Beta APIs change (Jupiter, predict.fun REST) | Adapter + contract tests run daily, with a fallback source (DFlow) |
+| Bridge provider shuts down | Multi-source `BridgeProvider` |
+| Session signer abused | Allowlist + limits + duration + never allow external transfers + audit log |
+| Wrongly merging markets with different rules | Conservative matcher + manual review + show the original rules |
+| Social market resolution manipulated | Oracle when possible, bond + dispute, size limits |
+| Regional legal issues (Kalshi, Polymarket…) | Region gating in the adapter, clear terms |
+| pm-AMM not audited | Seed/position limits, monitor upgrade authority |
 
-## 18. TODO-verify trước khi code (đọc docs thật, không đoán)
-- [ ] Privy: tính năng session signer / delegated signing + policy engine cho **cả Solana và EVM**; giới hạn hiện tại.
-- [ ] Jupiter Prediction API: endpoint đặt lệnh/bán/redeem, % kèo Polymarket được phủ, phí, điều kiện khu vực, builder program.
-- [x] ~~DFlow~~ — không còn sản phẩm (§0.12).
-- [ ] World: program ID, API key/whitelist, builder fee, flow CASH.
-- [ ] Polymarket CLOB V2: collateral hiện tại trên Polygon, builder fee limits, relayer tiers.
-- [ ] predict.fun: collateral thật (USDT vs USDC), Predict Account flow, rate limit.
-- [ ] Opinion, Limitless: SDK, auth, collateral, ký lệnh.
-- [ ] pm-AMM: API reference (`doc/api-reference.md`), instruction multi-outcome, accrue, quyền tạo market.
-- [ ] Bridge providers: hỗ trợ Solana↔Polygon/BSC/Base, phí, thời gian, SDK.
-- [ ] Onramp hỗ trợ user Việt Nam/SEA.
-- [ ] Luật hackathon: một sản phẩm nộp cả main track + bounty được không.
+## 18. TODO-verify before coding (read the real docs, don't guess)
+- [ ] Privy: session signer / delegated signing feature + policy engine for **both Solana and EVM**; current limitations.
+- [ ] Jupiter Prediction API: order/sell/redeem endpoints, % of Polymarket markets covered, fees, regional conditions, builder program.
+- [x] ~~DFlow~~ — no longer has a product (§0.12).
+- [ ] World: program ID, API key/whitelist, builder fee, CASH flow.
+- [ ] Polymarket CLOB V2: current collateral on Polygon, builder fee limits, relayer tiers.
+- [ ] predict.fun: actual collateral (USDT vs USDC), Predict Account flow, rate limit.
+- [ ] Opinion, Limitless: SDK, auth, collateral, order signing.
+- [ ] pm-AMM: API reference (`doc/api-reference.md`), multi-outcome instruction, accrue, market creation permissions.
+- [ ] Bridge providers: Solana↔Polygon/BSC/Base support, fees, time, SDK.
+- [ ] Onramp support for Vietnam/SEA users.
+- [ ] Hackathon rules: can one product be submitted to both the main track + bounty.
 
 ---
 
-## 19. Thay đổi sau khi xác minh docs (2026-12-07) — ghi đè các mục trên nếu mâu thuẫn
-Chi tiết + nguồn: `docs/venues/*.md`. Fixture response thật: `packages/venues/fixtures/`.
+## 19. Changes after verifying docs (2026-12-07) — override the sections above in case of conflict
+Details + sources: `docs/venues/*.md`. Real response fixtures: `packages/venues/fixtures/`.
 
-| # | SPEC cũ nói | Thực tế đã xác minh | Quyết định trong code |
+| # | Old SPEC says | Verified reality | Decision in code |
 |---|---|---|---|
-| 1 | DFlow là nguồn Kalshi dự phòng | DFlow không còn sản phẩm prediction market; Kalshi đóng trên Solana | **Không có adapter DFlow**, venue `dflow` đã xoá khỏi schema. Không dùng dữ liệu Kalshi (điều khoản cấm) |
-| 2 | Jupiter phủ Polymarket + Kalshi | Jupiter Prediction API thực tế chỉ còn Polymarket; mua Kalshi trả `kalshi_buys_disabled` | Indexer không bao giờ gọi `provider=kalshi`. Thêm Jupiter Forecast (`bisonfi`). Coverage = số kèo trade được theo từng nguồn |
-| 3 | Bán/thắng → USDC | Jupiter trả **JupUSD**; lệnh mua tối thiểu **$5**; phí thực 2–5% notional (đọc từ `estimatedTotalFeeUsd`) | Luôn gửi `depositMint` = USDC. Số dư `$` = USDC + JupUSD (nếu tiền thắng về JupUSD, keeper đổi sang USDC). Báo giá all-in trừ `estimatedTotalFeeUsd` |
-| 4 | "Không có bước claim" | Jupiter `claim` và pm-AMM `claim_winnings` đều cần chữ ký của người giữ | Keeper ký claim qua session signer của user (trong allowlist) → user vẫn không thấy bước claim. Chưa bật 1-tap → app tự bật ký trên máy |
-| 5 | World có TS SDK, mở sẵn | Không có SDK; mọi call cần `x-api-key` (Google Form, 2–5 ngày); `/order` trả tx v1, phải gửi qua `lander.world.xyz`; không cần swap USDC↔CASH riêng (router của World tự làm) | Adapter `world` viết theo OpenAPI, **tắt cho tới khi có `WORLD_API_KEY`**. Cần xin key ngay |
-| 6 | pm-AMM: L_eff ∝ √(1−t/T) | L_eff = L₀·√(end_ts − now) (giây còn lại) | Dùng math của SDK `@pm-amm/sdk@0.2.0`; rescale reserves về "now" trước khi báo giá |
-| 7 | Creator "nhận phí" | Không có instruction thu phí: 50% phí vào thẳng ATA USDC của creator trong mỗi swap | Chỉ cần index để hiển thị |
-| 8 | Resolver của app giữ authority + dispute | `market.authority` = creator; chỉ resolve tay sau `end_ts`; không có oracle/dispute on-chain | Thay bằng loại kèo có resolver riêng + đường huỷ (`docs/DECISIONS.md`); resolver keeper chốt theo Pyth hoặc đề xuất + dispute 24h off-chain |
-| 9 | Bounty chấm "traction on-chain" | `hackathon.md` chỉ yêu cầu app dùng được + URL đã deploy trên **devnet** + repo | Chủ dự án xác nhận bounty chấm traction on-chain thật → **mainnet** (`PM_AMM_CLUSTER=mainnet`), devnet chỉ để test. Bản web (Expo web) để có URL deploy |
-| 10 | Privy "session signer" | Tên hiện tại: **signers** (`useSigners().addSigners`); policy Solana không có hạn mức ngày/USD; `@privy-io/expo` cần dev build, không chạy web | Hạn mức $/lệnh và $/ngày do executor kiểm trước khi ký; policy Privy lo allowlist program + cấm chuyển ra ngoài. Web dùng `@privy-io/react-auth` |
-| 11 | Deposit: Unifold/Relay/deBridge | Unifold đóng docs; deBridge không có deposit address | **Relay deposit address** (crypto) + **Privy funding / MoonPay** (thẻ, Apple Pay) |
-| 12 | Kèo crew chốt bằng "nguồn công khai" (link) + creator đề xuất + dispute 24h | Không có ai chốt được tự động; creator biến mất / chốt sai là kẹt tiền | **D6:** kèo crew mới chỉ được tạo khi Forefi chốt tự động từ dữ liệu máy đọc được: Pyth (giá), Open-Meteo (thời tiết), FRED (kinh tế), API-Sports (thể thao). API sinh luật + thời gian từ lựa chọn dữ liệu; keeper chốt theo đúng luật đó. Kèo `source` cũ vẫn chạy luồng cũ. Bet vault: không dùng (`docs/venues/pm_amm_bet_vault.md`). Xem `docs/venues/{weather,fred,sports}.md` |
-| 13 | Creator đặt bond khi tạo kèo crew | Kèo crew mới tự chốt bằng dữ liệu (D6): không có đề xuất/dispute nên bond không còn tác dụng | Bỏ bond khỏi luồng tạo kèo (UI + API, `total` = seed). Kèo cũ vẫn hiện bond. Lệch canvas `CreateMoney` (bỏ dòng bond) có chủ đích |
+| 1 | DFlow is the fallback Kalshi source | DFlow no longer has a prediction market product; Kalshi closed on Solana | **No DFlow adapter**, venue `dflow` removed from the schema. Do not use Kalshi data (terms prohibit it) |
+| 2 | Jupiter covers Polymarket + Kalshi | Jupiter Prediction API in practice only has Polymarket left; buying Kalshi returns `kalshi_buys_disabled` | The indexer never calls `provider=kalshi`. Add Jupiter Forecast (`bisonfi`). Coverage = number of tradable markets per source |
+| 3 | Sell/win → USDC | Jupiter pays **JupUSD**; minimum buy order **$5**; actual fee 2–5% of notional (read from `estimatedTotalFeeUsd`) | Always send `depositMint` = USDC. `$` balance = USDC + JupUSD (if winnings arrive in JupUSD, the keeper converts to USDC). All-in quote subtracts `estimatedTotalFeeUsd` |
+| 4 | "No claim step" | Jupiter `claim` and pm-AMM `claim_winnings` both require the holder's signature | The keeper signs claims via the user's session signer (within the allowlist) → the user still doesn't see a claim step. If 1-tap isn't enabled → the app automatically opens on-device signing |
+| 5 | World has a TS SDK, open to all | No SDK; every call needs `x-api-key` (Google Form, 2–5 days); `/order` returns a v1 tx, must be sent via `lander.world.xyz`; no separate USDC↔CASH swap needed (World's router does it) | `world` adapter written from the OpenAPI, **disabled until `WORLD_API_KEY` is available**. Need to request the key immediately |
+| 6 | pm-AMM: L_eff ∝ √(1−t/T) | L_eff = L₀·√(end_ts − now) (seconds remaining) | Use the math from SDK `@pm-amm/sdk@0.2.0`; rescale reserves to "now" before quoting |
+| 7 | Creator "receives fees" | No fee-collection instruction: 50% of fees go straight to the creator's USDC ATA in each swap | Only needs indexing for display |
+| 8 | The app's Resolver holds authority + dispute | `market.authority` = creator; only manual resolve after `end_ts`; no on-chain oracle/dispute | Replaced by market types with their own resolver + a cancel path (`docs/DECISIONS.md`); the resolver keeper settles per Pyth or proposal + 24h off-chain dispute |
+| 9 | Bounty scores "on-chain traction" | `hackathon.md` only requires a usable app + a deployed URL on **devnet** + repo | The project owner confirmed the bounty scores real on-chain traction → **mainnet** (`PM_AMM_CLUSTER=mainnet`), devnet only for testing. Web build (Expo web) to have a deploy URL |
+| 10 | Privy "session signer" | Current name: **signers** (`useSigners().addSigners`); Solana policy has no daily/USD limits; `@privy-io/expo` needs a dev build, doesn't run on web | $/order and $/day limits are checked by the executor before signing; Privy policy handles the program allowlist + blocking external transfers. Web uses `@privy-io/react-auth` |
+| 11 | Deposit: Unifold/Relay/deBridge | Unifold closed its docs; deBridge has no deposit address | **Relay deposit address** (crypto) + **Privy funding / MoonPay** (card, Apple Pay) |
+| 12 | Crew markets settled by "public source" (link) + creator proposal + 24h dispute | Nobody can settle automatically; if the creator disappears / settles wrongly, money gets stuck | **D6:** new crew markets can only be created when Forefi settles automatically from machine-readable data: Pyth (prices), Open-Meteo (weather), FRED (economics), API-Sports (sports). The API generates rules + timing from the data selection; the keeper settles by exactly those rules. Old `source` markets still run the old flow. Bet vault: not used (`docs/venues/pm_amm_bet_vault.md`). See `docs/venues/{weather,fred,sports}.md` |
+| 13 | Creator posts a bond when creating a crew market | New crew markets settle themselves from data (D6): no proposal/dispute so the bond no longer serves a purpose | Remove the bond from the market creation flow (UI + API, `total` = seed). Old markets still show the bond. Deviation from canvas `CreateMoney` (bond line removed) is intentional |
 
-Cần người làm (không tự động được): xin `WORLD_API_KEY`; tạo app Privy (app id/secret, key quorum, policy); Relay API key; RPC key Helius/OrbitFlare.
+Needs a human (cannot be automated): request `WORLD_API_KEY`; create the Privy app (app id/secret, key quorum, policy); Relay API key; Helius/OrbitFlare RPC key.

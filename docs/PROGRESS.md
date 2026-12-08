@@ -1,83 +1,83 @@
 # PROGRESS
 
-Cập nhật: 2026-12-07 (sau Prompt 1). Hạn nộp: Thứ Ba 8/12/2026 16:00 ET.
+Updated: 2026-12-07 (after Prompt 1). Submission deadline: Tuesday 8/12/2026 16:00 ET.
 
-## Xong (đã chạy và kiểm)
-| Khối | Trạng thái | Kiểm bằng |
+## Done (run and checked)
+| Block | Status | Checked by |
 |---|---|---|
-| Xác minh docs (SPEC §18) | `docs/venues/*.md` + fixture thật; SPEC sai ghi ở `SPEC.md §19` | đọc docs thật, gọi API thật |
-| Khung monorepo, schema, hợp đồng API, proto, CI | xong | typecheck sạch toàn workspace |
-| `services/router` (Rust gRPC) | PickVenue, WalkDepth | 41 test, clippy, fmt |
-| `packages/venues` — `jupiter` | đọc dữ liệu, báo giá chạy thật | 59 unit + 9 live |
-| `packages/venues` — `pm_amm` | math bigint khớp chương trình on-chain; create/buy/sell mô phỏng trên devnet | 52 unit + 7 live (1 skip) |
-| `packages/venues` — `world` | viết theo OpenAPI, **chưa chạm API** (thiếu key) | 25 unit |
-| `services/executor` | state machine, signer, routing, withdraw, crew | 65 test (mock venue + Postgres thật) |
-| `apps/api` (FastAPI) | mọi route trong `api.ts` | 44 test, ruff, mypy |
-| `services/{indexer,keepers,positions}` | xong | 54 test; indexer chạy thật: 1.398 event / 25.406 market |
-| `apps/admin` | matches, disputes, coverage, orders | 32 test, `next build` |
-| `apps/mobile` | 36 màn theo `design/`, chạy trên web với dữ liệu thật | typecheck; chụp màn hình từng route |
+| Docs verification (SPEC §18) | `docs/venues/*.md` + real fixtures; SPEC errors recorded in `SPEC.md §19` | read real docs, called real APIs |
+| Monorepo skeleton, schema, API contract, proto, CI | done | typecheck clean across the workspace |
+| `services/router` (Rust gRPC) | PickVenue, WalkDepth | 41 tests, clippy, fmt |
+| `packages/venues` — `jupiter` | data reads, quotes run for real | 59 unit + 9 live |
+| `packages/venues` — `pm_amm` | bigint math matches the on-chain program; create/buy/sell simulated on devnet | 52 unit + 7 live (1 skip) |
+| `packages/venues` — `world` | written from the OpenAPI spec, **has not touched the API** (missing key) | 25 unit |
+| `services/executor` | state machine, signer, routing, withdraw, crew | 65 tests (mock venue + real Postgres) |
+| `apps/api` (FastAPI) | every route in `api.ts` | 44 tests, ruff, mypy |
+| `services/{indexer,keepers,positions}` | done | 54 tests; indexer run for real: 1,398 events / 25,406 markets |
+| `apps/admin` | matches, disputes, coverage, orders | 32 tests, `next build` |
+| `apps/mobile` | 36 screens following `design/`, runs on web with real data | typecheck; screenshot of each route |
 
-Đã chạy ghép: Postgres + Redis + router + executor + API + app web. Luồng quote thật (API → executor → Jupiter orderbook) trả kết quả; lỗi "Minimum is $5", "No wallet yet" hiển thị đúng.
+Run together: Postgres + Redis + router + executor + API + web app. The real quote flow (API → executor → Jupiter orderbook) returns results; the errors "Minimum is $5" and "No wallet yet" display correctly.
 
-## Prompt 1 (xong, chưa chạy tiền thật)
-| Khối | Đã làm | Kiểm |
+## Prompt 1 (done, not yet run with real money)
+| Block | Done | Checked |
 |---|---|---|
-| Bỏ DFlow/Kalshi | xoá adapter/fixture/venue `dflow`; indexer không bao giờ gọi `provider=kalshi` và lọc bỏ nếu có | migration 0003; test API khẳng định không còn chữ DFlow/Kalshi |
-| Jupiter | báo giá all-in (trừ `estimatedTotalFeeUsd`; chưa có ví thì ước 5%, ghi "estimated"); `depositMint`=USDC; min $5 / Forecast max $1.000; lỗi khu vực → "Not open in your region"; bộ giới hạn 1 RPS (`JUP_RPS`), lane hot/new/rounds, coverage ghi theo từng phần | venues 172, executor 124, indexer 43 |
-| Jupiter Forecast | adapter + indexer (vòng 5/15 phút, UP/DOWN, tự trả thưởng); thẻ vòng trên Feed Live và Explore "Quick rounds" | fixture thật; **chưa có vòng nào đang mở trên Jupiter** nên chưa mua/bán thật |
-| pm-AMM | mainnet; khoá Forefi làm authority mọi kèo (user vẫn bỏ tiền seed); resolver keeper: Pyth / đề xuất + dispute 24h / quá hạn → huỷ; `pnpm seed:featured --dry-run` (7 kèo tự viết); Crew chỉ hiện kèo Forefi | keepers 43; dry-run đọc mainnet; `docs/DECISIONS.md` |
-| Sửa từ review | win rate "New" dưới 10 kèo; coverage = số kèo theo nguồn; onboarding có Skip, back đi lùi; phí creator trên profile + Review | API 48, admin 33, chụp màn hình |
-| Guard | dung sai phí theo venue/loại lệnh (`signer/fees.ts`), người nhận lạ vẫn bị chặn; `ONE_TAP_REAL_MONEY` mặc định tắt | executor 124 |
-| Smoke + deploy | `scripts/smoke/` (4 bước, `--dry-run`, cần `--yes`); Dockerfile mọi service, `infra/docker-compose.prod.yml`, `docs/DEPLOY.md`, health endpoint; web export trong khung 390×844 | 8 image build + healthy; smoke bước 1 dry-run qua guard với giao dịch Jupiter thật |
+| Drop DFlow/Kalshi | deleted the `dflow` adapter/fixtures/venue; the indexer never calls `provider=kalshi` and filters it out if present | migration 0003; API test asserts the words DFlow/Kalshi no longer appear |
+| Jupiter | all-in quotes (subtract `estimatedTotalFeeUsd`; with no wallet yet, estimate 5% and label "estimated"); `depositMint`=USDC; min $5 / Forecast max $1,000; region error → "Not open in your region"; 1 RPS limiter (`JUP_RPS`), hot/new/rounds lanes, coverage recorded per part | venues 172, executor 124, indexer 43 |
+| Jupiter Forecast | adapter + indexer (5/15-minute rounds, UP/DOWN, automatic payout); round cards on Feed Live and Explore "Quick rounds" | real fixtures; **no round is currently open on Jupiter**, so no real buy/sell yet |
+| pm-AMM | mainnet; Forefi key as authority for every market (the user still puts up the seed money); resolver keeper: Pyth / proposal + 24h dispute / overdue → cancel; `pnpm seed:featured --dry-run` (7 self-written markets); Crew shows only Forefi markets | keepers 43; dry-run reads mainnet; `docs/DECISIONS.md` |
+| Fixes from review | win rate "New" under 10 markets; coverage = number of markets per source; onboarding has Skip, back goes backward; creator fee on profile + Review | API 48, admin 33, screenshots |
+| Guard | fee tolerance per venue/order type (`signer/fees.ts`), unknown recipients are still blocked; `ONE_TAP_REAL_MONEY` off by default | executor 124 |
+| Smoke + deploy | `scripts/smoke/` (4 steps, `--dry-run`, requires `--yes`); Dockerfile for every service, `infra/docker-compose.prod.yml`, `docs/DEPLOY.md`, health endpoint; web export in a 390×844 frame | 8 images build + healthy; smoke step 1 dry-run passes the guard with a real Jupiter transaction |
 
-Câu hỏi đang chờ chủ dự án: xem báo cáo cuối Prompt 1 (huỷ kèo pm-AMM không phải hoàn tiền; phí creator về ví Forefi).
+Questions awaiting the project owner: see the end-of-Prompt-1 report (cancelling a pm-AMM market is not a refund; creator fees go to the Forefi wallet).
 
-## Prompt 2 (xong)
-| Khối | Đã làm | Kiểm |
+## Prompt 2 (done)
+| Block | Done | Checked |
 |---|---|---|
-| World | adapter `WORLD_MODE=live\|mock` theo docs (11 mục `TODO(world-live)`), mock server `services/world-mock` (48 kèo tự viết), nhãn "Demo", không tính vào coverage/traction | venues 191, world-mock 11 |
-| Kèo crew chỉ chốt bằng dữ liệu | Pyth / Open-Meteo / FRED / API-Sports; keeper tự chốt + lưu bằng chứng | keepers 72, API 62 |
-| Rút phí creator | ví Forefi giữ phí, creator bấm rút | executor 157 |
-| Repo | README tiếng Anh, MIT, CONTRIBUTING, CI (TS/Python/Rust + gitleaks), `docs/SUBMISSION.md` | gitleaks toàn lịch sử: không có secret |
+| World | adapter `WORLD_MODE=live\|mock` per the docs (11 `TODO(world-live)` items), mock server `services/world-mock` (48 self-written markets), "Demo" label, not counted in coverage/traction | venues 191, world-mock 11 |
+| Crew markets settle only on data | Pyth / Open-Meteo / FRED / API-Sports; keeper settles automatically + stores evidence | keepers 72, API 62 |
+| Creator fee withdrawal | the Forefi wallet holds the fees, the creator taps to withdraw | executor 157 |
+| Repo | English README, MIT, CONTRIBUTING, CI (TS/Python/Rust + gitleaks), `docs/SUBMISSION.md` | gitleaks over full history: no secrets |
 
-Đang chờ chủ dự án: (1) nguồn dữ liệu kinh tế/thời tiết/thể thao (điều khoản FRED cấm cờ bạc; Open-Meteo và API-Sports cần gói trả phí); (2) tên repo + public để push; (3) bounty pm-AMM yêu cầu URL deploy trên devnet.
+Awaiting the project owner: (1) economic/weather/sports data sources (FRED's terms forbid gambling; Open-Meteo and API-Sports need paid plans); (2) repo name + public visibility to push; (3) the pm-AMM bounty requires a deploy URL on devnet.
 
-## Demo quay phim (xong)
-| Khối | Đã làm | Kiểm |
+## Filming demo (done)
+| Block | Done | Checked |
 |---|---|---|
-| `pnpm demo:seed` | reset DB local (:5442, từ chối nơi khác / production), migrations, giữ Polymarket (`--keep-markets`), 30 sharps thật từ `infra/demo/sharps.json`, Tun + 3 bạn demo, 2 kèo crew demo, World mock | chạy ~25 s |
-| `pnpm demo:run` | cả stack với `DEMO_MODE=1`, `DEMO_TIME_SCALE=60`, `WORLD_MODE=mock`; tự khởi động lại service bị rớt | chạy thật |
-| Demo path | executor `demo.ts` (kèo demo khớp trong DB, không giao dịch, không chữ ký; số dư demo), keepers `demo.ts` (kèo crew demo settle theo đồng hồ tăng tốc); từ chối khi production | executor 157, keepers 72, API 62 |
-| `pnpm demo:record` | Playwright 390×844 → video + ảnh từng cảnh vào `docs/media/` (không commit) | |
+| `pnpm demo:seed` | resets the local DB (:5442, refuses anywhere else / production), migrations, keeps Polymarket (`--keep-markets`), 30 real sharps from `infra/demo/sharps.json`, Tun + 3 demo friends, 2 demo crew markets, World mock | runs in ~25 s |
+| `pnpm demo:run` | full stack with `DEMO_MODE=1`, `DEMO_TIME_SCALE=60`, `WORLD_MODE=mock`; automatically restarts services that crash | run for real |
+| Demo path | executor `demo.ts` (demo markets matched in the DB, no transactions, no signatures; demo balance), keepers `demo.ts` (demo crew markets settle on the accelerated clock); refuses in production | executor 157, keepers 72, API 62 |
+| `pnpm demo:record` | Playwright 390×844 → video + a screenshot of each scene into `docs/media/` (not committed) | |
 
-## Chưa chạy thật được (thiếu key / tiền)
-| Việc | Cần |
+## Cannot run for real yet (missing keys / money)
+| Task | Needs |
 |---|---|
-| Đăng nhập Privy, ký 1 chạm, ký trên máy, nạp thẻ/Apple Pay | app Privy: `PRIVY_APP_ID/SECRET`, client id, key quorum + policy |
-| Mua / bán / claim thật trên Jupiter | ví có USDC + SOL (mainnet, số nhỏ) + signer |
-| Tạo kèo / trade / resolve thật trên pm-AMM mainnet | `PM_AMM_RESOLVER_KEY` (ví có SOL), `SEED_WALLET_KEY` (USDC + SOL), `PYTH_API_KEY`, RPC mainnet |
-| World | `WORLD_API_KEY` (form, 2–5 ngày) |
-| Nạp crypto đa chain | `RELAY_API_KEY` |
-| Matcher gộp kèo (LLM) | `LITELLM_URL/KEY` — chưa có thì không gộp gì (đúng quy tắc 7) |
+| Privy login, one-tap signing, on-device signing, card/Apple Pay deposit | Privy app: `PRIVY_APP_ID/SECRET`, client id, key quorum + policy |
+| Real buy / sell / claim on Jupiter | wallet with USDC + SOL (mainnet, small amounts) + signer |
+| Real market creation / trade / resolve on pm-AMM mainnet | `PM_AMM_RESOLVER_KEY` (wallet with SOL), `SEED_WALLET_KEY` (USDC + SOL), `PYTH_API_KEY`, mainnet RPC |
+| World | `WORLD_API_KEY` (form, 2–5 days) |
+| Multi-chain crypto deposits | `RELAY_API_KEY` |
+| Market-merging matcher (LLM) | `LITELLM_URL/KEY` — without it nothing is merged (per rule 7) |
 
-## Vòng rà soát (xong)
-- **Bảo mật đường ký** — `docs/SECURITY_REVIEW.md`. Mọi chữ ký backend đi qua một điểm (`services/executor/src/signer/guard.ts`): kiểm program allowlist rồi **mô phỏng giao dịch và so số dư ví trước/sau** theo loại lệnh (mua không được tiêu quá số tiền đã chấp nhận, bán/claim không được làm giảm tiền, v.v.). Hạn mức và quyền 1 chạm kiểm lại ngay trước khi ký. Executor 89 test.
-- **Đối chiếu thiết kế** — 35 màn soát từng phần tử với `design/*.dc.html`; các chỗ lệch đã sửa.
-- **Ví lớn** — lấy từ leaderboard Jupiter qua adapter: 30 ví, thống kê theo tuần/tháng/toàn thời gian, bài trade thật.
-- **Kèo thể thao** — moneyline là event chính; kèo chấp/tài xỉu tách thành event riêng ("… · Spread").
-- **Coverage** — snapshot thật: 109.036 market Jupiter (Polymarket) + ~1.280 kèo pm-AMM devnet.
+## Review round (done)
+- **Signing path security** — `docs/SECURITY_REVIEW.md`. Every backend signature goes through a single point (`services/executor/src/signer/guard.ts`): it checks the program allowlist, then **simulates the transaction and compares the wallet balance before/after** by order type (a buy must not spend more than the accepted amount, a sell/claim must not reduce money, etc.). Limits and one-tap permission are re-checked right before signing. Executor 89 tests.
+- **Design reconciliation** — 35 screens checked element by element against `design/*.dc.html`; the discrepancies have been fixed.
+- **Whale wallets** — taken from the Jupiter leaderboard via the adapter: 30 wallets, stats by week/month/all time, real trade posts.
+- **Sports markets** — the moneyline is the main event; spread/over-under markets are split into separate events ("… · Spread").
+- **Coverage** — real snapshot: 109,036 Jupiter markets (Polymarket) + ~1,280 pm-AMM devnet markets.
 
-Test hiện tại: TS 329 (venues 146, executor 89, indexer 31, keepers 22, positions 9, admin 32) · Python 47 · Rust 41 · typecheck sạch toàn repo.
+Current tests: TS 329 (venues 146, executor 89, indexer 31, keepers 22, positions 9, admin 32) · Python 47 · Rust 41 · typecheck clean across the repo.
 
-## Phải làm trước khi bật 1 chạm với tiền thật
-- Thử một lệnh mua, bán, claim thật trên mỗi venue: bộ kiểm mô phỏng dùng dung sai 0 nên cần xác nhận giao dịch thật của sàn không bị từ chối nhầm.
-- Tạo policy Privy theo đề xuất trong `docs/SECURITY_REVIEW.md` và kiểm hành vi ký phía server của Privy.
+## Must do before enabling one-tap with real money
+- Try one real buy, sell and claim on each venue: the simulation check uses zero tolerance, so we need to confirm the venues' real transactions are not wrongly rejected.
+- Create the Privy policy per the proposal in `docs/SECURITY_REVIEW.md` and check Privy's server-side signing behavior.
 
-## Rủi ro / ghi chú
-- Kalshi đóng trên Solana; không dùng dữ liệu Kalshi (SPEC §0.12). Nguồn: Polymarket + Forecast (Jupiter), Crew (pm-AMM), World sau.
-- Jupiter trả JupUSD; phí thực 2–5%; lệnh tối thiểu $5. Báo giá khi chưa có ví là tham khảo (chưa gồm phí).
-- Refund: adapter không có cancel → lệnh hỏng trước khi lên chain thì FAILED, không có giao dịch hoàn tiền riêng.
-- Bond / dispute pm-AMM là off-chain (SPEC §0.3); chưa có cơ chế phạt bond.
-- Ảnh bìa kèo và ảnh bằng chứng: chưa có chỗ tải ảnh lên.
-- Rút tiền về thẻ: chưa có off-ramp → dòng đó tắt ("Coming soon").
-- Phát hành store để sau (SPEC §0.5); Privy native cần dev build (`npx expo run:ios`).
+## Risks / notes
+- Kalshi is closed on Solana; do not use Kalshi data (SPEC §0.12). Sources: Polymarket + Forecast (Jupiter), Crew (pm-AMM), World later.
+- Jupiter pays out JupUSD; actual fees 2–5%; minimum order $5. Quotes with no wallet yet are indicative (fees not included).
+- Refund: the adapter has no cancel → an order that fails before going on-chain becomes FAILED, with no separate refund transaction.
+- pm-AMM bond / dispute is off-chain (SPEC §0.3); there is no bond slashing mechanism yet.
+- Market cover images and evidence images: no place to upload images yet.
+- Withdrawal to card: no off-ramp yet → that row is disabled ("Coming soon").
+- Store release is deferred (SPEC §0.5); native Privy needs a dev build (`npx expo run:ios`).
